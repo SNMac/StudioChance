@@ -34,7 +34,7 @@ const double _kInviteActionIconSize = 20;
 /// 각 항목: (닉네임) (신청 역할) (거절) (승인).
 /// 승인 시 역할은 신청자가 초대 코드 단계에서 선택한 값을 그대로 사용한다.
 ///
-/// 두 detent 시트 구조는 [StoreFilterModal]과 동일하다 (CLAUDE.md "모달 시트 패턴").
+/// 두 detent 시트 구조는 [StoreFilterModal]과 동일하다 (docs/ui-patterns.md "모달 시트 패턴").
 class PendingMemberModal extends ConsumerStatefulWidget {
   const PendingMemberModal({
     super.key,

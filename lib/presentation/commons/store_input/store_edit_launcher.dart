@@ -10,7 +10,7 @@ import 'package:studio_chance/presentation/providers/store_edit_controller.dart'
 
 /// 점포를 새로 조회한 뒤 점포 수정 화면을 연다 — 마이페이지와 예약 모달이 공유한다.
 ///
-/// CLAUDE.md '화면 전환 전 데이터 로딩 패턴'을 따른다: 조회 중에는 중복 탭을 막고,
+/// docs/ui-patterns.md '화면 전환 전 데이터 로딩 패턴'을 따른다: 조회 중에는 중복 탭을 막고,
 /// 1초 넘게 걸리면 오버레이를 띄운다. 호스트는 build의 Stack 최상단에
 /// `LoadingOverlay(isLoading: showStoreEditOverlay)`를 둔다.
 mixin StoreEditLauncher<T extends ConsumerStatefulWidget> on ConsumerState<T> {
