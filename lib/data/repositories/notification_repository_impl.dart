@@ -65,7 +65,11 @@ class NotificationRepositoryImpl implements NotificationRepository {
           token ?? await _notificationDataSource.getFcmToken();
       await _userDataSource.addFcmToken(uid, resolvedToken);
 
-      _logger.i('FCM 토큰 등록 완료\nuid: $uid');
+      // 기기 확인 때 Firestore에 쌓인 토큰 중 이 기기 것을 고르도록 앞부분을 남긴다 (디버그 빌드에서만 출력)
+      final tokenHead = resolvedToken.length > 12
+          ? resolvedToken.substring(0, 12)
+          : resolvedToken;
+      _logger.i('FCM 토큰 등록 완료\nuid: $uid\n토큰 앞부분: $tokenHead');
       return right(null);
     } catch (e) {
       _logger.e('FCM 토큰 등록 실패');
