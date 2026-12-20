@@ -66,6 +66,11 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 - 커밋: `<type>: #<이슈번호> - <한국어 설명>`
 - 포맷 전용 변경(`dart format`이 손대지 않은 기존 파일까지 재배치한 결과)은 기능 커밋에 섞지 말고 별도 `style:` 커밋으로 분리 — 리뷰 시 실제 변경을 가려내기 어려워짐
   - `dart format`은 디렉터리 전체가 아니라 **수정한 파일만** 지정해서 실행할 것
+- 커밋은 하나씩 체크아웃해도 컴파일되는 단위로 만든다: `fvm dart analyze`에 error가 없고, `functions/`를 고쳤으면 `npm run build`가 통과한다. 그래야 되돌리기와 bisect를 커밋 단위로 할 수 있다
+- PR을 올리기 전과 머지하기 전에 브랜치를 최신 `develop` 위로 리베이스하고 커밋을 정리해, `develop`에 남길 의미 있는 커밋만 둔다. 리뷰 반영, 오타 수정, 방향을 바꾼 시도처럼 앞 커밋을 고치는 커밋은 그 커밋에 합친다
+  - 방법: 고칠 커밋마다 `git commit --fixup=<커밋>` → `git fetch origin` → `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash origin/develop`. 편집기 없이 합치기와 리베이스가 한 번에 된다
+  - 충돌을 풀었으면 커밋마다 컴파일을 다시 확인한다
+  - 이미 올린 브랜치는 `git push --force-with-lease`로 올린다
 - 기본 브랜치: `develop` (PR 대상). 모든 작업은 `develop`에서 분기해 `develop`으로 머지한다
 - `main`은 **출시 브랜치**다. 정식 출시 시점에 `develop`을 `main`에 머지하며, 그 전까지는 건드리지 않는다
   (현재 `main`은 `develop`보다 한참 뒤처져 있는 것이 정상이다)
