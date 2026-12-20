@@ -10,13 +10,13 @@ inputs:
 runs:
   using: composite
   steps:
-    # Gradle 9·AGP 9는 JDK 17 이상이 필요하다. 로컬 개발 환경과 같은 21을 쓴다
+    # Gradle 9·AGP 9는 JDK 17 이상이 필요하다. 로컬 개발 환경(Flutter jdk-dir)과 같은 버전을 쓴다 (25는 Gradle 9.1 이상)
     - name: Setup Java
       if: inputs.platform == 'android'
       uses: actions/setup-java@v6
       with:
         distribution: temurin
-        java-version: "21"
+        java-version: "25"
         # 캐시가 없으면 빌드마다 Maven Central에서 의존성을 새로 받는다. 여러 빌드가 동시에 받다
         # 429 Too Many Requests로 실패한 적이 있다 (#112).
         # 캐시는 key가 정확히 같을 때만 복원되므로 key에 pubspec.lock을 넣지 않는다(기본값인 Gradle 파일만 쓴다).
