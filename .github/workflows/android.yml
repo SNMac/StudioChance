@@ -1,0 +1,44 @@
+name: Android
+
+# ci.yml은 Dart 분석·테스트만 하고 앱을 빌드하지 않는다. Gradle 플러그인·Firebase BoM·네이티브 플러그인이
+# 바뀌어 Android 빌드가 깨져도 그쪽은 초록 불이므로 따로 빌드한다 (#71).
+# ios.yml처럼 허용 목록(paths)을 쓴다. Android 빌드 결과를 바꾸는 파일만 적는다
+on:
+  push:
+    branches: [develop, main]
+    paths:
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".fvmrc"
+      - "android/**"
+      - ".github/workflows/android.yml"
+      - ".github/scripts/firebase_stubs.sh"
+      - ".github/actions/flutter-build-setup/**"
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".fvmrc"
+      - "android/**"
+      - ".github/workflows/android.yml"
+      - ".github/scripts/firebase_stubs.sh"
+      - ".github/actions/flutter-build-setup/**"
+
+jobs:
+  build:
+    name: Android Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Prepare Flutter
+        uses: ./.github/actions/flutter-build-setup
+        with:
+          platform: android
+
+      - name: Build (dev, debug)
+        run: flutter build apk --debug --flavor dev --target lib/main_dev.dart

@@ -1,0 +1,46 @@
+name: Flutter 빌드 준비
+description: CI 작업들이 함께 쓰는 Flutter 설치, 의존성, Firebase 설정 스텁. platform을 주면 그 플랫폼 빌드에 필요한 것도 준비한다
+
+inputs:
+  platform:
+    description: "빌드할 플랫폼 (ios | android). 비우면 분석·테스트용 준비만 한다"
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # Gradle 9·AGP 9는 JDK 17 이상이 필요하다. 로컬 개발 환경과 같은 21을 쓴다
+    - name: Setup Java
+      if: inputs.platform == 'android'
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: "21"
+
+    # 로컬과 같은 버전을 쓰도록 fvm 설정(.fvmrc)에서 읽는다
+    - name: Setup Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        flutter-version-file: .fvmrc
+        channel: "stable"
+        cache: true
+
+    - name: Get dependencies
+      shell: bash
+      run: flutter pub get
+
+    - name: Create Firebase config stubs
+      shell: bash
+      run: bash .github/scripts/firebase_stubs.sh
+
+    # Crashlytics 심볼 업로드 빌드 단계(Xcode)가 flutterfire CLI를 부른다.
+    # CI에는 업로드할 프로젝트가 없으므로 아무것도 하지 않는 명령을 그 단계의 PATH에 둔다.
+    # Android의 매핑 파일 업로드는 android/app/build.gradle.kts에서 CI일 때 끈다
+    - name: Stub flutterfire CLI
+      if: inputs.platform == 'ios'
+      shell: bash
+      run: |
+        mkdir -p "$HOME/.pub-cache/bin"
+        printf '#!/bin/sh\nexit 0\n' > "$HOME/.pub-cache/bin/flutterfire"
+        chmod +x "$HOME/.pub-cache/bin/flutterfire"

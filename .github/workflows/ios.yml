@@ -13,7 +13,7 @@ on:
       - "ios/**"
       - ".github/workflows/ios.yml"
       - ".github/scripts/firebase_stubs.sh"
-      - ".github/actions/ios-build-setup/**"
+      - ".github/actions/flutter-build-setup/**"
   pull_request:
     branches: [develop, main]
     paths:
@@ -23,7 +23,7 @@ on:
       - "ios/**"
       - ".github/workflows/ios.yml"
       - ".github/scripts/firebase_stubs.sh"
-      - ".github/actions/ios-build-setup/**"
+      - ".github/actions/flutter-build-setup/**"
 
 jobs:
   build:
@@ -47,7 +47,9 @@ jobs:
           fi
 
       - name: Prepare iOS build
-        uses: ./.github/actions/ios-build-setup
+        uses: ./.github/actions/flutter-build-setup
+        with:
+          platform: ios
 
       - name: Build (simulator, dev)
         run: flutter build ios --simulator --debug --flavor dev --target lib/main_dev.dart

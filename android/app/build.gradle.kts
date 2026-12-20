@@ -1,3 +1,5 @@
+import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -50,6 +52,11 @@ android {
         release {
             // TODO: Add your own signing config for the release build.
             signingConfig = signingConfigs.getByName("debug")
+
+            // CI는 가짜 Firebase 설정(.github/scripts/firebase_stubs.sh)으로 빌드해 매핑 파일을 올릴 곳이 없다
+            configure<CrashlyticsExtension> {
+                mappingFileUploadEnabled = System.getenv("CI") != "true"
+            }
         }
     }
 }

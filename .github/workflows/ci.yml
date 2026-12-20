@@ -36,19 +36,8 @@ jobs:
             exit 1
           fi
 
-      # 로컬과 같은 버전을 쓰도록 fvm 설정(.fvmrc)에서 읽는다
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version-file: .fvmrc
-          channel: "stable"
-          cache: true
-
-      - name: Get dependencies
-        run: flutter pub get
-
-      - name: Create Firebase config stubs
-        run: bash .github/scripts/firebase_stubs.sh
+      - name: Prepare Flutter
+        uses: ./.github/actions/flutter-build-setup
 
       - name: Analyze
         run: dart analyze

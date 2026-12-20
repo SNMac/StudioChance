@@ -48,12 +48,13 @@
 
 ## 출시 빌드 확인
 
-PR CI의 iOS 빌드(`ios.yml`)는 dev 시뮬레이터 debug라 릴리스에서만 나는 실패(Dart AOT 컴파일, Swift 최적화, prod 빌드 설정)를 거르지 못한다.
-`ios-release.yml`이 서명 없이 prod 릴리스 빌드를 해서 이것을 본다.
+PR CI의 앱 빌드(`ios.yml`·`android.yml`)는 dev debug라 릴리스에서만 나는 실패(Dart AOT 컴파일, Swift 최적화·R8, prod 빌드 설정)를 거르지 못한다.
+`release.yml`이 iOS(서명 없이)와 Android(App Bundle) prod 릴리스 빌드를 해서 이것을 본다.
 
 - `main`에 푸시되면 자동으로 돈다. `develop`을 PR 없이 머지하므로 결과는 머지 뒤에 나온다. 실패하면 `develop`에서 고쳐 다시 머지한다
-- 머지 전에 보려면 Actions 탭 → iOS Release → Run workflow에서 `develop`을 골라 돌린다 (`gh workflow run ios-release.yml --ref develop`)
-- 서명·App Attest·실제 푸시는 이 빌드로 알 수 없다. TestFlight에서 확인한다
+- 머지 전에 보려면 Actions 탭 → Release → Run workflow에서 `develop`을 골라 돌린다 (`gh workflow run release.yml --ref develop`)
+- 서명·App Attest·Play Integrity·실제 푸시는 이 빌드로 알 수 없다. TestFlight와 Play 내부 테스트에서 확인한다
+- Android 릴리스 빌드는 CI일 때 Crashlytics 매핑 파일 업로드를 끈다(`android/app/build.gradle.kts`). 로컬 릴리스 빌드는 그대로 올린다
 
 ## TTL·cascade 동작 확인 (dev)
 
@@ -149,7 +150,7 @@ deprecation과 낡은 의존성은 아무도 보지 않으면 쌓인다. Dependa
 ### Dependabot PR 처리
 
 - `deprecated_member_use`가 warning이라 업그레이드가 새 deprecation을 끌고 오면 CI가 실패한다. 그 PR 브랜치에서 고쳐서 머지한다
-- **pub — iOS는 `ios.yml`이 macOS에서 빌드한다.** Dependabot은 Package.resolved를 갱신하지 않아, 네이티브 플러그인(FlutterFire, google_sign_in 등)이 바뀐 PR은
+- **pub — 앱 빌드는 `ios.yml`(macOS)과 `android.yml`이 한다.** Dependabot은 Package.resolved를 갱신하지 않아, 네이티브 플러그인(FlutterFire, google_sign_in 등)이 바뀐 PR은
   "빌드가 Package.resolved를 바꿨다"로 실패한다. PR 브랜치에서 `fvm flutter build ios --simulator --flavor dev --target lib/main_dev.dart`를 돌려
   바뀐 `ios/Runner.xcworkspace/.../Package.resolved`를 `ios/Runner.xcodeproj/.../Package.resolved`에도 복사해 함께 커밋한다
 - **pub — 코드 생성 스택(`codegen` 그룹)**: Dependabot은 생성 파일을 다시 만들지 않는다.
