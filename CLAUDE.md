@@ -84,6 +84,8 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 - Dependabot PR은 이슈 없이 열리므로 위 커밋·브랜치·PR 제목 컨벤션의 예외다
 
 ## 빌드 및 실행
+- Flutter SDK 버전은 fvm으로 `.fvmrc`에 고정한다. 이 문서의 `flutter`·`dart` 명령은 `fvm flutter`·`fvm dart`로 실행한다 — PATH의 `flutter`는 프로젝트 버전과 다를 수 있다
+  - 버전을 바꿀 때는 `fvm use <버전>`. CI도 `.fvmrc`를 읽으므로 다른 곳은 고치지 않는다
 - `flutter run --flavor dev --target lib/main_dev.dart` - dev 플레이버 실행 (App Check 항상 Debug Provider)
 - `flutter run --flavor prod --target lib/main_prod.dart` - prod 플레이버 실행 (릴리즈: Play Integrity / App Attest)
   - `--flavor` 생략 시 Android 빌드가 APK를 찾지 못하고 실패한다 (productFlavors 정의됨)

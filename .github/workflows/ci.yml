@@ -36,10 +36,11 @@ jobs:
             exit 1
           fi
 
+      # 로컬과 같은 버전을 쓰도록 fvm 설정(.fvmrc)에서 읽는다
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.6"
+          flutter-version-file: .fvmrc
           channel: "stable"
           cache: true
 

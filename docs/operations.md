@@ -128,9 +128,9 @@ deprecation과 낡은 의존성은 아무도 보지 않으면 쌓인다. Dependa
 
 - `deprecated_member_use`가 warning이라 업그레이드가 새 deprecation을 끌고 오면 CI가 실패한다. 그 PR 브랜치에서 고쳐서 머지한다
 - **pub — CI는 iOS를 빌드하지 않는다.** 네이티브 플러그인(FlutterFire, google_sign_in 등)이 바뀐 PR은 iOS SPM 해석이 깨져도 초록 불이다.
-  `flutter build ios --simulator --flavor dev --target lib/main_dev.dart`로 확인한다
+  `fvm flutter build ios --simulator --flavor dev --target lib/main_dev.dart`로 확인한다
 - **pub — 코드 생성 스택(`codegen` 그룹)**: Dependabot은 생성 파일을 다시 만들지 않는다.
-  PR 브랜치에서 `dart run build_runner build --delete-conflicting-outputs`를 돌려 생성 파일 변경을 커밋한다
+  PR 브랜치에서 `fvm dart run build_runner build --delete-conflicting-outputs`를 돌려 생성 파일 변경을 커밋한다
 - **npm**: `cd functions && npm test` 후 `firebase deploy --only functions -P dev`로 배포 로그에 경고가 없는지 본다. prod는 머지 후 배포한다
 
 ### 분기마다 손으로 볼 것
@@ -138,7 +138,7 @@ deprecation과 낡은 의존성은 아무도 보지 않으면 쌓인다. Dependa
 정식 출시 직전에도 한 번 본다.
 
 - **Dependabot이 올리지 않는 버전**
-  - Flutter SDK: CI의 `flutter-version`, `pubspec.yaml`의 `environment.sdk`
+  - Flutter SDK: `.fvmrc`(`fvm use <버전>`으로 바꾼다. CI도 이 파일을 읽는다), `pubspec.yaml`의 `environment.sdk`
   - Node 런타임: `functions/package.json`의 `engines.node`, CI의 `node-version`, `@types/node`(메이저를 런타임에 맞춘다).
     Cloud Functions 런타임 지원 일정은 `firebase-tools`의 `lib/deploy/functions/runtimes/supported/types.js`에 있다
 - **`dependabot.yml`에서 임시로 막아 둔 항목**: 주석에 적힌 이슈가 해결됐으면 ignore를 지운다
@@ -146,9 +146,9 @@ deprecation과 낡은 의존성은 아무도 보지 않으면 쌓인다. Dependa
 - **현황 실측**
 
   ```bash
-  dart analyze                 # deprecated_member_use는 warning으로 나온다
-  dart fix --dry-run
-  flutter pub outdated
+  fvm dart analyze             # deprecated_member_use는 warning으로 나온다
+  fvm dart fix --dry-run
+  fvm flutter pub outdated
   cd functions
   npm outdated
   npm audit --omit=dev         # 운영 의존성. dev 도구(firebase-tools 등)의 경보는 상류 수정을 기다리는 경우가 많다
