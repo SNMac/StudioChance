@@ -73,7 +73,17 @@ TTL과 `cascadeStoreDelete`는 에뮬레이터에서 돌릴 수 없어 dev에서
 초대 코드 조회·발급이 전부 "권한이 없습니다"로 떨어진다(`mapFirebaseCode`가 `unauthenticated` → `StorePermissionDeniedException`).
 `getServerTime`은 실패해도 화면에 드러나지 않고 남은 시간이 기기 시계로 표시될 뿐이다.
 OCR(스크린샷으로 자동 입력)도 App Check 토큰을 받지 못해 "일시적인 에러가 발생했습니다"로 실패한다.
+dev 플레이버는 시작할 때 토큰을 받아 보고, 실패하면 `flutter run` 출력에 이 절을 가리키는 경고를 남긴다(`main_dev.dart`).
 prod는 Play Integrity / App Attest를 쓰므로 이 절차가 필요 없다.
+
+Callable 3개는 코드(`enforceAppCheck: true`)가 강제하고, 나머지는 Firebase 콘솔의 App Check 설정이 강제한다. 콘솔 강제 범위는 프로젝트마다 다르다.
+
+| 프로젝트 | 콘솔에서 App Check를 강제하는 서비스 |
+| :-- | :-- |
+| dev (`studio-chance`) | AI Logic |
+| prod (`studio-chance-prod`) | Firestore, AI Logic, Authentication, Google Identity for iOS |
+
+dev에서 토큰이 없어도 로그인·Firestore가 동작하는 것은 이 차이 때문이다. prod에서는 App Attest·Play Integrity 증명이 실패하면 로그인과 Firestore 요청도 거부된다.
 
 1. **원인 확인**: 화면에는 원인이 드러나지 않으므로 로그로 판별한다.
    - 초대 코드: `firebase functions:log --only lookupInviteCode -P dev`에 `{"verifications":{"auth":"VALID","app":"INVALID"}}`가 찍히면 이 경우다
