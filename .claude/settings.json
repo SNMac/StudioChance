@@ -13,7 +13,7 @@
     ]
   },
   "enabledPlugins": {
-    "ui-ux-pro-max@ui-ux-pro-max-skill": true,
-    "firebase@firebase": true
+    "firebase@firebase": true,
+    "dart-and-flutter@anthropic-plugin-directory": true
   }
 }
