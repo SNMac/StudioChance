@@ -46,6 +46,15 @@
 - **배포 전 Secret 설정**(dev·prod 각각, 최초 1회): `firebase functions:secrets:set DATA_GO_KR_SERVICE_KEY -P dev`
 - **`syncHolidays` 첫 배포 직후 1회 수동 실행**: 스케줄 첫 실행이 다음 날 새벽이므로 Cloud Scheduler 콘솔에서 `syncHolidays` 작업을 "강제 실행"한다
 
+## 출시 빌드 확인
+
+PR CI의 iOS 빌드(`ios.yml`)는 dev 시뮬레이터 debug라 릴리스에서만 나는 실패(Dart AOT 컴파일, Swift 최적화, prod 빌드 설정)를 거르지 못한다.
+`ios-release.yml`이 서명 없이 prod 릴리스 빌드를 해서 이것을 본다.
+
+- `main`에 푸시되면 자동으로 돈다. `develop`을 PR 없이 머지하므로 결과는 머지 뒤에 나온다. 실패하면 `develop`에서 고쳐 다시 머지한다
+- 머지 전에 보려면 Actions 탭 → iOS Release → Run workflow에서 `develop`을 골라 돌린다 (`gh workflow run ios-release.yml --ref develop`)
+- 서명·App Attest·실제 푸시는 이 빌드로 알 수 없다. TestFlight에서 확인한다
+
 ## TTL·cascade 동작 확인 (dev)
 
 TTL과 `cascadeStoreDelete`는 에뮬레이터에서 돌릴 수 없어 dev에서 확인한다. TTL 정책은 켠 뒤 활성화까지 시간이 걸리고, 만료 문서는 만료 후 최대 24시간 안에 지워진다.

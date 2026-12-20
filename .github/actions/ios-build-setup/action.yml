@@ -1,0 +1,30 @@
+name: iOS 빌드 준비
+description: ios.yml·ios-release.yml이 함께 쓰는 Flutter 설치, 의존성, Firebase 설정 스텁, flutterfire CLI 스텁
+
+runs:
+  using: composite
+  steps:
+    # 로컬과 같은 버전을 쓰도록 fvm 설정(.fvmrc)에서 읽는다
+    - name: Setup Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        flutter-version-file: .fvmrc
+        channel: "stable"
+        cache: true
+
+    - name: Get dependencies
+      shell: bash
+      run: flutter pub get
+
+    - name: Create Firebase config stubs
+      shell: bash
+      run: bash .github/scripts/firebase_stubs.sh
+
+    # Crashlytics 심볼 업로드 빌드 단계가 flutterfire CLI를 부른다.
+    # CI에는 업로드할 프로젝트가 없으므로 아무것도 하지 않는 명령을 그 단계의 PATH에 둔다
+    - name: Stub flutterfire CLI
+      shell: bash
+      run: |
+        mkdir -p "$HOME/.pub-cache/bin"
+        printf '#!/bin/sh\nexit 0\n' > "$HOME/.pub-cache/bin/flutterfire"
+        chmod +x "$HOME/.pub-cache/bin/flutterfire"

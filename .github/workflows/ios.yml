@@ -13,6 +13,7 @@ on:
       - "ios/**"
       - ".github/workflows/ios.yml"
       - ".github/scripts/firebase_stubs.sh"
+      - ".github/actions/ios-build-setup/**"
   pull_request:
     branches: [develop, main]
     paths:
@@ -22,6 +23,7 @@ on:
       - "ios/**"
       - ".github/workflows/ios.yml"
       - ".github/scripts/firebase_stubs.sh"
+      - ".github/actions/ios-build-setup/**"
 
 jobs:
   build:
@@ -44,27 +46,8 @@ jobs:
             exit 1
           fi
 
-      # 로컬과 같은 버전을 쓰도록 fvm 설정(.fvmrc)에서 읽는다
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version-file: .fvmrc
-          channel: "stable"
-          cache: true
-
-      - name: Get dependencies
-        run: flutter pub get
-
-      - name: Create Firebase config stubs
-        run: bash .github/scripts/firebase_stubs.sh
-
-      # Crashlytics 심볼 업로드 빌드 단계가 flutterfire CLI를 부른다.
-      # CI에는 업로드할 프로젝트가 없으므로 아무것도 하지 않는 명령을 그 단계의 PATH에 둔다
-      - name: Stub flutterfire CLI
-        run: |
-          mkdir -p "$HOME/.pub-cache/bin"
-          printf '#!/bin/sh\nexit 0\n' > "$HOME/.pub-cache/bin/flutterfire"
-          chmod +x "$HOME/.pub-cache/bin/flutterfire"
+      - name: Prepare iOS build
+        uses: ./.github/actions/ios-build-setup
 
       - name: Build (simulator, dev)
         run: flutter build ios --simulator --debug --flavor dev --target lib/main_dev.dart
