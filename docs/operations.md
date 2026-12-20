@@ -67,22 +67,26 @@ TTL과 `cascadeStoreDelete`는 에뮬레이터에서 돌릴 수 없어 dev에서
 5. `purgeDeletedUsers`는 Cloud Scheduler 콘솔에서 "강제 실행"(또는 `gcloud scheduler jobs run firebase-schedule-purgeDeletedUsers-asia-northeast3 --location asia-northeast3 --project studio-chance`)해 확인한다. `users/purge-test`에 `{nickname, deletedAt}`만 넣되 `deletedAt`을 8일 이상 전으로 두고 실행하면 지워지고,
    `writerId: 'purge-test'`인 예약이 어느 점포에든 있으면 남아야 한다
 
-## App Check 디버그 토큰 등록 (dev 실기기)
+## App Check 디버그 토큰 등록 (dev 기기)
 
-초대 코드 Callable(`lookupInviteCode`·`issueInviteCode`·`getServerTime`)은 App Check를 강제한다. dev 실기기에서 디버그 토큰을 등록하지 않으면
+초대 코드 Callable(`lookupInviteCode`·`issueInviteCode`·`getServerTime`)은 App Check를 강제한다. dev 기기(실기기·시뮬레이터·에뮬레이터)에서 디버그 토큰을 등록하지 않으면
 초대 코드 조회·발급이 전부 "권한이 없습니다"로 떨어진다(`mapFirebaseCode`가 `unauthenticated` → `StorePermissionDeniedException`).
 `getServerTime`은 실패해도 화면에 드러나지 않고 남은 시간이 기기 시계로 표시될 뿐이다.
+OCR(스크린샷으로 자동 입력)도 App Check 토큰을 받지 못해 "일시적인 에러가 발생했습니다"로 실패한다.
 prod는 Play Integrity / App Attest를 쓰므로 이 절차가 필요 없다.
 
-1. **원인 확인**: 화면에는 원인이 드러나지 않으므로 서버 로그로 판별한다.
-   `firebase functions:log --only lookupInviteCode -P dev`에 `{"verifications":{"auth":"VALID","app":"INVALID"}}`가 찍히면 이 경우다
-2. **토큰 찾기**: 토큰은 **기기·앱 설치 단위**라 기기를 바꾸거나 앱을 재설치하면 새로 발급된다
+1. **원인 확인**: 화면에는 원인이 드러나지 않으므로 로그로 판별한다.
+   - 초대 코드: `firebase functions:log --only lookupInviteCode -P dev`에 `{"verifications":{"auth":"VALID","app":"INVALID"}}`가 찍히면 이 경우다
+   - OCR: 앱 로그의 `OCR 분석 실패`에 `exchangeDebugToken`·`403`·`App attestation failed`가 찍히면 이 경우다
+2. **토큰 찾기**: 토큰은 **기기·앱 설치 단위**라 기기를 바꾸거나 앱을 재설치하면 새로 발급된다 (`main_dev.dart`는 Android·Apple **양쪽** 디버그 Provider를 켠다)
    - Android: 앱 시작 시 logcat의 `DebugAppCheckProvider`에 출력
-   - iOS: Xcode 콘솔에 `App Check debug token:`으로 출력. 안 보이면 스킴의 Arguments Passed on Launch에
-     `-FIRDebugEnabled`를 추가한다 (`main_dev.dart`는 Android·Apple **양쪽** 디버그 Provider를 켠다)
-3. **등록**: Firebase 콘솔 **Security > App Check > Apps** 탭에서 해당 앱의 ⋮ 메뉴 → **Manage debug tokens**.
-   Android 앱과 iOS 앱은 **각각 따로** 등록해야 한다.
-   Firebase CLI에는 `appcheck` 명령이 없다 — 자동화가 필요하면 App Check REST API의 `projects.apps.debugTokens`를 쓴다
+   - iOS: 시스템 로그에 `Firebase App Check debug token:`으로 출력된다. Firebase Apple SDK 13에서는 `-FIRDebugEnabled` 없이도 찍히지만 `flutter run` 출력에는 나오지 않는다.
+     시뮬레이터는 `xcrun simctl spawn <UDID> log show --last 10m --predicate 'eventMessage CONTAINS "App Check debug token"'`, 실기기는 Xcode 콘솔이나 Console.app에서 본다
+3. **등록**: Android 앱과 iOS 앱은 **각각 따로** 등록해야 한다. 이름은 기존 항목처럼 `<OS 버전> - <기기>`(예: `iOS 27.3 - iPhone Air`)로 붙인다
+   - CLI: `firebase appcheck:debugtokens:create <토큰> --app <앱 ID> --display-name "<이름>" -P dev`.
+     iOS는 SDK가 토큰과 앱 ID를 채운 이 명령을 로그에 함께 찍어 준다. 앱 ID는 `firebase apps:list -P dev`로도 본다
+   - 콘솔: **Security > App Check > Apps** 탭에서 해당 앱의 ⋮ 메뉴 → **Manage debug tokens**
+   - 등록된 토큰은 `firebase appcheck:debugtokens:list --app <앱 ID> -P dev`로 보고, 더 쓰지 않는 기기의 토큰은 `firebase appcheck:debugtokens:delete <토큰 ID> --app <앱 ID> -P dev`로 지운다
 
 ## Sign in with Apple 설정 (dev·prod)
 
