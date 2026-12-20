@@ -1,0 +1,81 @@
+name: iOS
+
+# ci.yml은 ubuntu에서 돌아 iOS를 빌드하지 않는다. 네이티브 의존성이 바뀌어 iOS SPM 해석이 깨져도
+# 그쪽은 초록 불이므로 macOS에서 따로 빌드한다 (#71).
+# macOS 빌드는 10분이 넘어 ci.yml과 달리 허용 목록(paths)을 쓴다. iOS 결과를 바꾸는 파일만 적는다
+on:
+  push:
+    branches: [develop, main]
+    paths:
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".fvmrc"
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+      - ".github/scripts/firebase_stubs.sh"
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".fvmrc"
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+      - ".github/scripts/firebase_stubs.sh"
+
+jobs:
+  build:
+    name: iOS Build
+    # firebase-ios-sdk 13이 swift-tools-version 6.2를 요구해 Xcode 26 이상이 필요하다
+    runs-on: macos-26
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Flutter 빌드는 xcworkspace 쪽을 읽고, Xcode에서 xcodeproj를 직접 열면 그쪽을 읽는다.
+      # 둘이 어긋나면 여는 방법에 따라 의존성 버전이 달라진다 (#52, #71에서 어긋났다)
+      - name: Check Package.resolved copies match
+        run: |
+          if ! cmp -s ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved \
+                      ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved; then
+            echo "::error::두 Package.resolved가 다르다. xcworkspace 쪽을 xcodeproj 쪽에 복사한다"
+            exit 1
+          fi
+
+      # 로컬과 같은 버전을 쓰도록 fvm 설정(.fvmrc)에서 읽는다
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          channel: "stable"
+          cache: true
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Create Firebase config stubs
+        run: bash .github/scripts/firebase_stubs.sh
+
+      # Crashlytics 심볼 업로드 빌드 단계가 flutterfire CLI를 부른다.
+      # CI에는 업로드할 프로젝트가 없으므로 아무것도 하지 않는 명령을 그 단계의 PATH에 둔다
+      - name: Stub flutterfire CLI
+        run: |
+          mkdir -p "$HOME/.pub-cache/bin"
+          printf '#!/bin/sh\nexit 0\n' > "$HOME/.pub-cache/bin/flutterfire"
+          chmod +x "$HOME/.pub-cache/bin/flutterfire"
+
+      - name: Build (simulator, dev)
+        run: flutter build ios --simulator --debug --flavor dev --target lib/main_dev.dart
+
+      # Dependabot은 Package.resolved를 갱신하지 않는다. 빌드가 해석 결과를 바꿨다면
+      # 커밋된 파일이 pubspec.lock과 맞지 않는 것이다
+      - name: Check Package.resolved is up to date
+        run: |
+          if ! git diff --exit-code -- \
+                 ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved \
+                 ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved; then
+            echo "::error::빌드가 Package.resolved를 바꿨다. 로컬에서 iOS를 빌드해 갱신된 파일을 커밋한다 (docs/operations.md \"Dependabot PR 처리\")"
+            exit 1
+          fi

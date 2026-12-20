@@ -130,8 +130,9 @@ deprecation과 낡은 의존성은 아무도 보지 않으면 쌓인다. Dependa
 ### Dependabot PR 처리
 
 - `deprecated_member_use`가 warning이라 업그레이드가 새 deprecation을 끌고 오면 CI가 실패한다. 그 PR 브랜치에서 고쳐서 머지한다
-- **pub — CI는 iOS를 빌드하지 않는다.** 네이티브 플러그인(FlutterFire, google_sign_in 등)이 바뀐 PR은 iOS SPM 해석이 깨져도 초록 불이다.
-  `fvm flutter build ios --simulator --flavor dev --target lib/main_dev.dart`로 확인한다
+- **pub — iOS는 `ios.yml`이 macOS에서 빌드한다.** Dependabot은 Package.resolved를 갱신하지 않아, 네이티브 플러그인(FlutterFire, google_sign_in 등)이 바뀐 PR은
+  "빌드가 Package.resolved를 바꿨다"로 실패한다. PR 브랜치에서 `fvm flutter build ios --simulator --flavor dev --target lib/main_dev.dart`를 돌려
+  바뀐 `ios/Runner.xcworkspace/.../Package.resolved`를 `ios/Runner.xcodeproj/.../Package.resolved`에도 복사해 함께 커밋한다
 - **pub — 코드 생성 스택(`codegen` 그룹)**: Dependabot은 생성 파일을 다시 만들지 않는다.
   PR 브랜치에서 `fvm dart run build_runner build --delete-conflicting-outputs`를 돌려 생성 파일 변경을 커밋한다
 - **npm**: `cd functions && npm test` 후 `firebase deploy --only functions -P dev`로 배포 로그에 경고가 없는지 본다. prod는 머지 후 배포한다
