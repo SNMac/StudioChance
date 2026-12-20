@@ -91,6 +91,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 ## 빌드 및 실행
 - Flutter SDK 버전은 fvm으로 `.fvmrc`에 고정한다. 이 문서의 `flutter`·`dart` 명령은 `fvm flutter`·`fvm dart`로 실행한다 — PATH의 `flutter`는 프로젝트 버전과 다를 수 있다
   - 버전을 바꿀 때는 `fvm use <버전>`. CI도 `.fvmrc`를 읽으므로 다른 곳은 고치지 않는다
+- JDK는 Temurin 25 (CI와 같다). Android 빌드가 쓰는 JDK는 `fvm flutter config --jdk-dir`로 지정한다
 - `flutter run --flavor dev --target lib/main_dev.dart` - dev 플레이버 실행 (App Check 항상 Debug Provider)
 - `flutter run --flavor prod --target lib/main_prod.dart` - prod 플레이버 실행 (릴리즈: Play Integrity / App Attest)
   - `--flavor` 생략 시 Android 빌드가 APK를 찾지 못하고 실패한다 (productFlavors 정의됨)
@@ -170,6 +171,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 - Functions 쿼리: `functions/src/queries/*.test.ts` + Admin SDK. 실제 Firestore와 결과가 갈릴 수 있는 쿼리와 `recursiveDelete` 동작을 검증한다
   - 대상 파일 옆이 아니라 `queries/`에 둔다. `test:unit`이 `invite/` 등의 테스트를 에뮬레이터 없이 통째로 돌리기 때문이다
 - 실행: `cd functions && npm run test:emulator` (에뮬레이터 필요) / `npm run test:unit` (불필요) / `npm test` (둘 다).
+  - 에뮬레이터는 JDK 25 이상이 필요하다 (firebase-tools 16)
 - Rules를 고쳤으면 `npm run test:emulator`를 반드시 돌린다. `fake_cloud_firestore`는 Rules를 적용하지 않는다.
 - 앱 DataSource 테스트는 `fake_cloud_firestore`를 쓴다. 에뮬레이터로 옮기지 않은 이유와 다시 판단할 시점은 `test/helpers/fake_firestore_helper.dart` 주석
 

@@ -12,7 +12,10 @@ plugins {
 
 android {
     namespace = "com.snmac.studio_chance"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23과 그 의존성 androidx.core 1.19가 compileSdk 37을 요구한다.
+    // Flutter 기본값(flutter.compileSdkVersion, 3.50.3 기준 36)이 37 이상이 되면 되돌린다.
+    // targetSdk는 바꾸지 않는다 — compileSdk는 빌드에 쓰는 API 수준일 뿐 앱 동작을 바꾸지 않는다
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

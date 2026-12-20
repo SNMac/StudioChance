@@ -61,11 +61,12 @@ jobs:
           cache: npm
           cache-dependency-path: functions/package-lock.json
 
+      # firebase-tools 16부터 에뮬레이터가 Java 25 이상을 요구한다
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - name: Install dependencies
         run: npm ci
