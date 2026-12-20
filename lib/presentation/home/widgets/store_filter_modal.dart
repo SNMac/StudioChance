@@ -22,7 +22,7 @@ const double _kModalMaxSize = 1.0;
 /// 탭 시 [HomeStoreFilterController]를 통해 선택/해제 토글.
 ///
 /// 두 detent 시트: [showModalBottomSheet]가 `maxAvailableHeight`를 전달하고,
-/// 이 위젯이 [AnimationController]로 높이를 직접 제어한다 (CLAUDE.md "모달 시트 패턴").
+/// 이 위젯이 [AnimationController]로 높이를 직접 제어한다 (docs/ui-patterns.md "모달 시트 패턴").
 class StoreFilterModal extends ConsumerStatefulWidget {
   const StoreFilterModal({super.key, required this.maxAvailableHeight});
 

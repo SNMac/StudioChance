@@ -40,6 +40,8 @@ class FirebaseMessagingDataSource implements NotificationDataSource {
   FirebaseMessagingDataSource(this._messaging);
 
   @override
+  // firebase_messaging 17에서 deprecated. FID로 전환하며 바꾼다 (#50)
+  // ignore: deprecated_member_use
   Stream<String> get onTokenRefresh => _messaging.onTokenRefresh;
 
   @override
@@ -56,6 +58,8 @@ class FirebaseMessagingDataSource implements NotificationDataSource {
   @override
   Future<String> getFcmToken() async {
     try {
+      // firebase_messaging 17에서 deprecated. FID로 전환하며 바꾼다 (#50)
+      // ignore: deprecated_member_use
       final token = await _messaging.getToken();
       if (token == null) {
         throw NotificationPlatformException(message: 'FCM Token이 null입니다.');
@@ -69,6 +73,8 @@ class FirebaseMessagingDataSource implements NotificationDataSource {
   @override
   Future<void> deleteToken() async {
     try {
+      // firebase_messaging 17에서 deprecated. FID로 전환하며 바꾼다 (#50)
+      // ignore: deprecated_member_use
       await _messaging.deleteToken();
     } catch (e) {
       _logger.w('FCM 토큰 삭제 실패', error: e);

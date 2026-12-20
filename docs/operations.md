@@ -46,6 +46,16 @@
 - **배포 전 Secret 설정**(dev·prod 각각, 최초 1회): `firebase functions:secrets:set DATA_GO_KR_SERVICE_KEY -P dev`
 - **`syncHolidays` 첫 배포 직후 1회 수동 실행**: 스케줄 첫 실행이 다음 날 새벽이므로 Cloud Scheduler 콘솔에서 `syncHolidays` 작업을 "강제 실행"한다
 
+## 출시 빌드 확인
+
+PR CI의 앱 빌드(`ios.yml`·`android.yml`)는 dev debug라 릴리스에서만 나는 실패(Dart AOT 컴파일, Swift 최적화·R8, prod 빌드 설정)를 거르지 못한다.
+`release.yml`이 iOS(서명 없이)와 Android(App Bundle) prod 릴리스 빌드를 해서 이것을 본다.
+
+- `main`에 푸시되면 자동으로 돈다. `develop`을 PR 없이 머지하므로 결과는 머지 뒤에 나온다. 실패하면 `develop`에서 고쳐 다시 머지한다
+- 머지 전에 보려면 Actions 탭 → Release → Run workflow에서 `develop`을 골라 돌린다 (`gh workflow run release.yml --ref develop`)
+- 서명·App Attest·Play Integrity·실제 푸시는 이 빌드로 알 수 없다. TestFlight와 Play 내부 테스트에서 확인한다
+- Android 릴리스 빌드는 CI일 때 Crashlytics 매핑 파일 업로드를 끈다(`android/app/build.gradle.kts`). 로컬 릴리스 빌드는 그대로 올린다
+
 ## TTL·cascade 동작 확인 (dev)
 
 TTL과 `cascadeStoreDelete`는 에뮬레이터에서 돌릴 수 없어 dev에서 확인한다. TTL 정책은 켠 뒤 활성화까지 시간이 걸리고, 만료 문서는 만료 후 최대 24시간 안에 지워진다.
@@ -67,22 +77,36 @@ TTL과 `cascadeStoreDelete`는 에뮬레이터에서 돌릴 수 없어 dev에서
 5. `purgeDeletedUsers`는 Cloud Scheduler 콘솔에서 "강제 실행"(또는 `gcloud scheduler jobs run firebase-schedule-purgeDeletedUsers-asia-northeast3 --location asia-northeast3 --project studio-chance`)해 확인한다. `users/purge-test`에 `{nickname, deletedAt}`만 넣되 `deletedAt`을 8일 이상 전으로 두고 실행하면 지워지고,
    `writerId: 'purge-test'`인 예약이 어느 점포에든 있으면 남아야 한다
 
-## App Check 디버그 토큰 등록 (dev 실기기)
+## App Check 디버그 토큰 등록 (dev 기기)
 
-초대 코드 Callable(`lookupInviteCode`·`issueInviteCode`·`getServerTime`)은 App Check를 강제한다. dev 실기기에서 디버그 토큰을 등록하지 않으면
+초대 코드 Callable(`lookupInviteCode`·`issueInviteCode`·`getServerTime`)은 App Check를 강제한다. dev 기기(실기기·시뮬레이터·에뮬레이터)에서 디버그 토큰을 등록하지 않으면
 초대 코드 조회·발급이 전부 "권한이 없습니다"로 떨어진다(`mapFirebaseCode`가 `unauthenticated` → `StorePermissionDeniedException`).
 `getServerTime`은 실패해도 화면에 드러나지 않고 남은 시간이 기기 시계로 표시될 뿐이다.
+OCR(스크린샷으로 자동 입력)도 App Check 토큰을 받지 못해 "일시적인 에러가 발생했습니다"로 실패한다.
+dev 플레이버는 시작할 때 토큰을 받아 보고, 실패하면 `flutter run` 출력에 이 절을 가리키는 경고를 남긴다(`main_dev.dart`).
 prod는 Play Integrity / App Attest를 쓰므로 이 절차가 필요 없다.
 
-1. **원인 확인**: 화면에는 원인이 드러나지 않으므로 서버 로그로 판별한다.
-   `firebase functions:log --only lookupInviteCode -P dev`에 `{"verifications":{"auth":"VALID","app":"INVALID"}}`가 찍히면 이 경우다
-2. **토큰 찾기**: 토큰은 **기기·앱 설치 단위**라 기기를 바꾸거나 앱을 재설치하면 새로 발급된다
+Callable 3개는 코드(`enforceAppCheck: true`)가 강제하고, 나머지는 Firebase 콘솔의 App Check 설정이 강제한다. 콘솔 강제 범위는 프로젝트마다 다르다.
+
+| 프로젝트 | 콘솔에서 App Check를 강제하는 서비스 |
+| :-- | :-- |
+| dev (`studio-chance`) | AI Logic |
+| prod (`studio-chance-prod`) | Firestore, AI Logic, Authentication, Google Identity for iOS |
+
+dev에서 토큰이 없어도 로그인·Firestore가 동작하는 것은 이 차이 때문이다. prod에서는 App Attest·Play Integrity 증명이 실패하면 로그인과 Firestore 요청도 거부된다.
+
+1. **원인 확인**: 화면에는 원인이 드러나지 않으므로 로그로 판별한다.
+   - 초대 코드: `firebase functions:log --only lookupInviteCode -P dev`에 `{"verifications":{"auth":"VALID","app":"INVALID"}}`가 찍히면 이 경우다
+   - OCR: 앱 로그의 `OCR 분석 실패`에 `exchangeDebugToken`·`403`·`App attestation failed`가 찍히면 이 경우다
+2. **토큰 찾기**: 토큰은 **기기·앱 설치 단위**라 기기를 바꾸거나 앱을 재설치하면 새로 발급된다 (`main_dev.dart`는 Android·Apple **양쪽** 디버그 Provider를 켠다)
    - Android: 앱 시작 시 logcat의 `DebugAppCheckProvider`에 출력
-   - iOS: Xcode 콘솔에 `App Check debug token:`으로 출력. 안 보이면 스킴의 Arguments Passed on Launch에
-     `-FIRDebugEnabled`를 추가한다 (`main_dev.dart`는 Android·Apple **양쪽** 디버그 Provider를 켠다)
-3. **등록**: Firebase 콘솔 **Security > App Check > Apps** 탭에서 해당 앱의 ⋮ 메뉴 → **Manage debug tokens**.
-   Android 앱과 iOS 앱은 **각각 따로** 등록해야 한다.
-   Firebase CLI에는 `appcheck` 명령이 없다 — 자동화가 필요하면 App Check REST API의 `projects.apps.debugTokens`를 쓴다
+   - iOS: 시스템 로그에 `Firebase App Check debug token:`으로 출력된다. Firebase Apple SDK 13에서는 `-FIRDebugEnabled` 없이도 찍히지만 `flutter run` 출력에는 나오지 않는다.
+     시뮬레이터는 `xcrun simctl spawn <UDID> log show --last 10m --predicate 'eventMessage CONTAINS "App Check debug token"'`, 실기기는 Xcode 콘솔이나 Console.app에서 본다
+3. **등록**: Android 앱과 iOS 앱은 **각각 따로** 등록해야 한다. 이름은 기존 항목처럼 `<OS 버전> - <기기>`(예: `iOS 27.3 - iPhone Air`)로 붙인다
+   - CLI: `firebase appcheck:debugtokens:create <토큰> --app <앱 ID> --display-name "<이름>" -P dev`.
+     iOS는 SDK가 토큰과 앱 ID를 채운 이 명령을 로그에 함께 찍어 준다. 앱 ID는 `firebase apps:list -P dev`로도 본다
+   - 콘솔: **Security > App Check > Apps** 탭에서 해당 앱의 ⋮ 메뉴 → **Manage debug tokens**
+   - 등록된 토큰은 `firebase appcheck:debugtokens:list --app <앱 ID> -P dev`로 보고, 더 쓰지 않는 기기의 토큰은 `firebase appcheck:debugtokens:delete <토큰 ID> --app <앱 ID> -P dev`로 지운다
 
 ## Sign in with Apple 설정 (dev·prod)
 
@@ -121,14 +145,14 @@ deprecation과 낡은 의존성은 아무도 보지 않으면 쌓인다. Dependa
 - **버전 업데이트**: 분기 1회. patch는 PR을 만들지 않고, 서로 맞물리는 패키지(FlutterFire, 코드 생성 스택, Firebase 서버·테스트 SDK)는 한 PR로 묶인다
 - **보안 업데이트**: 주기와 무관하게 취약점 경보가 뜨면 바로 PR이 열린다. 저장소 Settings의 Dependabot alerts·security updates로 켜 둔다
   - `dependabot.yml`의 ignore는 모두 `update-types`로 써서 보안 업데이트를 막지 않는다. 보안 업데이트에는 ignore의 `versions`만 적용되기 때문이다(GitHub 문서에는 명시가 없고 dependabot-core 구현 기준). ignore를 추가할 때도 `versions` 대신 `update-types`를 쓴다
-  - 임시로 막아 둔 메이저(FlutterFire 5 계열)로 올려야만 고쳐지는 취약점이면 보안 PR이 열려도 해석·빌드가 실패한다. 그때는 해당 이슈(#71)를 먼저 처리한다
 - Dependabot PR은 이슈 없이 열리므로 커밋·PR 제목 컨벤션의 예외다
 
 ### Dependabot PR 처리
 
 - `deprecated_member_use`가 warning이라 업그레이드가 새 deprecation을 끌고 오면 CI가 실패한다. 그 PR 브랜치에서 고쳐서 머지한다
-- **pub — CI는 iOS를 빌드하지 않는다.** 네이티브 플러그인(FlutterFire, google_sign_in 등)이 바뀐 PR은 iOS SPM 해석이 깨져도 초록 불이다.
-  `fvm flutter build ios --simulator --flavor dev --target lib/main_dev.dart`로 확인한다
+- **pub — 앱 빌드는 `ios.yml`(macOS)과 `android.yml`이 한다.** Dependabot은 Package.resolved를 갱신하지 않아, 네이티브 플러그인(FlutterFire, google_sign_in 등)이 바뀐 PR은
+  "빌드가 Package.resolved를 바꿨다"로 실패한다. PR 브랜치에서 `fvm flutter build ios --simulator --flavor dev --target lib/main_dev.dart`를 돌려
+  바뀐 `ios/Runner.xcworkspace/.../Package.resolved`를 `ios/Runner.xcodeproj/.../Package.resolved`에도 복사해 함께 커밋한다
 - **pub — 코드 생성 스택(`codegen` 그룹)**: Dependabot은 생성 파일을 다시 만들지 않는다.
   PR 브랜치에서 `fvm dart run build_runner build --delete-conflicting-outputs`를 돌려 생성 파일 변경을 커밋한다
 - **npm**: `cd functions && npm test` 후 `firebase deploy --only functions -P dev`로 배포 로그에 경고가 없는지 본다. prod는 머지 후 배포한다

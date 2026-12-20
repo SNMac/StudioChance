@@ -19,15 +19,6 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-patch"]
-      # FlutterFire 5 계열은 iOS SPM 해석이 실패한다. CI가 iOS를 빌드하지 않아
-      # 초록 불로 보이므로 막아 둔다. #71 해결 시 아래 세 항목을 제거한다
-      - dependency-name: "firebase_*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "cloud_*"
-        update-types: ["version-update:semver-major"]
-      # 0.x라 0.5가 minor로 분류되지만 firebase_core 5를 요구한다
-      - dependency-name: "firebase_app_check"
-        update-types: ["version-update:semver-minor"]
     groups:
       # FlutterFire 패키지끼리 버전이 맞물려 따로 올리면 해석이 깨진다
       flutterfire:

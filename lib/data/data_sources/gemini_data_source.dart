@@ -169,7 +169,7 @@ $rules89
 @Riverpod(keepAlive: true)
 GeminiDataSource geminiDataSource(Ref ref) {
   return GeminiDataSourceImpl(
-    // 기본 location은 'global'이다 (deprecated된 vertexAI()는 'us-central1'이었다)
+    // 기본 location은 'global'이다 (firebase_ai 5에서 제거된 vertexAI()는 'us-central1'이었다)
     FirebaseAI.agentPlatform(),
     ref.watch(remoteConfigProvider),
   );

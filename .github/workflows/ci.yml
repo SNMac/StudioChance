@@ -36,27 +36,8 @@ jobs:
             exit 1
           fi
 
-      # 로컬과 같은 버전을 쓰도록 fvm 설정(.fvmrc)에서 읽는다
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version-file: .fvmrc
-          channel: "stable"
-          cache: true
-
-      - name: Get dependencies
-        run: flutter pub get
-
-      - name: Create firebase options stubs
-        run: |
-          STUB='import "package:firebase_core/firebase_core.dart" show FirebaseOptions;
-          class DefaultFirebaseOptions {
-            static FirebaseOptions get currentPlatform => throw UnsupportedError("CI stub");
-            static const FirebaseOptions android = FirebaseOptions(apiKey:"ci",appId:"ci",messagingSenderId:"ci",projectId:"ci");
-            static const FirebaseOptions ios = FirebaseOptions(apiKey:"ci",appId:"ci",messagingSenderId:"ci",projectId:"ci",iosBundleId:"ci");
-          }'
-          echo "$STUB" > lib/firebase_options_dev.dart
-          echo "$STUB" > lib/firebase_options_prod.dart
+      - name: Prepare Flutter
+        uses: ./.github/actions/flutter-build-setup
 
       - name: Analyze
         run: dart analyze

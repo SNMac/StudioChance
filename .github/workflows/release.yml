@@ -1,0 +1,55 @@
+name: Release
+
+# main은 출시 브랜치이고 develop을 PR 없이 바로 머지한다. 그래서 머지된 뒤 prod 릴리스 빌드가 되는지 본다.
+# ios.yml·android.yml(dev debug)이 거치지 않는 Dart AOT 컴파일, 네이티브 최적화(Swift 최적화·R8), prod 빌드 설정을 확인한다.
+# 머지 전에 확인하려면 Actions 탭에서 이 워크플로를 develop으로 수동 실행한다 (docs/operations.md "출시 빌드 확인")
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # 이 워크플로나 공용 준비 단계를 고친 PR에서는 한 번 돌려 본다
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - ".github/workflows/release.yml"
+      - ".github/actions/flutter-build-setup/**"
+      - ".github/scripts/firebase_stubs.sh"
+
+jobs:
+  ios:
+    name: iOS Release Build (prod)
+    # firebase-ios-sdk 13이 swift-tools-version 6.2를 요구해 Xcode 26 이상이 필요하다
+    runs-on: macos-26
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Prepare Flutter
+        uses: ./.github/actions/flutter-build-setup
+        with:
+          platform: ios
+
+      # CI에는 서명 인증서가 없어 서명은 건너뛴다. 서명·App Attest·실제 푸시는 TestFlight에서 확인한다
+      - name: Build (device, prod, release)
+        run: flutter build ios --release --no-codesign --flavor prod --target lib/main_prod.dart
+
+  android:
+    name: Android Release Build (prod)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Prepare Flutter
+        uses: ./.github/actions/flutter-build-setup
+        with:
+          platform: android
+
+      # 릴리스도 아직 debug 키로 서명해 시크릿이 필요 없다 (android/app/build.gradle.kts의 TODO).
+      # Play 업로드 키로 바꾸면 이 단계에도 서명 설정이 필요하다
+      - name: Build (prod, release)
+        run: flutter build appbundle --release --flavor prod --target lib/main_prod.dart

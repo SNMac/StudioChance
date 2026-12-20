@@ -24,7 +24,7 @@ const double _kModalMaxSize = 1.0;
 /// Grabber는 [ModalGrabber] 컴포넌트 사용.
 ///
 /// 두 detent 시트: [showReservationListModal]이 `maxAvailableHeight`를 전달하고,
-/// 이 위젯이 [AnimationController]로 높이를 직접 제어한다 (CLAUDE.md "모달 시트 패턴").
+/// 이 위젯이 [AnimationController]로 높이를 직접 제어한다 (docs/ui-patterns.md "모달 시트 패턴").
 class ReservationListModal extends StatefulWidget {
   const ReservationListModal({
     super.key,

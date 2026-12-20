@@ -108,18 +108,12 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 - `build()` 내 루프에서 `DateTime.now()` 등 반복 호출 금지 → 루프 밖 `final` 변수로 1회만
 - 복수 `ScrollController`를 Map으로 관리 시: `hasClients = false` 감지 → dispose 후 재생성
 
-## Reservation 도메인 구조
+## 작업별 문서
 
-- **Firestore 경로**: `stores/{storeId}/reservations/{reservationId}` (서브컬렉션)
-- `platform: ReservationPlatform` enum (`lib/common/enums/reservation_platform.dart`)
-- `paymentMethod: PaymentMethod` enum (`lib/common/enums/payment_method.dart`)
-- Repository 조회 시 `currentUid` 필요 — StoreSummary의 color를 user의 `storeById[storeId].color`에서 조회
-- color 폴백: `StoreColor.red` (currentUser가 storeById에 해당 점포 없을 때)
-- **점포 이동**: 예약은 점포 서브컬렉션에 있으므로 점포를 바꾸면 `update`가 아니라 **이동**이다.
-  `updateReservation(fromStoreId:)`가 다르면 `moveReservation`이 트랜잭션으로 원래 문서를 지우고 새 점포에 같은 id로 만든다
-  - 작성자(`writerId`/`writerRole`)는 옮긴 사람과 새 점포에서의 역할로 바뀐다. 새 점포 멤버가 아니면 `ReservationPermissionDeniedException`
-  - `createdAt`은 원래 값 유지, 요금은 새 점포의 현재 요금표 적용 (D12)
-  - 상세 모달은 모달을 연 채 이동할 수 있으므로 삭제·안내문·권한 판단에 `widget.reservation`이 아니라 마지막 저장값(`_saved`)을 쓴다
+작업을 시작하기 전에 해당 문서를 읽는다.
+- 예약의 저장 위치·점포 이동·점포 색상: `docs/reservation.md`
+- 마이페이지·점포 상세·하단 탭바: `docs/my-page.md`
+- 토스트, 바텀시트, 화면을 열기 전 데이터 로딩: `docs/ui-patterns.md`
 
 ## 중요 사항
 - 정식 출시 전이라 prod에 실데이터가 없다 — Firestore 스키마 변경 시 기존 데이터 마이그레이션은 고려하지 않아도 됨
@@ -159,7 +153,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
   리전 `asia-northeast3`, `enforceAppCheck: true`, 인증 필수. 응답에 넣으면 안 되는 필드, 실패를 판별 값으로 돌려주는 이유,
   브루트포스 카운터 규칙은 `lookup_invite_code.ts`와 `store_data_source.dart`의 주석에 있다
   - 클라이언트: `cloud_functions` 패키지, `FirebaseFunctions.instanceFor(region: 'asia-northeast3')`.
-  - **dev 실기기에서 초대 코드 조회가 전부 "권한이 없습니다"로 실패하면** App Check 디버그 토큰 미등록을 의심한다 → `docs/operations.md`
+  - **dev 기기에서 초대 코드 조회가 "권한이 없습니다"로, OCR이 "일시적인 에러가 발생했습니다"로 실패하면** App Check 디버그 토큰 미등록이다. 시작 로그에도 경고가 남는다 → `docs/operations.md`
 - `issueInviteCode` (`functions/src/invite/`): 관리자의 초대 코드 발급·재발급. 클라이언트는 Rules상 `inviteInfo`를 `null`로만 쓸 수 있다 (ADR-0006).
   유효한 코드가 남아 있으면 그 코드를 돌려주고, 다른 점포의 코드와 겹치지 않게 고른다. 실패는 `HttpsError`(`permission-denied`·`not-found`)다
 - `getServerTime` (`functions/src/time/`): 서버 시각 보정에 쓴다 — 초대 코드 남은 시간, 삭제 예정 점포의 남은 기간과 기한 지난 점포 숨김, 점포 삭제 전 기기 시계 확인. 화면에서는 `serverClockOffsetProvider`(→ `ServerClockUseCase`)로 보는 동안 한 번 구하고 실패하면 기기 시계로 표시한다. 사용자 정보는 삭제 예정 점포가 있을 때만 구한다
@@ -201,38 +195,6 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 `firebase deploy --only functions` → `--only firestore:indexes` → `--only firestore:rules` → 앱 배포.
 - Rules보다 Functions가 먼저여야 한다. 반대로 하면 Rules만 조여진 구간에서 초대 코드 조회와 발급이 실패한다
 - TTL(`firestore:indexes`)보다 `cascadeStoreDelete`가 먼저여야 한다. 반대로 하면 그 사이 지워진 점포의 예약이 고아가 된다
-
-## 마이페이지 / 하단 탭바
-
-- 예약 통계(`stats`) 탭은 화면이 없어 탭해도 아무 동작도 하지 않는다 (`_onTabTapped`의 TODO).
-- `/my-page` 하위는 온보딩과 동일한 `_roleSubRoutes()`를 재사용한다 — 점포 추가 플로우를 중복 구현하지 않는다.
-- 점포별 기능은 마이페이지 점포 행을 탭해 여는 점포 상세(`storeDetailLocation(storeId)`)에 있다. 구성은 내 역할과 삭제 예정 여부에 따라 다르다 (`StoreDetailScreen` 주석). 승인 대기 점포는 상세가 없고 행의 '신청 취소'만 동작한다.
-- 점포 삭제는 삭제 예정 점포로 만든다 (ADR-0007). 7일 동안 읽기 전용으로 남고 관리자가 점포 복구·영구 삭제를 한다. 예약을 쓸 수 있는지는 `UserStoreInfo.canWriteReservations`로 본다
-- 마이페이지 아래 화면(점포 상세·위임·내 설정·계정 삭제·승인 대기 모달)은 실패를 스스로 알리지 않는다. 뒤에 깔린 `MyPageScreen`이 한 번만 알린다 — 아래 화면도 들으면 다이얼로그가 두 번 뜬다 (그 리스너 주석)
-- 승인 대기 멤버 관리는 `showPendingMemberModal(context, storeId)` 모달이며, 점포 상세의 '승인 대기' 행과 가입 신청 알림 딥링크 두 곳에서 같은 모달을 연다.
-- 점포 수정은 최상위 `/store-edit` 라우트(`pushStoreEdit`)다. 점포 상세의 '점포 정보 수정' 행과 예약 계산 내역 시트의 '요금 설정' 버튼이 `StoreEditLauncher` mixin으로 연다. 시트에서 열 때는 예약 모달을 닫지 않고 그 위에 쌓는다.
-- 점포 색상·점포 메모는 멤버마다 따로 두는 값이라 점포 상세 '내 설정'에서 고친다. 점포 수정 폼에는 없고 생성 폼에만 있다.
-- 승인 시 역할은 **신청자가 초대 코드 단계에서 고른 값을 그대로** 쓴다. 관리자는 승인 후 점포 상세의 멤버 행에서 역할을 바꾼다.
-
-## 토스트 알림
-
-- 짧은 알림은 `showAppToast(context, message)`(`commons/widgets/app_toast.dart`)를 쓴다. `ScaffoldMessenger.showSnackBar`를 직접 부르면 화면 위에 열린 바텀시트에 가려진다 (구조는 `ToastHost` 주석)
-
-## 모달 시트 패턴
-
-- `DraggableScrollableSheet`는 쓰지 않는다 — 내부 gesture tracking이 `BottomSheet.onClosing → Navigator.pop`을 독립 호출해 `GestureDetector`/`Listener`로 막을 수 없다
-- 두 detent 시트: `showModalBottomSheet(isScrollControlled: true, enableDrag: false)` + `LayoutBuilder` + `AnimationController(lowerBound: initialSize, upperBound: 1.0)` (구현 예시: `reservation_detail_modal.dart`)
-  - 드래그는 `Listener.onPointerMove`에서 `_controller.value`를 직접 조작, 스냅은 `onPointerUp`에서 `animateTo`, dismiss는 `Navigator.pop()` 직접 호출
-  - `lowerBound`는 반드시 `initialSize` — `0.0`이면 dismiss 중 Column overflow가 난다
-- 모드 전환 간 스크롤 위치 보존: `Stack + Positioned.fill + Offstage` × 2 + 모드별 독립 `ScrollController`. 전환 전(setState 이전) `_syncScrollPosition()` 호출
-
-## 화면 전환 전 데이터 로딩 패턴
-
-화면/모달을 열기 전에 데이터를 조회할 때 (구현 예시: `home_screen.dart` `_onAddReservation`):
-- 탭 즉시 `_isLoading = true`로 중복 호출을 막고, fetch와 동시에 1초 `Timer`를 시작해 만료되면 `_showOverlay = true`로 `LoadingOverlay`(Stack 최상단, Scaffold 전체를 덮음)를 띄운다
-- 1초를 기다리는 이유: 바로 띄우면 캐시 히트처럼 빠른 응답에서도 오버레이가 깜빡인다. 느릴 때만 보이게 한다
-- 완료·오류 모두 `finally`에서 타이머 취소와 두 플래그 reset. 화면 전환은 `finally` 이후에 한다
-- `dispose()`에서 타이머를 취소한다
 
 ## Presentation → Domain 접근 규칙
 

@@ -23,7 +23,7 @@ class AccountDeletionController extends _$AccountDeletionController {
   /// 계정 삭제를 막는 점포. 실패하면 상태를 오류로 두고 null을 돌려준다 (마이페이지가 알린다).
   ///
   /// 로딩 상태로 바꾸지 않는다. 화면을 열기 전 조회라 오버레이를 늦게 띄우는 판단은
-  /// 부르는 쪽이 한다 (CLAUDE.md "화면 전환 전 데이터 로딩 패턴")
+  /// 부르는 쪽이 한다 (docs/ui-patterns.md "화면 전환 전 데이터 로딩 패턴")
   Future<List<StoreRef>?> findStoresBlockingDeletion() async {
     final result = await ref
         .read(authUseCaseProvider)
