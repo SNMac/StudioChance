@@ -35,6 +35,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 - `lib/common`: 모든 계층이 공유하는 enum·예외·변환기·유틸. 예외는 `common/exceptions/`에 도메인별 파일로 둔다 (D4)
 - `lib/constants`: 모든 계층이 공유하는 상수
 - `lib/data`: DataSource(Firestore·Gemini 연결)·Data Model·Repository 구현체. Firestore DataSource는 `FirestoreDataSourceBase`를 상속한다
+  - 오프라인에서는 조회만 할 수 있다. 사용자가 하는 저장·수정·삭제는 `writeToServer`나 `runTransaction`으로 쓴다 — 일반 쓰기와 `WriteBatch`는 오프라인에서 기기에 쌓였다가 뒤늦게 전송된다
 - `lib/domain`: Entity·Repository 인터페이스·UseCase
   - `*_use_case.dart`는 data 계층을 import하지 않는다. data를 import하는 DI 배선은 `*_use_case_provider.dart`에만 둔다 (D5)
   - Repository에 위임만 하는 UseCase도 생략하지 않는다 — Presentation이 Repository를 직접 부르지 않게 한다 (D10)

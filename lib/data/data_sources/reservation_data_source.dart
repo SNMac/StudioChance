@@ -138,7 +138,7 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
       json['createdAt'] = FieldValue.serverTimestamp();
       json['updatedAt'] = FieldValue.serverTimestamp();
 
-      await docRef.set(json);
+      await writeToServer(_firestore, (tx) => tx.set(docRef, json));
 
       return reservation.copyWith(id: docRef.id);
     } catch (e) {
@@ -238,7 +238,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
       final updates = Map<String, dynamic>.from(data);
       updates['updatedAt'] = FieldValue.serverTimestamp();
 
-      await _reservationsRef(storeId).doc(reservationId).update(updates);
+      final docRef = _reservationsRef(storeId).doc(reservationId);
+      await writeToServer(_firestore, (tx) => tx.update(docRef, updates));
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -277,7 +278,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
   @override
   Future<void> deleteReservation(String storeId, String reservationId) async {
     try {
-      await _reservationsRef(storeId).doc(reservationId).delete();
+      final docRef = _reservationsRef(storeId).doc(reservationId);
+      await writeToServer(_firestore, (tx) => tx.delete(docRef));
     } catch (e) {
       throw handleFirestoreError(e);
     }

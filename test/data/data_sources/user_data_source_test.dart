@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/data/data_sources/user_data_source.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/models/user_store_info_model.dart';
@@ -325,5 +326,35 @@ void main() {
 
       expect(await _readInstallationOwners(fakeFirestore), {'tablet': 'u1'});
     });
+  });
+
+  // =========================================================================
+  // 오프라인
+  // =========================================================================
+
+  group('오프라인이면 저장하지 않고 네트워크 오류로 실패한다', () {
+    final user = _testUser(id: 'user-1');
+    late OfflineFakeFirestore offlineFirestore;
+
+    setUp(() async {
+      offlineFirestore = OfflineFakeFirestore();
+      dataSource = UserFirestoreDataSource(offlineFirestore);
+      await dataSource.createUser(user);
+      await dataSource.saveFcmInstallation('fid-1', uid: user.id);
+    });
+
+    final writes = <String, Future<void> Function()>{
+      '닉네임 수정': () => dataSource.updateUser(user.id, {'nickname': '새 닉네임'}),
+      '내 점포 설정 수정': () =>
+          dataSource.updateStoreInfo(user.id, 'store-1', {'memo': '메모'}),
+      '계정 삭제': () => dataSource.markAccountDeleted(user.id, nickname: '닉네임'),
+    };
+    for (final MapEntry(key: name, value: write) in writes.entries) {
+      test(name, () async {
+        await offlineFirestore.expectNotWrittenOffline<UserNetworkException>(
+          write,
+        );
+      });
+    }
   });
 }

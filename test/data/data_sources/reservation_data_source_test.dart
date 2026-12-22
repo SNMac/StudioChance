@@ -504,4 +504,40 @@ void main() {
       expect(count, 0);
     });
   });
+
+  // =========================================================================
+  // 오프라인
+  // =========================================================================
+
+  group('오프라인이면 저장하지 않고 네트워크 오류로 실패한다', () {
+    late OfflineFakeFirestore offlineFirestore;
+    late ReservationModel saved;
+
+    setUp(() async {
+      offlineFirestore = OfflineFakeFirestore();
+      dataSource = ReservationFirestoreDataSource(offlineFirestore);
+      saved = await dataSource.createReservation(
+        _testReservation(storeId: storeId),
+      );
+    });
+
+    final writes = <String, Future<void> Function()>{
+      '등록': () =>
+          dataSource.createReservation(_testReservation(storeId: storeId)),
+      '수정': () => dataSource.updateReservation(storeId, saved.id, {
+        'customerName': '김철수',
+      }),
+      '삭제': () => dataSource.deleteReservation(storeId, saved.id),
+      '점포 이동': () => dataSource.moveReservation(
+        storeId,
+        saved.copyWith(storeId: 'other-store'),
+      ),
+    };
+    for (final MapEntry(key: name, value: write) in writes.entries) {
+      test(name, () async {
+        await offlineFirestore
+            .expectNotWrittenOffline<ReservationNetworkException>(write);
+      });
+    }
+  });
 }

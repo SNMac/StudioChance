@@ -76,7 +76,7 @@ abstract interface class StoreDataSource {
   Future<void> removeMember(String storeId, String uid);
 
   /// 가입 신청 (대기열 추가 + 사용자 점포 정보 저장)
-  Future<void> requestJoinWithBatch(
+  Future<void> requestJoin(
     String storeId,
     String uid,
     StoreMemberInfoModel memberInfo,
@@ -159,22 +159,20 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
     UserStoreInfoModel creatorInfo,
   ) async {
     try {
-      final batch = _firestore.batch();
       final docRef = _firestore.collection('stores').doc();
+      final userRef = _firestore.collection('users').doc(uid);
 
       final json = store.toJson();
       json['createdAt'] = FieldValue.serverTimestamp();
       json['updatedAt'] = FieldValue.serverTimestamp();
 
-      batch.set(docRef, json);
-
-      final userRef = _firestore.collection('users').doc(uid);
-      batch.update(userRef, {
-        'storeById.${docRef.id}': creatorInfo.toJson(),
-        'updatedAt': FieldValue.serverTimestamp(),
+      await writeToServer(_firestore, (tx) {
+        tx.set(docRef, json);
+        tx.update(userRef, {
+          'storeById.${docRef.id}': creatorInfo.toJson(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
       });
-
-      await batch.commit();
 
       return store.copyWith(id: docRef.id);
     } catch (e) {
@@ -251,21 +249,19 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
   @override
   Future<void> updateMemberRole(String storeId, String uid, String role) async {
     try {
-      final batch = _firestore.batch();
+      await writeToServer(_firestore, (tx) {
+        final storeRef = _storeDocRef(storeId);
+        tx.update(storeRef, {
+          'memberById.$uid.role': role,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
 
-      final storeRef = _storeDocRef(storeId);
-      batch.update(storeRef, {
-        'memberById.$uid.role': role,
-        'updatedAt': FieldValue.serverTimestamp(),
+        final userRef = _firestore.collection('users').doc(uid);
+        tx.update(userRef, {
+          'storeById.$storeId.role': role,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
       });
-
-      final userRef = _firestore.collection('users').doc(uid);
-      batch.update(userRef, {
-        'storeById.$storeId.role': role,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-
-      await batch.commit();
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -335,50 +331,47 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
   @override
   Future<void> removeMember(String storeId, String uid) async {
     try {
-      final batch = _firestore.batch();
+      await writeToServer(_firestore, (tx) {
+        final storeRef = _storeDocRef(storeId);
+        tx.update(storeRef, {
+          'memberById.$uid': FieldValue.delete(),
+          'waitingMemberById.$uid': FieldValue.delete(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
 
-      final storeRef = _storeDocRef(storeId);
-      batch.update(storeRef, {
-        'memberById.$uid': FieldValue.delete(),
-        'waitingMemberById.$uid': FieldValue.delete(),
-        'updatedAt': FieldValue.serverTimestamp(),
+        final userRef = _firestore.collection('users').doc(uid);
+        tx.update(userRef, {
+          'storeById.$storeId': FieldValue.delete(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
       });
-
-      final userRef = _firestore.collection('users').doc(uid);
-      batch.update(userRef, {
-        'storeById.$storeId': FieldValue.delete(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-
-      await batch.commit();
     } catch (e) {
       throw handleFirestoreError(e);
     }
   }
 
   @override
-  Future<void> requestJoinWithBatch(
+  Future<void> requestJoin(
     String storeId,
     String uid,
     StoreMemberInfoModel memberInfo,
     UserStoreInfoModel userStoreInfo,
   ) async {
     try {
-      final batch = _firestore.batch();
-      final storeRef = _storeDocRef(storeId);
-      final userRef = _firestore.collection('users').doc(uid);
+      await writeToServer(_firestore, (tx) {
+        final storeRef = _storeDocRef(storeId);
+        final userRef = _firestore.collection('users').doc(uid);
 
-      batch.update(storeRef, {
-        'waitingMemberById.$uid': memberInfo.toJson(),
-        'updatedAt': FieldValue.serverTimestamp(),
+        tx.update(storeRef, {
+          'waitingMemberById.$uid': memberInfo.toJson(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+
+        tx.update(userRef, {
+          'storeById.$storeId': userStoreInfo.toJson(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
       });
-
-      batch.update(userRef, {
-        'storeById.$storeId': userStoreInfo.toJson(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-
-      await batch.commit();
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -391,23 +384,22 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
     StoreMemberInfoModel memberInfo,
   ) async {
     try {
-      final batch = _firestore.batch();
-      final roleJson = memberInfo.toJson()['role'];
+      await writeToServer(_firestore, (tx) {
+        final roleJson = memberInfo.toJson()['role'];
 
-      batch.update(_storeDocRef(storeId), {
-        'waitingMemberById.$uid': FieldValue.delete(),
-        'memberById.$uid': memberInfo.toJson(),
-        'updatedAt': FieldValue.serverTimestamp(),
+        tx.update(_storeDocRef(storeId), {
+          'waitingMemberById.$uid': FieldValue.delete(),
+          'memberById.$uid': memberInfo.toJson(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+
+        tx.update(_firestore.collection('users').doc(uid), {
+          'storeById.$storeId.role': roleJson,
+          // 이제 멤버이므로 승인 대기 표시를 지운다 (없으면 승인된 점포로 읽힌다)
+          'storeById.$storeId.isPending': FieldValue.delete(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
       });
-
-      batch.update(_firestore.collection('users').doc(uid), {
-        'storeById.$storeId.role': roleJson,
-        // 이제 멤버이므로 승인 대기 표시를 지운다 (없으면 승인된 점포로 읽힌다)
-        'storeById.$storeId.isPending': FieldValue.delete(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-
-      await batch.commit();
     } catch (e) {
       throw handleFirestoreError(e);
     }

@@ -41,7 +41,7 @@ const _creatorInfo = UserStoreInfoModel(
   memo: '메모',
 );
 
-/// createStore는 batch.update(userRef)로 users 컬렉션을 참조하므로,
+/// createStore는 `update`로 users 컬렉션을 참조하므로,
 /// 사용자 문서를 먼저 생성해야 합니다.
 ///
 /// fake_cloud_firestore는 map literal `{}`을 `_Map<dynamic, dynamic>`으로 처리하여
@@ -755,10 +755,10 @@ void main() {
   });
 
   // =========================================================================
-  // requestJoinWithBatch
+  // requestJoin
   // =========================================================================
 
-  group('requestJoinWithBatch', () {
+  group('requestJoin', () {
     test('store의 waitingMemberById에 신청자 정보가 저장된다', () async {
       final storeId = FakeFirestoreHelper.generateId();
       final uid = FakeFirestoreHelper.generateId();
@@ -772,12 +772,7 @@ void main() {
         memo: '',
       );
 
-      await dataSource.requestJoinWithBatch(
-        storeId,
-        uid,
-        memberInfo,
-        userStoreInfo,
-      );
+      await dataSource.requestJoin(storeId, uid, memberInfo, userStoreInfo);
 
       final doc = await fakeFirestore.collection('stores').doc(storeId).get();
       final waiting = doc.data()?['waitingMemberById'] as Map<String, dynamic>?;
@@ -798,17 +793,46 @@ void main() {
         memo: '',
       );
 
-      await dataSource.requestJoinWithBatch(
-        storeId,
-        uid,
-        memberInfo,
-        userStoreInfo,
-      );
+      await dataSource.requestJoin(storeId, uid, memberInfo, userStoreInfo);
 
       final userDoc = await fakeFirestore.collection('users').doc(uid).get();
       final stores = userDoc.data()?['storeById'] as Map<String, dynamic>?;
       expect(stores?.containsKey(storeId), isTrue);
       expect(stores?[storeId]['role'], 'STAFF');
     });
+  });
+
+  // =========================================================================
+  // 오프라인
+  // =========================================================================
+
+  group('오프라인이면 저장하지 않고 네트워크 오류로 실패한다', () {
+    const storeId = 'store-1';
+    const uid = 'user-1';
+    final memberInfo = StoreMemberInfoModel(role: UserRole.staff);
+    late OfflineFakeFirestore offlineFirestore;
+
+    setUp(() async {
+      offlineFirestore = OfflineFakeFirestore();
+      dataSource = StoreFirestoreDataSource(offlineFirestore, mockFunctions);
+      await _seedStoreWithMember(offlineFirestore, storeId, uid);
+      await _seedUserWithStore(offlineFirestore, uid, storeId);
+    });
+
+    final writes = <String, Future<void> Function()>{
+      '점포 생성': () => dataSource.createStore(_testStore(), uid, _creatorInfo),
+      '역할 변경': () => dataSource.updateMemberRole(storeId, uid, 'VIEWER'),
+      '멤버 내보내기': () => dataSource.removeMember(storeId, uid),
+      '가입 신청': () =>
+          dataSource.requestJoin(storeId, uid, memberInfo, _creatorInfo),
+      '가입 승인': () => dataSource.approveMember(storeId, uid, memberInfo),
+    };
+    for (final MapEntry(key: name, value: write) in writes.entries) {
+      test(name, () async {
+        await offlineFirestore.expectNotWrittenOffline<StoreNetworkException>(
+          write,
+        );
+      });
+    }
   });
 }
