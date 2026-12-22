@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:studio_chance/presentation/home/widgets/store_filter_modal.dart';
+import 'package:studio_chance/presentation/commons/widgets/store_filter_modal.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
+import 'package:studio_chance/presentation/providers/home_store_filter_controller.dart';
 
 import '../../../helpers/fake_entities.dart';
 
@@ -25,10 +26,19 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          home: Builder(
-            builder: (context) => Scaffold(
+          home: Consumer(
+            builder: (context, ref, _) => Scaffold(
               body: TextButton(
-                onPressed: () => showStoreFilterModal(context),
+                onPressed: () => showStoreFilterModal(
+                  context,
+                  selectedIds: homeStoreFilterControllerProvider,
+                  onToggle: (id) => ref
+                      .read(homeStoreFilterControllerProvider.notifier)
+                      .toggle(id),
+                  onToggleAll: () => ref
+                      .read(homeStoreFilterControllerProvider.notifier)
+                      .toggleAll(),
+                ),
                 child: const Text('열기'),
               ),
             ),

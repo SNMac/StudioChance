@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/store_summary.dart';
@@ -41,7 +42,7 @@ class ThreeDayCalendar extends ConsumerStatefulWidget {
 
 class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
   // 캘린더 지원 범위의 시작일 (2001.01.01 ~ 2100.12.31)
-  static final _referenceDate = DateTime(2001, 1, 1);
+  static final _referenceDate = DateTime(calendarMinYear);
 
   // 기준일(2001.01.01) 기준 오늘의 페이지 인덱스
   static final _initialPage = _todayPageIndex();
