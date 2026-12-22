@@ -7,6 +7,14 @@ extension StringPhoneFormatter on String {
     final digits = replaceAll(RegExp(r'[^0-9]'), '');
     return _formatPhoneDigits(digits);
   }
+
+  /// 가운데 자리를 가린 전화번호. 형식에 맞지 않는 번호는 앞자리만 남긴다
+  /// 예: "01012345678" → "010-****-5678"
+  String get maskedPhone {
+    final parts = formattedPhone.split('-');
+    if (parts.length < 2) return '****';
+    return [parts.first, '****', if (parts.length == 3) parts.last].join('-');
+  }
 }
 
 String _formatPhoneDigits(String digits) {

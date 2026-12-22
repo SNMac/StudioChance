@@ -6,10 +6,10 @@ import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/router/router_path.dart';
 
-/// 홈·마이페이지가 공유하는 하단 탭바
+/// 홈·예약 통계·마이페이지가 공유하는 하단 탭바
 ///
 /// 선택 상태는 로컬 state가 아니라 현재 라우트에서 파생한다.
-/// 두 화면이 같은 위젯을 쓰면서도 선택 표시가 어긋나지 않게 하기 위함이다.
+/// 세 화면이 같은 위젯을 쓰면서도 선택 표시가 어긋나지 않게 하기 위함이다.
 class HomeTabBar extends StatelessWidget {
   const HomeTabBar({super.key});
 
@@ -44,9 +44,10 @@ class HomeTabBar extends StatelessWidget {
     switch (index) {
       case 0:
         context.go(SCRoute.home.path);
+      case 1:
+        context.go(SCRoute.stats.path);
       case 2:
         context.go(SCRoute.myPage.path);
-      // TODO: 예약 통계(stats) 화면 구현 후 연결 (#19 범위 밖)
       default:
         break;
     }
