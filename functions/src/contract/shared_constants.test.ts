@@ -15,7 +15,7 @@ import {
   STORE_DELETED_TYPE,
   STORE_RESTORED_TYPE,
 } from '../notifications/membership_change.js';
-import { ANDROID_CHANNEL_ID } from '../notifications/token_message.js';
+import { ANDROID_CHANNEL_ID } from '../notifications/fid_message.js';
 import { STORE_SOFT_DELETE_DAYS } from '../stores/store_deletion.js';
 
 /**

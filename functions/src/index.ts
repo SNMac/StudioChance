@@ -107,9 +107,9 @@ async function notifyNewJoinRequests({
     await sendToUsers({
       // 신청자 본인에게는 보내지 않는다 (정상 흐름에서는 발생하지 않지만 방어적으로 처리)
       uids: adminUids.filter((uid) => uid !== applicantUid),
-      buildMessages: (tokens) =>
+      buildMessages: (fids) =>
         buildJoinRequestMessages({
-          tokens,
+          fids,
           applicantName,
           applicantUid,
           storeId,
@@ -140,8 +140,8 @@ async function notifyMembershipChanges({
     const subjectName = change.subjectUid ? await displayNameOf(change.subjectUid) : '';
     await sendToUsers({
       uids: change.recipientUids,
-      buildMessages: (tokens) =>
-        buildMembershipMessages({ tokens, event: change, storeId, storeName, subjectName }),
+      buildMessages: (fids) =>
+        buildMembershipMessages({ fids, event: change, storeId, storeName, subjectName }),
       label: '멤버 구성 변화 알림',
       logContext: { storeId, type: change.type },
     });

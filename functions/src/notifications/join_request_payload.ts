@@ -1,7 +1,7 @@
-import type { TokenMessage } from 'firebase-admin/messaging';
+import type { FidMessage } from 'firebase-admin/messaging';
 
 import { isAdmin, type MemberInfo } from './member_role.js';
-import { buildTokenMessage } from './token_message.js';
+import { buildFidMessage } from './fid_message.js';
 
 /**
  * 푸시 payload의 `data.type` 값. Flutter의 `joinRequestNotificationType`과 동일해야 한다
@@ -29,19 +29,19 @@ export function buildJoinRequestBody(
   return `${applicantName} 님이 ${storeName} 가입을 신청했습니다.`;
 }
 
-/** 관리자 기기 토큰마다 가입 신청 알림 메시지를 만든다. */
+/** 관리자 기기(FID)마다 가입 신청 알림 메시지를 만든다. */
 export function buildJoinRequestMessages(params: {
-  tokens: string[];
+  fids: string[];
   applicantName: string;
   applicantUid: string;
   storeId: string;
   storeName: string;
-}): TokenMessage[] {
+}): FidMessage[] {
   const body = buildJoinRequestBody(params.applicantName, params.storeName);
 
-  return params.tokens.map((token) =>
-    buildTokenMessage(
-      token,
+  return params.fids.map((fid) =>
+    buildFidMessage(
+      fid,
       { title: '가입 신청', body },
       {
         type: JOIN_REQUEST_TYPE,
