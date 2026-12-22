@@ -10,25 +10,29 @@ import 'package:studio_chance/domain/use_cases/notification_use_case.dart';
 /// 모든 메서드는 즉시 성공한다. 특정 메서드의 타이밍을 바꿔야 하는 테스트는
 /// 상속해서 해당 메서드만 override한다.
 class FakeNotificationUseCase implements NotificationUseCase {
-  final _tokenController = StreamController<String>.broadcast();
+  final _registeredController = StreamController<String>.broadcast();
   final _foregroundController = StreamController<PushMessage>.broadcast();
   final _openedAppController = StreamController<PushMessage>.broadcast();
 
   int requestPermissionCallCount = 0;
   int enableForegroundPresentationCallCount = 0;
 
-  /// (uid, token) — token은 초기 등록이면 null.
-  final List<(String uid, String? token)> registerFcmTokenCalls = [];
+  /// [register]가 돌려주는 이 기기의 FID
+  static const deviceFid = 'device-fid';
+
+  /// 저장한 기기 등록 (uid, fid)
+  final List<(String uid, String fid)> savedInstallations = [];
   final List<PushMessage> shownLocalNotifications = [];
 
-  /// 토큰 갱신을 흉내낸다. 살아남은 구독이 어느 계정의 것인지 확인할 때 쓴다.
-  void emitTokenRefresh(String token) => _tokenController.add(token);
+  /// SDK가 스스로 다시 등록한 상황(FID 변경 등)을 흉내낸다.
+  /// 살아남은 구독이 어느 계정의 것인지 확인할 때 쓴다.
+  void emitRegistered(String fid) => _registeredController.add(fid);
 
   void emitForegroundMessage(PushMessage message) =>
       _foregroundController.add(message);
 
   Future<void> dispose() async {
-    await _tokenController.close();
+    await _registeredController.close();
     await _foregroundController.close();
     await _openedAppController.close();
   }
@@ -45,17 +49,25 @@ class FakeNotificationUseCase implements NotificationUseCase {
     return right(null);
   }
 
+  /// 실제 SDK처럼 이미 등록된 기기여도 매번 FID를 스트림으로 보낸다.
+  /// 듣는 구독이 없으면 그대로 사라진다.
   @override
-  Future<Either<Exception, void>> registerFcmToken({
-    required String uid,
-    String? token,
-  }) async {
-    registerFcmTokenCalls.add((uid, token));
+  Future<Either<Exception, void>> register() async {
+    emitRegistered(deviceFid);
     return right(null);
   }
 
   @override
-  Stream<String> get onTokenRefresh => _tokenController.stream;
+  Stream<String> get onRegistered => _registeredController.stream;
+
+  @override
+  Future<Either<Exception, void>> saveInstallation({
+    required String uid,
+    required String fid,
+  }) async {
+    savedInstallations.add((uid, fid));
+    return right(null);
+  }
 
   @override
   Stream<PushMessage> get foregroundMessages => _foregroundController.stream;

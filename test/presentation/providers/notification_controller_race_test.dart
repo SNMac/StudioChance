@@ -35,7 +35,7 @@ class _RacingNotificationUseCase extends FakeNotificationUseCase {
 }
 
 void main() {
-  test('뒤처진 build()는 새 build()가 등록한 구독·토큰 등록을 덮어쓰지 않는다', () async {
+  test('뒤처진 build()는 새 build()가 등록한 구독·기기 등록을 덮어쓰지 않는다', () async {
     final useCase = _RacingNotificationUseCase();
     User? testUser;
 
@@ -76,15 +76,17 @@ void main() {
     useCase.releasePermissionGate();
     await pumpEventQueue();
 
-    // userB의 초기 FCM 토큰 등록만 있어야 하고, 뒤처진 userA의 등록은 없어야 한다.
-    expect(useCase.registerFcmTokenCalls, [('uidB', null)]);
+    // userB의 기기 등록만 있어야 하고, 뒤처진 userA의 등록은 없어야 한다.
+    expect(useCase.savedInstallations, [
+      ('uidB', FakeNotificationUseCase.deviceFid),
+    ]);
 
-    // 살아남은 구독이 userB 것인지: 토큰 갱신 이벤트가 uidB로만 기록되는지 확인한다.
+    // 살아남은 구독이 userB 것인지: 다시 등록된 FID가 uidB로만 저장되는지 확인한다.
     // (userA의 build()가 자신의 구독을 살려뒀다면 여기서 uidA 항목도 함께 잡힌다)
-    useCase.registerFcmTokenCalls.clear();
-    useCase.emitTokenRefresh('new-token');
+    useCase.savedInstallations.clear();
+    useCase.emitRegistered('new-fid');
     await Future<void>.delayed(Duration.zero);
 
-    expect(useCase.registerFcmTokenCalls, [('uidB', 'new-token')]);
+    expect(useCase.savedInstallations, [('uidB', 'new-fid')]);
   });
 }

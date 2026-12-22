@@ -70,14 +70,14 @@ String? membershipChangeLocationOf(PushMessage message) {
   };
 }
 
-/// 알림 권한 요청, FCM 토큰 등록, 수신 메시지 표시·딥링크를 담당한다.
+/// 알림 권한 요청, 기기 등록, 수신 메시지 표시·딥링크를 담당한다.
 ///
 /// `MyApp`에서 watch하여 앱 생명주기 동안 살아 있게 한다.
 @Riverpod(keepAlive: true)
 class NotificationController extends _$NotificationController {
   final _logger = Logger();
 
-  StreamSubscription<String>? _tokenSubscription;
+  StreamSubscription<String>? _registeredSubscription;
   StreamSubscription<PushMessage>? _foregroundSubscription;
   StreamSubscription<PushMessage>? _openedAppSubscription;
 
@@ -90,7 +90,7 @@ class NotificationController extends _$NotificationController {
   /// 강제 중단하지 않고 끝까지 실행한다 (버려지는 것은 반환값뿐). currentUserProvider가
   /// 짧은 간격으로 두 번 emit되거나(로그아웃 직후 재로그인 등) requestPermission()이
   /// OS 권한 다이얼로그에서 수 초간 블로킹되는 사이 두 build()가 겹치면, 뒤처진(오래된)
-  /// build()가 stale한 uid로 구독을 덮어쓰거나 FCM 토큰을 다른 계정에 등록할 수 있다.
+  /// build()가 stale한 uid로 구독을 덮어쓰거나 이 기기를 다른 계정에 등록할 수 있다.
   /// → 매 await 직후 세대 번호를 비교해 뒤처진 build()는 즉시 포기한다.
   /// (지워도 컴파일·평상시 테스트는 통과하므로 불필요해 보일 수 있으나 삭제 금지)
   int _buildGeneration = 0;
@@ -103,7 +103,7 @@ class NotificationController extends _$NotificationController {
     ref.onDispose(_cancelSubscriptions);
 
     // uid만 watch한다. 사용자 정보 전체를 watch하면 닉네임 변경·점포 생성 등으로
-    // currentUserProvider가 갱신될 때마다 구독 해제·FCM 토큰 쓰기가 반복되고,
+    // currentUserProvider가 갱신될 때마다 구독 해제·기기 등록 쓰기가 반복되고,
     // 다시 구독하는 사이 포그라운드 메시지를 놓칠 수 있다.
     final uid = await ref.watch(
       currentUserProvider.selectAsync((user) => user?.id),
@@ -144,19 +144,6 @@ class NotificationController extends _$NotificationController {
       (granted) => _logger.i('알림 권한 허용 여부: $granted'),
     );
 
-    final registerResult = await useCase.registerFcmToken(uid: uid);
-    if (generation != _buildGeneration) return;
-    registerResult.fold(
-      (error) => _logger.w('FCM 토큰 등록 실패 (무시)', error: error),
-      (_) {},
-    );
-
-    if (generation != _buildGeneration) return;
-    _tokenSubscription = useCase.onTokenRefresh.listen((token) {
-      useCase.registerFcmToken(uid: uid, token: token);
-    });
-
-    if (generation != _buildGeneration) return;
     _foregroundSubscription = useCase.foregroundMessages.listen((message) {
       // storeDetailProvider는 일회성 조회라, 마이페이지가 살아 있는 동안 캐시가
       // 그대로 유지된다. 다른 기기에서 들어온 신청이 대기 인원 배지와 모달에
@@ -180,6 +167,22 @@ class NotificationController extends _$NotificationController {
     final initialMessage = await useCase.getInitialMessage();
     if (generation != _buildGeneration) return;
     if (initialMessage != null) _handleMessage(initialMessage);
+
+    // 네트워크가 불안정하면 등록이 오래 걸리므로, 수신 처리를 모두 준비한 뒤 마지막에 한다.
+    // register()는 FID를 반환하지 않고 onRegistered로 보내므로 구독이 먼저여야 한다.
+    _registeredSubscription = useCase.onRegistered.listen((fid) async {
+      final result = await useCase.saveInstallation(uid: uid, fid: fid);
+      result.fold(
+        (error) => _logger.w('기기 등록 저장 실패 (무시)', error: error),
+        (_) {},
+      );
+    });
+
+    final registerResult = await useCase.register();
+    registerResult.fold(
+      (error) => _logger.w('FCM 등록 실패 (무시)', error: error),
+      (_) {},
+    );
   }
 
   /// 로컬 알림 payload(JSON 문자열)를 메시지로 되돌려 처리한다.
@@ -249,10 +252,10 @@ class NotificationController extends _$NotificationController {
   }
 
   Future<void> _cancelSubscriptions() async {
-    await _tokenSubscription?.cancel();
+    await _registeredSubscription?.cancel();
     await _foregroundSubscription?.cancel();
     await _openedAppSubscription?.cancel();
-    _tokenSubscription = null;
+    _registeredSubscription = null;
     _foregroundSubscription = null;
     _openedAppSubscription = null;
   }

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
 
 import 'package:studio_chance/domain/entities/push_message.dart';
 import 'package:studio_chance/domain/use_cases/notification_use_case_provider.dart';
@@ -15,6 +18,12 @@ const _message = PushMessage(
   type: 'joinRequest',
   data: {'type': 'joinRequest', 'storeId': 'store-1'},
 );
+
+/// 네트워크가 불안정해 FCM 등록이 끝나지 않는 상황
+class _StuckRegisterUseCase extends FakeNotificationUseCase {
+  @override
+  Future<Either<Exception, void>> register() => Completer<Never>().future;
+}
 
 Future<FakeNotificationUseCase> _runBuild(TargetPlatform platform) async {
   debugDefaultTargetPlatformOverride = platform;
@@ -69,6 +78,27 @@ void main() {
       0,
       reason: 'iOS 전용 설정이다',
     );
+  });
+
+  test('FCM 등록이 끝나지 않아도 포그라운드 알림을 처리한다', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final useCase = _StuckRegisterUseCase();
+    addTearDown(useCase.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        currentUserProvider.overrideWith((ref) => fakeUser),
+        notificationUseCaseProvider.overrideWith((ref) => useCase),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    container.listen(notificationControllerProvider, (_, _) {});
+    await pumpEventQueue();
+    useCase.emitForegroundMessage(_message);
+    await pumpEventQueue();
+
+    expect(useCase.shownLocalNotifications, [_message]);
   });
 
   test('가입 신청 알림을 받으면 해당 점포 조회를 다시 한다', () async {

@@ -1,9 +1,9 @@
-import type { TokenMessage } from 'firebase-admin/messaging';
+import type { FidMessage } from 'firebase-admin/messaging';
 
 import { STORE_SOFT_DELETE_DAYS, deletionDeadlineOf } from '../stores/store_deletion.js';
 import { adminUidsOf } from './join_request_payload.js';
 import { ROLE_DISPLAY_NAMES, isAdmin, type MemberInfo, type Role } from './member_role.js';
-import { buildTokenMessage } from './token_message.js';
+import { buildFidMessage } from './fid_message.js';
 
 /**
  * 멤버 구성 변화 알림의 `data.type` 값.
@@ -272,22 +272,22 @@ function storeDeletionNotification(
   }
 }
 
-/** 수신자 기기 토큰마다 알림 메시지를 만든다. 탭하면 앱이 사건에 맞는 화면으로 이동한다. */
+/** 수신자 기기(FID)마다 알림 메시지를 만든다. 탭하면 앱이 사건에 맞는 화면으로 이동한다. */
 export function buildMembershipMessages(params: {
-  tokens: string[];
+  fids: string[];
   event: MembershipEvent;
   storeId: string;
   storeName: string;
   subjectName: string;
-}): TokenMessage[] {
+}): FidMessage[] {
   const notification = buildMembershipNotification(
     params.event,
     params.storeName,
     params.subjectName,
   );
 
-  return params.tokens.map((token) =>
-    buildTokenMessage(token, notification, {
+  return params.fids.map((fid) =>
+    buildFidMessage(fid, notification, {
       type: params.event.type,
       storeId: params.storeId,
     }),

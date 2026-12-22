@@ -46,33 +46,44 @@ void main() {
 
     await refreshCurrentUser(fakeUser.copyWith(id: 'uidA', nickname: '새 닉네임'));
 
-    expect(useCase.registerFcmTokenCalls, [
-      ('uidA', null),
-    ], reason: '같은 계정이면 FCM 토큰을 다시 쓸 이유가 없다');
+    expect(useCase.savedInstallations, [
+      ('uidA', FakeNotificationUseCase.deviceFid),
+    ], reason: '같은 계정이면 기기를 다시 등록할 이유가 없다');
     expect(useCase.requestPermissionCallCount, 1);
 
-    // 구독을 해제했다가 다시 걸지 않았으므로 토큰 갱신이 계속 처리돼야 한다.
-    useCase.registerFcmTokenCalls.clear();
-    useCase.emitTokenRefresh('new-token');
+    // 구독을 해제했다가 다시 걸지 않았으므로 FID가 바뀌어도 계속 처리돼야 한다.
+    useCase.savedInstallations.clear();
+    useCase.emitRegistered('new-fid');
     await pumpEventQueue();
 
-    expect(useCase.registerFcmTokenCalls, [('uidA', 'new-token')]);
+    expect(useCase.savedInstallations, [('uidA', 'new-fid')]);
   });
 
-  test('로그아웃 후 다른 계정으로 로그인하면 새 계정에 FCM 토큰을 등록한다', () async {
+  test('로그아웃 후 다른 계정으로 로그인하면 새 계정의 기기로 등록한다', () async {
     currentUser = fakeUser.copyWith(id: 'uidA');
     await container.read(notificationControllerProvider.future);
 
     await refreshCurrentUser(null);
+
+    // 로그아웃한 동안 SDK가 스스로 등록해도 예전 계정의 기기로 되살리지 않는다.
+    useCase.emitRegistered(FakeNotificationUseCase.deviceFid);
+    await pumpEventQueue();
+    expect(useCase.savedInstallations, [
+      ('uidA', FakeNotificationUseCase.deviceFid),
+    ]);
+
     await refreshCurrentUser(fakeUser.copyWith(id: 'uidB'));
 
-    expect(useCase.registerFcmTokenCalls, [('uidA', null), ('uidB', null)]);
+    expect(useCase.savedInstallations, [
+      ('uidA', FakeNotificationUseCase.deviceFid),
+      ('uidB', FakeNotificationUseCase.deviceFid),
+    ]);
 
-    // 토큰 갱신은 새 계정으로만 기록돼야 한다.
-    useCase.registerFcmTokenCalls.clear();
-    useCase.emitTokenRefresh('new-token');
+    // 다시 등록된 FID는 새 계정으로만 저장돼야 한다.
+    useCase.savedInstallations.clear();
+    useCase.emitRegistered('new-fid');
     await pumpEventQueue();
 
-    expect(useCase.registerFcmTokenCalls, [('uidB', 'new-token')]);
+    expect(useCase.savedInstallations, [('uidB', 'new-fid')]);
   });
 }

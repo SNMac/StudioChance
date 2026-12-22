@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/data/data_sources/auth_data_source.dart';
+import 'package:studio_chance/data/data_sources/local_notification_data_source.dart';
 import 'package:studio_chance/data/data_sources/notification_data_source.dart';
 import 'package:studio_chance/data/data_sources/reservation_data_source.dart';
 import 'package:studio_chance/data/data_sources/server_clock_data_source.dart';
@@ -13,6 +14,7 @@ import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/repository_interfaces/auth_repository.dart';
 import 'package:studio_chance/domain/repository_interfaces/holiday_repository.dart';
+import 'package:studio_chance/domain/repository_interfaces/notification_repository.dart';
 import 'package:studio_chance/domain/repository_interfaces/reservation_repository.dart';
 import 'package:studio_chance/domain/repository_interfaces/server_clock_repository.dart';
 import 'package:studio_chance/domain/repository_interfaces/store_repository.dart';
@@ -32,6 +34,9 @@ import 'package:studio_chance/domain/use_cases/user_use_case.dart';
 // ─── Data Source ─────────────────────────────────────────────────────────────
 
 class MockAuthDataSource extends Mock implements AuthDataSource {}
+
+class MockLocalNotificationDataSource extends Mock
+    implements LocalNotificationDataSource {}
 
 class MockNotificationDataSource extends Mock
     implements NotificationDataSource {}
@@ -56,6 +61,9 @@ class MockHttpsCallableResult extends Mock
 class MockAuthRepository extends Mock implements AuthRepository {}
 
 class MockHolidayRepository extends Mock implements HolidayRepository {}
+
+class MockNotificationRepository extends Mock
+    implements NotificationRepository {}
 
 class MockReservationRepository extends Mock implements ReservationRepository {}
 

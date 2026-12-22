@@ -20,18 +20,12 @@ UserModel _testUser({String? id}) => UserModel(
   storeById: <String, UserStoreInfoModel>{},
 );
 
-/// `users/{uid}/private/fcm` 서브문서의 tokens를 읽는다. 문서가 없으면 null.
-Future<List<dynamic>?> _readFcmTokens(
+/// 등록된 기기의 FID → 소유자 uid
+Future<Map<String, dynamic>> _readInstallationOwners(
   FakeFirebaseFirestore firestore,
-  String uid,
 ) async {
-  final doc = await firestore
-      .collection('users')
-      .doc(uid)
-      .collection('private')
-      .doc('fcm')
-      .get();
-  return doc.data()?['tokens'] as List<dynamic>?;
+  final snapshot = await firestore.collection('fcmInstallations').get();
+  return {for (final doc in snapshot.docs) doc.id: doc.data()['uid']};
 }
 
 void main() {
@@ -58,20 +52,6 @@ void main() {
       expect(doc.data()?['email'], user.email);
       expect(doc.data()?['name'], user.name);
       expect(doc.data()?['nickname'], user.nickname);
-    });
-
-    test('fcmToken을 전달하면 private/fcm 서브문서에 저장된다', () async {
-      final user = _testUser();
-
-      await dataSource.createUser(user, fcmToken: 'token-abc');
-
-      final fcmDoc = await fakeFirestore
-          .collection('users')
-          .doc(user.id)
-          .collection('private')
-          .doc('fcm')
-          .get();
-      expect(fcmDoc.data()?['tokens'], ['token-abc']);
     });
   });
 
@@ -146,13 +126,18 @@ void main() {
       expect(doc.data()?['nickname'], '닉네임');
     });
 
-    test('private/fcm 서브문서를 지운다', () async {
+    test('본인의 모든 기기 등록을 지우고 다른 사용자의 기기는 남긴다', () async {
       final user = _testUser();
-      await dataSource.createUser(user, fcmToken: 'token-1');
+      await dataSource.createUser(user);
+      await dataSource.saveFcmInstallation('phone', uid: user.id);
+      await dataSource.saveFcmInstallation('tablet', uid: user.id);
+      await dataSource.saveFcmInstallation('other-phone', uid: 'other');
 
       await dataSource.markAccountDeleted(user.id, nickname: '닉네임');
 
-      expect(await _readFcmTokens(fakeFirestore, user.id), isNull);
+      expect(await _readInstallationOwners(fakeFirestore), {
+        'other-phone': 'other',
+      });
     });
 
     test('계정 삭제 후 getUser는 null을 반환한다', () async {
@@ -239,44 +224,6 @@ void main() {
       expect(doc.data()?['authProviders'], ['google.com', 'apple.com']);
       expect(doc.data()?['lastLoginAt'], isNotNull);
     });
-
-    test('fcm 서브문서가 없는 첫 로그인 기기에서도 토큰이 저장된다', () async {
-      final user = _testUser();
-      await dataSource.createUser(user);
-
-      await dataSource.recordLogin(
-        user.id,
-        authProviders: <String>[],
-        fcmToken: 'token-new',
-      );
-
-      expect(await _readFcmTokens(fakeFirestore, user.id), ['token-new']);
-    });
-
-    test('다른 기기의 기존 토큰을 유지한 채 새 토큰을 추가한다', () async {
-      final user = _testUser();
-      await dataSource.createUser(user, fcmToken: 'token-other-device');
-
-      await dataSource.recordLogin(
-        user.id,
-        authProviders: <String>[],
-        fcmToken: 'token-new',
-      );
-
-      expect(await _readFcmTokens(fakeFirestore, user.id), [
-        'token-other-device',
-        'token-new',
-      ]);
-    });
-
-    test('fcmToken이 없으면 fcm 서브문서를 만들지 않는다', () async {
-      final user = _testUser();
-      await dataSource.createUser(user);
-
-      await dataSource.recordLogin(user.id, authProviders: <String>[]);
-
-      expect(await _readFcmTokens(fakeFirestore, user.id), isNull);
-    });
   });
 
   // =========================================================================
@@ -344,114 +291,39 @@ void main() {
   });
 
   // =========================================================================
-  // addFcmToken
+  // saveFcmInstallation / deleteFcmInstallation
   // =========================================================================
 
-  group('addFcmToken', () {
-    test('fcm 서브문서가 없으면 새로 만들어 토큰을 저장한다', () async {
-      final user = _testUser();
-      await dataSource.createUser(user);
+  group('saveFcmInstallation', () {
+    test('기기의 소유자와 등록 시각을 저장한다', () async {
+      await dataSource.saveFcmInstallation('phone', uid: 'u1');
 
-      await dataSource.addFcmToken(user.id, 'token-1');
-
-      expect(await _readFcmTokens(fakeFirestore, user.id), ['token-1']);
+      final doc = await fakeFirestore
+          .collection('fcmInstallations')
+          .doc('phone')
+          .get();
+      expect(doc.data()?.keys.toSet(), {'uid', 'updatedAt'});
+      expect(doc.data()?['uid'], 'u1');
+      expect(doc.data()?['updatedAt'], isA<Timestamp>());
     });
 
-    test('기존 토큰을 유지한 채 새 토큰을 추가한다', () async {
-      final user = _testUser();
-      await dataSource.createUser(user, fcmToken: 'token-1');
+    test('같은 기기를 다른 사용자가 등록하면 소유자가 바뀐다', () async {
+      await dataSource.saveFcmInstallation('phone', uid: 'u1');
 
-      await dataSource.addFcmToken(user.id, 'token-2');
+      await dataSource.saveFcmInstallation('phone', uid: 'u2');
 
-      expect(await _readFcmTokens(fakeFirestore, user.id), [
-        'token-1',
-        'token-2',
-      ]);
-    });
-
-    test('이미 저장된 토큰은 중복으로 추가하지 않는다', () async {
-      final user = _testUser();
-      await dataSource.createUser(user, fcmToken: 'token-1');
-
-      await dataSource.addFcmToken(user.id, 'token-1');
-
-      expect(await _readFcmTokens(fakeFirestore, user.id), ['token-1']);
+      expect(await _readInstallationOwners(fakeFirestore), {'phone': 'u2'});
     });
   });
 
-  // =========================================================================
-  // replaceFcmToken
-  // =========================================================================
+  group('deleteFcmInstallation', () {
+    test('지정한 기기만 지운다', () async {
+      await dataSource.saveFcmInstallation('phone', uid: 'u1');
+      await dataSource.saveFcmInstallation('tablet', uid: 'u1');
 
-  group('replaceFcmToken', () {
-    test('기존 토큰을 새 토큰으로 교체하고 다른 기기 토큰은 유지한다', () async {
-      final user = _testUser();
-      await dataSource.createUser(user, fcmToken: 'token-other');
-      await dataSource.addFcmToken(user.id, 'token-old');
+      await dataSource.deleteFcmInstallation('phone');
 
-      await dataSource.replaceFcmToken(user.id, 'token-old', 'token-new');
-
-      final tokens = await _readFcmTokens(fakeFirestore, user.id);
-      expect(tokens, containsAll(['token-other', 'token-new']));
-      expect(tokens, isNot(contains('token-old')));
-      expect(tokens, hasLength(2));
-    });
-
-    test('기존 토큰이 저장되어 있지 않아도 새 토큰을 추가한다', () async {
-      final user = _testUser();
-      await dataSource.createUser(user, fcmToken: 'token-other');
-
-      await dataSource.replaceFcmToken(user.id, 'token-old', 'token-new');
-
-      expect(await _readFcmTokens(fakeFirestore, user.id), [
-        'token-other',
-        'token-new',
-      ]);
-    });
-
-    test('새 토큰이 이미 있으면 중복 없이 기존 토큰만 제거한다', () async {
-      final user = _testUser();
-      await dataSource.createUser(user, fcmToken: 'token-old');
-      await dataSource.addFcmToken(user.id, 'token-new');
-
-      await dataSource.replaceFcmToken(user.id, 'token-old', 'token-new');
-
-      expect(await _readFcmTokens(fakeFirestore, user.id), ['token-new']);
-    });
-
-    test('fcm 서브문서가 없으면 새 토큰으로 문서를 만든다', () async {
-      final user = _testUser();
-      await dataSource.createUser(user);
-
-      await dataSource.replaceFcmToken(user.id, 'token-old', 'token-new');
-
-      expect(await _readFcmTokens(fakeFirestore, user.id), ['token-new']);
-    });
-  });
-
-  // =========================================================================
-  // removeFcmToken
-  // =========================================================================
-
-  group('removeFcmToken', () {
-    test('지정한 토큰만 삭제하고 다른 기기 토큰은 유지한다', () async {
-      final user = _testUser();
-      await dataSource.createUser(user, fcmToken: 'token-1');
-      await dataSource.addFcmToken(user.id, 'token-2');
-
-      await dataSource.removeFcmToken(user.id, 'token-1');
-
-      expect(await _readFcmTokens(fakeFirestore, user.id), ['token-2']);
-    });
-
-    test('fcm 서브문서가 없어도 예외 없이 완료된다', () async {
-      final user = _testUser();
-      await dataSource.createUser(user);
-
-      await expectLater(
-        dataSource.removeFcmToken(user.id, 'token-1'),
-        completes,
-      );
+      expect(await _readInstallationOwners(fakeFirestore), {'tablet': 'u1'});
     });
   });
 }

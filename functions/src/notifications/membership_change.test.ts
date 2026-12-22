@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ANDROID_CHANNEL_ID } from './token_message.js';
+import { ANDROID_CHANNEL_ID } from './fid_message.js';
 import {
   ADMIN_DELEGATED_TYPE,
   JOIN_APPROVED_TYPE,
@@ -273,14 +273,14 @@ test('사건별 문구에 점포명과 이름·역할이 들어간다', () => {
 
 test('메시지에 사건 type·storeId와 Android 채널이 담긴다', () => {
   const [message] = buildMembershipMessages({
-    tokens: ['t1'],
+    fids: ['f1'],
     event: { type: MEMBER_REMOVED_TYPE, recipientUids: ['staff1'] },
     storeId: 'store1',
     storeName: '스튜디오A',
     subjectName: '',
   });
 
-  assert.equal(message.token, 't1');
+  assert.equal(message.fid, 'f1');
   assert.deepEqual(message.data, { type: MEMBER_REMOVED_TYPE, storeId: 'store1' });
   assert.equal(message.android?.notification?.channelId, ANDROID_CHANNEL_ID);
   assert.equal(message.notification?.title, '스튜디오A 멤버에서 제외되었습니다');

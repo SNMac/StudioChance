@@ -17,17 +17,13 @@ abstract interface class UserDataSource {
   Future<UserModel?> getUserIncludingDeleted(String uid);
 
   /// 사용자 생성
-  Future<void> createUser(UserModel userModel, {String? fcmToken});
+  Future<void> createUser(UserModel userModel);
 
-  /// 일반 필드 업데이트 (`storeById` 수정 불가, FCM 토큰은 `users/{uid}/private/fcm` 서브문서 별도 관리)
+  /// 일반 필드 업데이트 (`storeById` 수정 불가)
   Future<void> updateUser(String uid, Map<String, dynamic> data);
 
-  /// 로그인 시점 정보 갱신 (`lastLoginAt`, `authProviders`, FCM 토큰)
-  Future<void> recordLogin(
-    String uid, {
-    required List<String> authProviders,
-    String? fcmToken,
-  });
+  /// 로그인 시점 정보 갱신 (`lastLoginAt`, `authProviders`)
+  Future<void> recordLogin(String uid, {required List<String> authProviders});
 
   /// 점포 정보 업데이트 — 값이 null인 필드는 지운다
   Future<void> updateStoreInfo(
@@ -36,16 +32,14 @@ abstract interface class UserDataSource {
     Map<String, dynamic> data,
   );
 
-  /// FCM 토큰 추가
-  Future<void> addFcmToken(String uid, String token);
+  /// 알림을 받을 기기([fid])의 소유자를 [uid]로 저장한다.
+  /// - 다른 사용자의 기기로 등록되어 있었다면 소유자가 옮겨 온다 (ADR-0008)
+  Future<void> saveFcmInstallation(String fid, {required String uid});
 
-  /// FCM 토큰 교체
-  Future<void> replaceFcmToken(String uid, String oldToken, String newToken);
+  /// 기기 등록 삭제
+  Future<void> deleteFcmInstallation(String fid);
 
-  /// FCM 토큰 삭제
-  Future<void> removeFcmToken(String uid, String token);
-
-  /// 계정 삭제: 사용자 문서를 `{nickname, deletedAt}`만 남도록 덮어쓰고 FCM 토큰 문서를 지운다
+  /// 계정 삭제: 사용자 문서를 `{nickname, deletedAt}`만 남도록 덮어쓰고 모든 기기 등록을 지운다
   /// - 문서를 지우지 않는 이유: 남은 예약의 작성자와 멤버 변동 알림 문구가 닉네임을 읽는다 (ADR-0005)
   Future<void> markAccountDeleted(String uid, {required String nickname});
 }
@@ -95,16 +89,11 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
     return _firestore.collection('users').doc(uid);
   }
 
-  /// FCM 토큰 전용 문서. users/{uid} 본문은 다른 사용자도 읽을 수 있으므로
-  /// 토큰은 본인만 접근 가능한 이 경로에 둔다 (firestore.rules 참고).
-  ///
-  /// 토큰을 추가·교체·제거하는 경로(`recordLogin`, `addFcmToken`, `replaceFcmToken`,
-  /// `removeFcmToken`)는 반드시 `set(..., merge: true)`를 쓴다 — `update`는 문서가 없으면
-  /// 실패하는데 첫 로그인 기기에는 이 문서가 없다. 문서를 처음 만드는 `createUser`는
-  /// `SetOptions` 없이 쓰는 것이 맞다.
-  DocumentReference<Map<String, dynamic>> _fcmDocRef(String uid) {
-    return _userDocRef(uid).collection('private').doc('fcm');
-  }
+  /// 알림을 받을 기기 목록. 문서 ID가 FID(Firebase Installation ID)다 (ADR-0008).
+  /// 이름은 Functions의 `FCM_INSTALLATIONS_COLLECTION`과 같아야 한다
+  /// (계약 테스트 `functions/src/contract/shared_constants.test.ts`가 검사한다).
+  CollectionReference<Map<String, dynamic>> get _fcmInstallations =>
+      _firestore.collection('fcmInstallations');
 
   @override
   Future<UserModel?> getUser(String uid) async {
@@ -134,21 +123,14 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
   }
 
   @override
-  Future<void> createUser(UserModel userModel, {String? fcmToken}) async {
+  Future<void> createUser(UserModel userModel) async {
     try {
       final json = userModel.toJson();
       json['createdAt'] = FieldValue.serverTimestamp();
       json['updatedAt'] = FieldValue.serverTimestamp();
       json['lastLoginAt'] = FieldValue.serverTimestamp();
 
-      final batch = _firestore.batch();
-      batch.set(_userDocRef(userModel.id), json);
-      if (fcmToken != null) {
-        batch.set(_fcmDocRef(userModel.id), {
-          'tokens': [fcmToken],
-        });
-      }
-      await batch.commit();
+      await _userDocRef(userModel.id).set(json);
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -170,23 +152,13 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
   Future<void> recordLogin(
     String uid, {
     required List<String> authProviders,
-    String? fcmToken,
   }) async {
     try {
-      final batch = _firestore.batch();
-      batch.update(_userDocRef(uid), {
+      await _userDocRef(uid).update({
         'authProviders': authProviders,
         'lastLoginAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      if (fcmToken != null) {
-        // update는 문서가 없으면 실패한다. 첫 로그인 기기에서도 동작해야 하므로
-        // 반드시 merge set을 쓴다.
-        batch.set(_fcmDocRef(uid), {
-          'tokens': FieldValue.arrayUnion([fcmToken]),
-        }, SetOptions(merge: true));
-      }
-      await batch.commit();
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -213,33 +185,11 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
   }
 
   @override
-  Future<void> addFcmToken(String uid, String token) async {
+  Future<void> saveFcmInstallation(String fid, {required String uid}) async {
     try {
-      await _fcmDocRef(uid).set({
-        'tokens': FieldValue.arrayUnion([token]),
-      }, SetOptions(merge: true));
-    } catch (e) {
-      throw handleFirestoreError(e);
-    }
-  }
-
-  @override
-  Future<void> replaceFcmToken(
-    String uid,
-    String oldToken,
-    String newToken,
-  ) async {
-    try {
-      final docRef = _fcmDocRef(uid);
-
-      // arrayRemove + arrayUnion을 동일 필드에 적용하므로 Transaction으로 원자성 보장
-      await _firestore.runTransaction((tx) async {
-        final doc = await tx.get(docRef);
-        final tokens = List<String>.from(doc.data()?['tokens'] ?? []);
-        tokens.remove(oldToken);
-        if (!tokens.contains(newToken)) tokens.add(newToken);
-
-        tx.set(docRef, {'tokens': tokens}, SetOptions(merge: true));
+      await _fcmInstallations.doc(fid).set({
+        'uid': uid,
+        'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
       throw handleFirestoreError(e);
@@ -247,11 +197,9 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
   }
 
   @override
-  Future<void> removeFcmToken(String uid, String token) async {
+  Future<void> deleteFcmInstallation(String fid) async {
     try {
-      await _fcmDocRef(uid).set({
-        'tokens': FieldValue.arrayRemove([token]),
-      }, SetOptions(merge: true));
+      await _fcmInstallations.doc(fid).delete();
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -263,13 +211,19 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
     required String nickname,
   }) async {
     try {
+      final installations = await _fcmInstallations
+          .where('uid', isEqualTo: uid)
+          .get();
+
       final batch = _firestore.batch();
       // SetOptions 없이 덮어써서 이메일·이름·로그인 수단·storeById를 모두 지운다
       batch.set(_userDocRef(uid), {
         'nickname': nickname,
         'deletedAt': FieldValue.serverTimestamp(),
       });
-      batch.delete(_fcmDocRef(uid));
+      for (final installation in installations.docs) {
+        batch.delete(installation.reference);
+      }
       await batch.commit();
     } catch (e) {
       throw handleFirestoreError(e);

@@ -96,8 +96,8 @@ export const cascadeStoreDelete = onDocumentDeleted(
       try {
         await sendToUsers({
           uids: change.recipientUids,
-          buildMessages: (tokens) =>
-            buildMembershipMessages({ tokens, event: change, storeId, storeName, subjectName: '' }),
+          buildMessages: (fids) =>
+            buildMembershipMessages({ fids, event: change, storeId, storeName, subjectName: '' }),
           label: '점포 삭제 알림',
           logContext: { storeId, type: change.type, deletion: change.deletion },
         });

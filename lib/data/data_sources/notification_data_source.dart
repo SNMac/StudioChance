@@ -8,8 +8,9 @@ import 'package:studio_chance/common/exceptions/notification_exceptions.dart';
 part 'notification_data_source.g.dart';
 
 abstract interface class NotificationDataSource {
-  /// 토큰이 갱신되는 것을 감지하는 스트림
-  Stream<String> get onTokenRefresh;
+  /// 이 기기가 FCM에 등록될 때마다 FID(Firebase Installation ID)를 보내는 스트림.
+  /// [register]가 끝났을 때와 FID가 바뀌어 SDK가 스스로 다시 등록했을 때 온다
+  Stream<String> get onRegistered;
 
   /// 알림 권한 요청
   Future<NotificationSettings> requestPermission();
@@ -17,11 +18,14 @@ abstract interface class NotificationDataSource {
   /// iOS 포그라운드에서 시스템이 알림 배너를 직접 표시하도록 설정한다.
   Future<void> enableForegroundPresentation();
 
-  /// 현재 기기의 FCM 토큰 가져오기
-  Future<String> getFcmToken();
+  /// 이 기기를 FCM에 등록한다. FID는 반환하지 않고 [onRegistered]로 보낸다
+  /// - 이미 등록된 기기여도 매번 다시 보낸다
+  /// - AndroidManifest·Info.plist에서 FID 등록을 켜 두지 않으면 실패한다
+  Future<void> register();
 
-  /// 로그아웃 시 SDK 캐시 정리
-  Future<void> deleteToken();
+  /// 이 기기의 FCM 등록을 해제한다
+  /// - FID 자체는 그대로라, 앱을 다시 켜면 SDK가 같은 FID로 스스로 다시 등록한다
+  Future<void> unregister();
 
   /// 앱이 포그라운드일 때 수신한 메시지 스트림
   Stream<RemoteMessage> get onMessage;
@@ -40,9 +44,7 @@ class FirebaseMessagingDataSource implements NotificationDataSource {
   FirebaseMessagingDataSource(this._messaging);
 
   @override
-  // firebase_messaging 17에서 deprecated. FID로 전환하며 바꾼다 (#50)
-  // ignore: deprecated_member_use
-  Stream<String> get onTokenRefresh => _messaging.onTokenRefresh;
+  Stream<String> get onRegistered => _messaging.onRegistered;
 
   @override
   Future<NotificationSettings> requestPermission() async {
@@ -56,28 +58,20 @@ class FirebaseMessagingDataSource implements NotificationDataSource {
   }
 
   @override
-  Future<String> getFcmToken() async {
+  Future<void> register() async {
     try {
-      // firebase_messaging 17에서 deprecated. FID로 전환하며 바꾼다 (#50)
-      // ignore: deprecated_member_use
-      final token = await _messaging.getToken();
-      if (token == null) {
-        throw NotificationPlatformException(message: 'FCM Token이 null입니다.');
-      }
-      return token;
+      await _messaging.register();
     } catch (e) {
       throw _handleNotificationError(e);
     }
   }
 
   @override
-  Future<void> deleteToken() async {
+  Future<void> unregister() async {
     try {
-      // firebase_messaging 17에서 deprecated. FID로 전환하며 바꾼다 (#50)
-      // ignore: deprecated_member_use
-      await _messaging.deleteToken();
+      await _messaging.unregister();
     } catch (e) {
-      _logger.w('FCM 토큰 삭제 실패', error: e);
+      throw _handleNotificationError(e);
     }
   }
 

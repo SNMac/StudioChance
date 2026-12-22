@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -16,11 +17,18 @@ import 'package:studio_chance/domain/repository_interfaces/notification_reposito
 part 'notification_repository_impl.g.dart';
 
 class NotificationRepositoryImpl implements NotificationRepository {
+  /// [unregister]의 각 단계를 기다리는 최대 시간.
+  /// 오프라인이면 Firestore 쓰기의 Future가 다시 연결될 때까지 끝나지 않는다
+  static const _unregisterStepTimeout = Duration(seconds: 5);
+
   final Logger _logger = Logger();
 
   final NotificationDataSource _notificationDataSource;
   final LocalNotificationDataSource _localNotificationDataSource;
   final UserDataSource _userDataSource;
+
+  /// 마지막으로 등록한 이 기기의 FID. 로그아웃할 때 지울 문서를 찾는 데 쓴다
+  String? _lastFid;
 
   NotificationRepositoryImpl({
     required this._notificationDataSource,
@@ -56,29 +64,68 @@ class NotificationRepositoryImpl implements NotificationRepository {
   }
 
   @override
-  Future<Either<Exception, void>> registerFcmToken({
-    required String uid,
-    String? token,
-  }) async {
+  Future<Either<Exception, void>> register() async {
     try {
-      final resolvedToken =
-          token ?? await _notificationDataSource.getFcmToken();
-      await _userDataSource.addFcmToken(uid, resolvedToken);
-
-      // 기기 확인 때 Firestore에 쌓인 토큰 중 이 기기 것을 고르도록 앞부분을 남긴다 (디버그 빌드에서만 출력)
-      final tokenHead = resolvedToken.length > 12
-          ? resolvedToken.substring(0, 12)
-          : resolvedToken;
-      _logger.i('FCM 토큰 등록 완료\nuid: $uid\n토큰 앞부분: $tokenHead');
+      await _notificationDataSource.register();
       return right(null);
     } catch (e) {
-      _logger.e('FCM 토큰 등록 실패');
+      _logger.e('FCM 등록 실패');
       return left(toException(e));
     }
   }
 
   @override
-  Stream<String> get onTokenRefresh => _notificationDataSource.onTokenRefresh;
+  Stream<String> get onRegistered => _notificationDataSource.onRegistered;
+
+  @override
+  Future<Either<Exception, void>> saveInstallation({
+    required String uid,
+    required String fid,
+  }) async {
+    _lastFid = fid;
+    try {
+      await _userDataSource.saveFcmInstallation(fid, uid: uid);
+
+      // 기기 확인 때 Firestore의 기기 등록 중 이 기기 것을 고르도록 앞부분을 남긴다 (디버그 빌드에서만 출력)
+      final fidHead = fid.length > 8 ? fid.substring(0, 8) : fid;
+      _logger.i('기기 등록 완료\nuid: $uid\nFID 앞부분: $fidHead');
+      return right(null);
+    } catch (e) {
+      _logger.e('기기 등록 실패');
+      return left(toException(e));
+    }
+  }
+
+  @override
+  Future<void> unregister() async {
+    final fid = _lastFid;
+    if (fid == null) return;
+    _lastFid = null;
+
+    // 알림을 멈추는 것은 문서 삭제다. FCM 등록 해제만으로는 앱을 다시 켤 때까지만 멈춘다.
+    // SDK가 같은 FID로 스스로 다시 등록하기 때문이다 (ADR-0008)
+    try {
+      await _userDataSource
+          .deleteFcmInstallation(fid)
+          .timeout(_unregisterStepTimeout);
+      _logger.i('기기 등록 삭제 완료 (로그아웃)');
+    } on TimeoutException {
+      // 오프라인이면 등록 해제도 실패하는데, SDK가 뒤에서 계속 재시도하면서
+      // 다음에 로그인한 계정의 등록을 미루거나 풀어 버리므로 부르지 않는다
+      _logger.w('기기 등록 삭제 시간 초과 (무시)');
+      return;
+    } catch (e) {
+      _logger.w('기기 등록 삭제 실패 (무시)', error: e);
+    }
+
+    try {
+      await _notificationDataSource.unregister().timeout(
+        _unregisterStepTimeout,
+      );
+    } catch (e) {
+      _logger.w('FCM 등록 해제 실패 (무시)', error: e);
+    }
+  }
 
   @override
   Stream<PushMessage> get foregroundMessages =>

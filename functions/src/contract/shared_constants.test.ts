@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { INVITE_CODE_AVAILABLE_MIN } from '../invite/invite_code.js';
+import { FCM_INSTALLATIONS_COLLECTION } from '../notifications/fcm_installations.js';
 import { JOIN_REQUEST_TYPE } from '../notifications/join_request_payload.js';
 import { ROLE_DISPLAY_NAMES } from '../notifications/member_role.js';
 import {
@@ -15,7 +16,7 @@ import {
   STORE_DELETED_TYPE,
   STORE_RESTORED_TYPE,
 } from '../notifications/membership_change.js';
-import { ANDROID_CHANNEL_ID } from '../notifications/token_message.js';
+import { ANDROID_CHANNEL_ID } from '../notifications/fid_message.js';
 import { STORE_SOFT_DELETE_DAYS } from '../stores/store_deletion.js';
 
 /**
@@ -75,6 +76,22 @@ test('Android 알림 채널 ID가 Functions·앱·AndroidManifest에서 같다',
 
   assert.equal(dartChannelId, ANDROID_CHANNEL_ID);
   assert.equal(manifestChannelId, ANDROID_CHANNEL_ID);
+});
+
+test('기기 등록 컬렉션 이름이 Functions·앱·Rules에서 같다', () => {
+  const dartCollection = capture(
+    read('lib/data/data_sources/user_data_source.dart'),
+    /get _fcmInstallations =>\s*_firestore\.collection\('(\w+)'\);/,
+    '_fcmInstallations',
+  );
+  const rulesCollection = capture(
+    read('firestore.rules'),
+    /match \/(\w+)\/\{fid\}/,
+    'firestore.rules의 기기 등록 규칙',
+  );
+
+  assert.equal(dartCollection, FCM_INSTALLATIONS_COLLECTION);
+  assert.equal(rulesCollection, FCM_INSTALLATIONS_COLLECTION);
 });
 
 test('초대 코드 유효 시간이 Functions와 앱에서 같다', () => {

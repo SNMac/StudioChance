@@ -35,15 +35,33 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['storeById', 'updatedAt']);
     }
 
-    // ─── users 하위 private 서브컬렉션 ─────────────────────────────────────
-    // 경로: users/{uid}/private/{docId}
+    // ─── fcmInstallations 컬렉션 (푸시 알림을 받을 기기) ─────────────────────
+    // 경로: fcmInstallations/{fid} = { uid, updatedAt }
     //
-    // users/{uid} 본문은 멤버 이름 표시를 위해 인증 사용자 전체에 열려 있어,
-    // FCM 토큰처럼 본인만 알아야 하는 값을 둘 수 없다. 기기 상관·핑거프린팅을
-    // 막기 위해 토큰은 이 서브컬렉션으로 옮기고 본인만 접근하도록 한다.
+    // 문서 ID가 FID(Firebase Installation ID)이고 기기 하나의 소유자는 한 명이다 (ADR-0008).
+    // users/{uid} 본문은 인증 사용자 전체에 열려 있어 기기 식별자를 둘 수 없다.
+    //
+    // 읽기/삭제: 본인 소유 문서만 허용
+    //   → 계정 삭제가 uid로 조회해 지우고, 로그아웃이 이 기기의 문서를 지운다
+    // 생성/수정: 소유자를 본인으로 쓰는 것만 허용
+    //   → 남의 문서도 덮어쓸 수 있다. 같은 기기에서 다른 계정이 로그인하면 소유자가 옮겨 가야
+    //      이전 계정의 알림이 지금 쓰는 사람에게 가지 않기 때문이다
+    //   → 그래서 남의 FID를 아는 사람은 그 기기로 가는 알림을 끊을 수 있다. FID는 본인만 읽을 수
+    //      있고, 끊더라도 알림 내용이 그 사람에게 가지는 않는다. 앱을 다시 켜면 소유자가 돌아온다
     // Cloud Functions는 Admin SDK라 이 규칙을 우회한다.
-    match /users/{uid}/private/{docId} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    match /fcmInstallations/{fid} {
+      function isOwner() {
+        return request.auth != null && resource.data.uid == request.auth.uid;
+      }
+
+      function isValidInstallation() {
+        return request.resource.data.keys().hasOnly(['uid', 'updatedAt'])
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.updatedAt == request.time;
+      }
+
+      allow read, delete: if isOwner();
+      allow create, update: if request.auth != null && isValidInstallation();
     }
 
     // ─── stores 컬렉션 ───────────────────────────────────────────────────

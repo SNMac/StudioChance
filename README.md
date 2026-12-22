@@ -128,6 +128,7 @@ flowchart LR
 Firestore
 ├── users/{uid}                                               ← 최상위 컬렉션
 │   └── storeById: { [storeId]: UserStoreInfo }               ← 내장 맵
+├── fcmInstallations/{fid}                                    ← 최상위 컬렉션 (알림을 받을 기기)
 └── stores/{storeId}                                          ← 최상위 컬렉션
     ├── memberById: { [uid]: StoreMemberInfo }                 ← 내장 맵 (승인된 멤버)
     ├── waitingMemberById: { [uid]: StoreMemberInfo }          ← 내장 맵 (가입 대기)
@@ -155,12 +156,17 @@ erDiagram
         string name
         string nickname "nullable"
         array authProviders "List(String)"
-        array fcmTokens "List(String) · toJson 제외"
         timestamp createdAt
         timestamp updatedAt
         timestamp lastLoginAt
         timestamp deletedAt "nullable · soft delete"
         timestamp expiresAt "nullable · deletedAt + 7일"
+    }
+
+    FCM_INSTALLATIONS {
+        string fid PK "Firebase Installation ID (doc ID)"
+        string uid FK "기기 소유자"
+        timestamp updatedAt
     }
 
     USER_STORE_INFO {
@@ -258,6 +264,8 @@ erDiagram
         int visitCount "FieldValue.increment만 허용"
         timestamp lastReservationDate "예약 startTime 기준"
     }
+
+    FCM_INSTALLATIONS }o--|| USERS : "uid 참조"
 
     USERS ||--o{ USER_STORE_INFO : "storeById[storeId] 내장"
     USER_STORE_INFO }o--|| STORES : "key = storeId 참조"

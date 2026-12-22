@@ -10,16 +10,13 @@ void main() {
   late UserRepositoryImpl repository;
   late MockAuthDataSource mockAuthDs;
   late MockUserDataSource mockUserDs;
-  late MockNotificationDataSource mockNotificationDs;
 
   setUp(() {
     mockAuthDs = MockAuthDataSource();
     mockUserDs = MockUserDataSource();
-    mockNotificationDs = MockNotificationDataSource();
     repository = UserRepositoryImpl(
       authDataSource: mockAuthDs,
       userDataSource: mockUserDs,
-      notificationDataSource: mockNotificationDs,
     );
   });
 

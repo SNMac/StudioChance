@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/auth_exceptions.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
+import 'package:studio_chance/data/repositories/notification_repository_impl.dart';
 import 'package:studio_chance/domain/entities/store_membership.dart';
 import 'package:studio_chance/domain/use_cases/auth_use_case.dart';
 
@@ -28,6 +32,7 @@ void main() {
     useCase = AuthUseCaseImpl(
       authRepository: mockAuthRepo,
       userRepository: mockUserRepo,
+      notificationRepository: MockNotificationRepository(),
       storeUseCase: mockStoreUseCase,
     );
   });
@@ -133,51 +138,103 @@ void main() {
   // signOut
   // =========================================================================
 
+  // 기기 정리가 어떻게 실패하든 로그아웃은 끝나야 하므로, 정리를 맡는
+  // NotificationRepositoryImpl은 실제 구현을 쓰고 그 아래만 mock으로 둔다.
   group('signOut', () {
-    test('유저가 있는 경우 FCM 토큰 제거 후 signOut한다', () async {
-      when(() => mockUserRepo.getCurrentUser())
-          .thenAnswer((_) async => right(fakeUser));
-      when(() => mockUserRepo.removeCurrentDeviceFcmToken(fakeUser.id))
+    late MockNotificationDataSource notificationDs;
+    late MockUserDataSource userDs;
+    late NotificationRepositoryImpl notificationRepo;
+
+    setUp(() {
+      notificationDs = MockNotificationDataSource();
+      userDs = MockUserDataSource();
+      notificationRepo = NotificationRepositoryImpl(
+        notificationDataSource: notificationDs,
+        localNotificationDataSource: MockLocalNotificationDataSource(),
+        userDataSource: userDs,
+      );
+      useCase = AuthUseCaseImpl(
+        authRepository: mockAuthRepo,
+        userRepository: mockUserRepo,
+        notificationRepository: notificationRepo,
+        storeUseCase: mockStoreUseCase,
+      );
+
+      when(() => mockAuthRepo.signOut()).thenAnswer((_) async {});
+      when(() => notificationDs.unregister()).thenAnswer((_) async {});
+      when(() => userDs.deleteFcmInstallation(any())).thenAnswer((_) async {});
+      when(() => userDs.saveFcmInstallation(any(), uid: any(named: 'uid')))
           .thenAnswer((_) async {});
-      when(() => mockAuthRepo.signOut()).thenAnswer((_) async {});
+    });
+
+    test('마지막으로 등록한 기기를 지우고 FCM 등록을 해제한 뒤 로그아웃한다', () async {
+      await notificationRepo.saveInstallation(uid: 'u1', fid: 'old-fid');
+      await notificationRepo.saveInstallation(uid: 'u1', fid: 'new-fid');
 
       await useCase.signOut();
 
-      verify(() => mockUserRepo.removeCurrentDeviceFcmToken(fakeUser.id))
-          .called(1);
+      // 로그아웃하면 Rules가 삭제를 막으므로 순서가 중요하다
+      verifyInOrder([
+        () => userDs.deleteFcmInstallation('new-fid'),
+        () => notificationDs.unregister(),
+        () => mockAuthRepo.signOut(),
+      ]);
+      verifyNever(() => userDs.deleteFcmInstallation('old-fid'));
+    });
+
+    test('등록한 적이 없으면 서버를 기다리지 않고 바로 로그아웃한다', () async {
+      // 앱 최초 실행의 인증 데이터 정리(D9)가 화면을 띄우기 전에 로그아웃을 부른다
+      await useCase.signOut();
+
+      verifyNever(() => userDs.deleteFcmInstallation(any()));
+      verifyNever(() => notificationDs.unregister());
       verify(() => mockAuthRepo.signOut()).called(1);
     });
 
-    test('유저가 null인 경우 FCM 토큰 제거 없이 signOut한다', () async {
-      when(() => mockUserRepo.getCurrentUser())
-          .thenAnswer((_) async => right(null));
-      when(() => mockAuthRepo.signOut()).thenAnswer((_) async {});
+    test('기기를 지우지 못해도 FCM 등록을 해제하고 로그아웃한다', () async {
+      // 이미 다른 계정으로 소유자가 넘어갔으면 Rules가 삭제를 거부한다
+      when(() => userDs.deleteFcmInstallation(any()))
+          .thenThrow(UserPermissionDeniedException(message: '권한 없음'));
+      await notificationRepo.saveInstallation(uid: 'u1', fid: 'fid');
 
       await useCase.signOut();
 
-      verifyNever(() => mockUserRepo.removeCurrentDeviceFcmToken(any()));
+      verify(() => notificationDs.unregister()).called(1);
       verify(() => mockAuthRepo.signOut()).called(1);
     });
 
-    test('getCurrentUser 실패 시 FCM 토큰 제거 없이 signOut한다', () async {
-      when(() => mockUserRepo.getCurrentUser())
-          .thenAnswer((_) async => left(Exception('유저 조회 실패')));
-      when(() => mockAuthRepo.signOut()).thenAnswer((_) async {});
+    test('FCM 등록 해제에 실패해도 로그아웃한다', () async {
+      when(() => notificationDs.unregister()).thenThrow(Exception('해제 실패'));
+      await notificationRepo.saveInstallation(uid: 'u1', fid: 'fid');
 
       await useCase.signOut();
 
-      verifyNever(() => mockUserRepo.removeCurrentDeviceFcmToken(any()));
+      verify(() => notificationDs.unregister()).called(1);
+
       verify(() => mockAuthRepo.signOut()).called(1);
     });
 
-    test('FCM 토큰 제거가 실패해도 signOut을 호출한다', () async {
-      when(() => mockUserRepo.getCurrentUser())
-          .thenAnswer((_) async => right(fakeUser));
-      when(() => mockUserRepo.removeCurrentDeviceFcmToken(any()))
-          .thenThrow(Exception('FCM 토큰 제거 실패'));
-      when(() => mockAuthRepo.signOut()).thenAnswer((_) async {});
+    // 아래 두 테스트는 시간을 앞당기려고 testWidgets를 쓴다
+    testWidgets('오프라인이면 FCM 등록 해제를 시도하지 않고 로그아웃한다', (tester) async {
+      // SDK가 뒤에서 해제를 계속 재시도하면 다음에 로그인한 계정의 등록이 밀리거나 풀린다
+      when(() => userDs.deleteFcmInstallation(any()))
+          .thenAnswer((_) => Completer<void>().future);
+      await notificationRepo.saveInstallation(uid: 'u1', fid: 'fid');
 
-      await expectLater(useCase.signOut(), completes);
+      unawaited(useCase.signOut());
+      await tester.pump(const Duration(seconds: 30));
+
+      verifyNever(() => notificationDs.unregister());
+      verify(() => mockAuthRepo.signOut()).called(1);
+    });
+
+    testWidgets('FCM 등록 해제가 끝나지 않아도 로그아웃한다', (tester) async {
+      when(() => notificationDs.unregister())
+          .thenAnswer((_) => Completer<void>().future);
+      await notificationRepo.saveInstallation(uid: 'u1', fid: 'fid');
+
+      unawaited(useCase.signOut());
+      await tester.pump(const Duration(seconds: 30));
 
       verify(() => mockAuthRepo.signOut()).called(1);
     });

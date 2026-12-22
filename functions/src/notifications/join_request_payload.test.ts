@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ANDROID_CHANNEL_ID } from './token_message.js';
+import { ANDROID_CHANNEL_ID } from './fid_message.js';
 import type { MemberInfo } from './member_role.js';
 import {
   JOIN_REQUEST_TYPE,
@@ -28,9 +28,9 @@ test('role이 없는 멤버는 관리자가 아니다', () => {
   assert.deepEqual(adminUidsOf({ ghost: {} }), []);
 });
 
-test('토큰마다 메시지를 하나씩 만든다', () => {
+test('FID마다 메시지를 하나씩 만든다', () => {
   const messages = buildJoinRequestMessages({
-    tokens: ['t1', 't2'],
+    fids: ['f1', 'f2'],
     applicantName: '홍길동',
     applicantUid: 'applicant',
     storeId: 'store1',
@@ -38,13 +38,13 @@ test('토큰마다 메시지를 하나씩 만든다', () => {
   });
 
   assert.equal(messages.length, 2);
-  assert.equal(messages[0].token, 't1');
-  assert.equal(messages[1].token, 't2');
+  assert.equal(messages[0].fid, 'f1');
+  assert.equal(messages[1].fid, 'f2');
 });
 
 test('메시지에 딥링크용 data와 Android 채널이 담긴다', () => {
   const [message] = buildJoinRequestMessages({
-    tokens: ['t1'],
+    fids: ['f1'],
     applicantName: '홍길동',
     applicantUid: 'applicant',
     storeId: 'store1',
@@ -64,9 +64,9 @@ test('메시지에 딥링크용 data와 Android 채널이 담긴다', () => {
   assert.equal(message.android?.notification?.channelId, ANDROID_CHANNEL_ID);
 });
 
-test('토큰이 없으면 빈 배열을 반환한다', () => {
+test('FID가 없으면 빈 배열을 반환한다', () => {
   const messages = buildJoinRequestMessages({
-    tokens: [],
+    fids: [],
     applicantName: '홍길동',
     applicantUid: 'applicant',
     storeId: 'store1',

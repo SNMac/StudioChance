@@ -7,15 +7,25 @@ abstract interface class NotificationRepository {
   /// - 허용됨(authorized/provisional)이면 `true`
   Future<Either<Exception, bool>> requestPermission();
 
-  /// 현재 기기의 FCM 토큰을 `users/{uid}/private/fcm` 문서의 `tokens`에 추가한다.
-  /// - [token]이 null이면 SDK에서 현재 토큰을 조회한다.
-  Future<Either<Exception, void>> registerFcmToken({
+  /// 이 기기를 FCM에 등록한다.
+  /// - 기기 ID(FID)는 [onRegistered]로 오므로 먼저 구독하고 호출한다
+  Future<Either<Exception, void>> register();
+
+  /// 이 기기가 등록될 때마다 FID를 보내는 스트림 (FID가 바뀌었을 때 포함)
+  Stream<String> get onRegistered;
+
+  /// 이 기기([fid])로 [uid]의 알림을 받도록 저장한다.
+  /// - 같은 기기를 쓰던 다른 사용자의 알림은 더 이상 이 기기로 오지 않는다 (ADR-0008)
+  Future<Either<Exception, void>> saveInstallation({
     required String uid,
-    String? token,
+    required String fid,
   });
 
-  /// FCM 토큰 갱신 스트림
-  Stream<String> get onTokenRefresh;
+  /// 마지막으로 저장한 기기 등록을 지우고 FCM 등록을 해제한다 (로그아웃용)
+  /// - 이번 실행에서 저장한 적이 없으면 아무것도 하지 않는다
+  /// - 로그인된 동안에만 지울 수 있으므로 로그아웃보다 먼저 호출한다
+  /// - 실패하거나 응답이 늦어도 예외 없이 끝난다. 로그아웃을 막지 않기 위해서다
+  Future<void> unregister();
 
   /// 앱이 포그라운드일 때 수신한 메시지
   Stream<PushMessage> get foregroundMessages;

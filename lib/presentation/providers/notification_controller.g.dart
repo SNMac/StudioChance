@@ -8,19 +8,19 @@ part of 'notification_controller.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// 알림 권한 요청, FCM 토큰 등록, 수신 메시지 표시·딥링크를 담당한다.
+/// 알림 권한 요청, 기기 등록, 수신 메시지 표시·딥링크를 담당한다.
 ///
 /// `MyApp`에서 watch하여 앱 생명주기 동안 살아 있게 한다.
 
 @ProviderFor(NotificationController)
 final notificationControllerProvider = NotificationControllerProvider._();
 
-/// 알림 권한 요청, FCM 토큰 등록, 수신 메시지 표시·딥링크를 담당한다.
+/// 알림 권한 요청, 기기 등록, 수신 메시지 표시·딥링크를 담당한다.
 ///
 /// `MyApp`에서 watch하여 앱 생명주기 동안 살아 있게 한다.
 final class NotificationControllerProvider
     extends $AsyncNotifierProvider<NotificationController, void> {
-  /// 알림 권한 요청, FCM 토큰 등록, 수신 메시지 표시·딥링크를 담당한다.
+  /// 알림 권한 요청, 기기 등록, 수신 메시지 표시·딥링크를 담당한다.
   ///
   /// `MyApp`에서 watch하여 앱 생명주기 동안 살아 있게 한다.
   NotificationControllerProvider._()
@@ -43,9 +43,9 @@ final class NotificationControllerProvider
 }
 
 String _$notificationControllerHash() =>
-    r'f6376991d29fedad871e46bdbfcc958f96891bf0';
+    r'f2a4b9e7e935ee7a4dc2c842d6a300e3730652a7';
 
-/// 알림 권한 요청, FCM 토큰 등록, 수신 메시지 표시·딥링크를 담당한다.
+/// 알림 권한 요청, 기기 등록, 수신 메시지 표시·딥링크를 담당한다.
 ///
 /// `MyApp`에서 watch하여 앱 생명주기 동안 살아 있게 한다.
 
