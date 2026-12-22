@@ -201,7 +201,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             );
       },
       onDeleted: (current) {
-        ref
+        return ref
             .read(homeReservationActionsControllerProvider.notifier)
             .deleteReservation(current);
       },
@@ -282,7 +282,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       availableStores: availableStores,
       initialSpaceOptions: initialSpaceOptions,
       onSaved: (reservation) {
-        ref
+        return ref
             .read(homeReservationActionsControllerProvider.notifier)
             .createReservation(reservation);
       },

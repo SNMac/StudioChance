@@ -42,7 +42,7 @@ import 'package:studio_chance/presentation/commons/widgets/input_form/text_actio
 import 'package:studio_chance/presentation/commons/widgets/image_preview_page.dart';
 import 'package:studio_chance/presentation/providers/reservation_ocr_controller.dart';
 
-/// 예약 생성 모달 (편집 모드 전용, 완료 시 [onSaved] 콜백 후 닫힘).
+/// 예약 생성 모달 (편집 모드 전용, [onSaved]가 성공하면 닫힘).
 class ReservationCreateModal extends ConsumerStatefulWidget {
   const ReservationCreateModal({
     super.key,
@@ -55,8 +55,9 @@ class ReservationCreateModal extends ConsumerStatefulWidget {
 
   final Reservation initialReservation;
 
-  /// 저장 탭 시 생성할 Reservation을 전달하는 콜백.
-  final void Function(Reservation) onSaved;
+  /// 저장 탭 시 생성할 Reservation을 전달하는 콜백. 저장에 성공했는지를 돌려준다.
+  /// 실패를 사용자에게 알리는 것은 호출한 쪽이 한다.
+  final Future<bool> Function(Reservation) onSaved;
 
   final double maxAvailableHeight;
 
@@ -85,6 +86,9 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
 
   bool _isStartPickerOpen = false;
   bool _isEndPickerOpen = false;
+
+  /// 저장 결과를 기다리는 중인지. 그동안 입력과 닫기를 막는다
+  bool _isSaving = false;
 
   // ── 텍스트 컨트롤러 ──────────────────────────────────────────────────────
   late final TextEditingController _nameController;
@@ -413,7 +417,8 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
 
   void _onCancelPressed() => Navigator.pop(context);
 
-  void _onSavePressed() {
+  Future<void> _onSavePressed() async {
+    FocusScope.of(context).unfocus();
     final calculatedPrice = _calculatedPrice;
     final priceAdjustment =
         int.tryParse(_adjustmentController.text.replaceAll(',', '')) ?? 0;
@@ -435,8 +440,15 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
       totalPrice: calculatedPrice + priceAdjustment,
       spaceOptionId: _spaceOptionId,
     );
-    widget.onSaved(newReservation);
-    Navigator.pop(context);
+    setState(() => _isSaving = true);
+    final succeeded = await widget.onSaved(newReservation);
+    if (!mounted) return;
+    if (succeeded) {
+      Navigator.pop(context);
+    } else {
+      // 오프라인 등으로 실패하면 입력한 내용을 잃지 않도록 모달을 열어 둔다
+      setState(() => _isSaving = false);
+    }
   }
 
   void _onAllDayChanged(bool value) {
@@ -497,47 +509,50 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
     });
     final textTheme = Theme.of(context).textTheme;
 
-    return SizedBox(
-      height: widget.maxAvailableHeight,
-      child: Material(
-        color: context.systemGroupedBackground,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(modalTopCornerRadius),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Opacity(opacity: 0.0, child: ModalGrabber()),
-                ModalAppBar(
-                  title: '예약 등록',
-                  leading: AppBarActionButton(
-                    label: '취소',
-                    isRegularWeight: true,
-                    onPressed: _onCancelPressed,
-                  ),
-                  actions: [
-                    AppBarActionButton(
-                      label: '저장',
-                      onPressed: _isValid ? _onSavePressed : null,
+    return PopScope(
+      canPop: !_isSaving,
+      child: SizedBox(
+        height: widget.maxAvailableHeight,
+        child: Material(
+          color: context.systemGroupedBackground,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(modalTopCornerRadius),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Opacity(opacity: 0.0, child: ModalGrabber()),
+                  ModalAppBar(
+                    title: '예약 등록',
+                    leading: AppBarActionButton(
+                      label: '취소',
+                      isRegularWeight: true,
+                      onPressed: _onCancelPressed,
                     ),
-                  ],
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    controller: _scrollController,
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    child: _buildBody(textTheme),
+                    actions: [
+                      AppBarActionButton(
+                        label: '저장',
+                        onPressed: _isValid ? _onSavePressed : null,
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-            LoadingOverlay(isLoading: showStoreEditOverlay),
-          ],
+                  Expanded(
+                    child: SingleChildScrollView(
+                      controller: _scrollController,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      child: _buildBody(textTheme),
+                    ),
+                  ),
+                ],
+              ),
+              LoadingOverlay(isLoading: showStoreEditOverlay || _isSaving),
+            ],
+          ),
         ),
       ),
     );
@@ -891,7 +906,7 @@ Future<void> showReservationCreateModal(
   Reservation initialReservation, {
   List<StoreSummary>? availableStores,
   List<SpaceOption>? initialSpaceOptions,
-  required void Function(Reservation) onSaved,
+  required Future<bool> Function(Reservation) onSaved,
 }) {
   return showModalBottomSheet<void>(
     context: context,

@@ -17,7 +17,9 @@ class HomeReservationActionsController
   FutureOr<void> build() {}
 
   /// [fromStoreId]가 [reservation]의 점포와 다르면 예약을 그 점포에서 옮긴다.
-  Future<void> updateReservation(
+  ///
+  /// 저장·삭제 메서드는 성공했는지를 돌려주고, 실패한 이유는 상태의 오류로 알린다.
+  Future<bool> updateReservation(
     Reservation reservation, {
     String? fromStoreId,
     bool applyCurrentPrice = false,
@@ -30,21 +32,23 @@ class HomeReservationActionsController
           applyCurrentPrice: applyCurrentPrice,
         );
     final stackTrace = StackTrace.current;
-    result.fold((e) {
+    return result.fold((e) {
       _logger.e('예약 수정 실패', error: e);
       state = AsyncError(e, stackTrace);
-    }, (_) {});
+      return false;
+    }, (_) => true);
   }
 
-  Future<void> createReservation(Reservation reservation) async {
+  Future<bool> createReservation(Reservation reservation) async {
     final result = await ref
         .read(reservationUseCaseProvider)
         .createReservation(reservation: reservation);
     final stackTrace = StackTrace.current;
-    result.fold((e) {
+    return result.fold((e) {
       _logger.e('예약 생성 실패', error: e);
       state = AsyncError(e, stackTrace);
-    }, (_) {});
+      return false;
+    }, (_) => true);
   }
 
   /// 점포의 공간 옵션 목록 조회 (요금 자동 계산용).
@@ -56,7 +60,7 @@ class HomeReservationActionsController
     }, (store) => store?.spaceOptions);
   }
 
-  Future<void> deleteReservation(Reservation reservation) async {
+  Future<bool> deleteReservation(Reservation reservation) async {
     final result = await ref
         .read(reservationUseCaseProvider)
         .deleteReservation(
@@ -64,10 +68,11 @@ class HomeReservationActionsController
           reservationId: reservation.id,
         );
     final stackTrace = StackTrace.current;
-    result.fold((e) {
+    return result.fold((e) {
       _logger.e('예약 삭제 실패', error: e);
       state = AsyncError(e, stackTrace);
-    }, (_) {});
+      return false;
+    }, (_) => true);
   }
 
   /// 동일 고객(예약자명 + 연락처)의 해당 점포 예약 수 조회.
