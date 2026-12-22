@@ -18,12 +18,14 @@ ReservationModel _testReservation({
   DateTime? endTime,
   String customerName = '홍길동',
   String customerPhone = '010-1234-5678',
+  ReservationStatus status = ReservationStatus.confirmed,
+  int totalPrice = 50000,
 }) {
   return ReservationModel(
     id: id ?? FakeFirestoreHelper.generateId(),
     storeId: storeId,
     writerId: 'user-test',
-    status: ReservationStatus.confirmed,
+    status: status,
     customerName: customerName,
     headCount: 2,
     customerPhone: customerPhone,
@@ -35,7 +37,7 @@ ReservationModel _testReservation({
     paymentMethod: PaymentMethod.bankTransfer,
     calculatedPrice: 50000,
     priceAdjustment: 0,
-    totalPrice: 50000,
+    totalPrice: totalPrice,
     writerRole: UserRole.admin,
   );
 }
@@ -392,6 +394,48 @@ void main() {
           .doc(created.id)
           .get();
       expect(doc.exists, false);
+    });
+  });
+
+  // =========================================================================
+  // getConfirmedTotals
+  // =========================================================================
+
+  group('getConfirmedTotals', () {
+    final june = DateTime(2026, 6);
+    final july = DateTime(2026, 7);
+
+    test('기간 안의 확정 예약만 세고 최종 요금을 더한다', () async {
+      for (final (startTime, status, totalPrice) in [
+        (DateTime(2026, 5, 31, 23, 59), ReservationStatus.confirmed, 1),
+        (DateTime(2026, 6), ReservationStatus.confirmed, 30000),
+        (DateTime(2026, 6, 30, 23, 59), ReservationStatus.confirmed, 45000),
+        (DateTime(2026, 6, 15), ReservationStatus.pending, 700),
+        (DateTime(2026, 6, 15), ReservationStatus.canceled, 800),
+        (DateTime(2026, 7), ReservationStatus.confirmed, 2),
+      ]) {
+        await dataSource.createReservation(
+          _testReservation(
+            storeId: storeId,
+            startTime: startTime,
+            endTime: startTime.add(const Duration(hours: 1)),
+            status: status,
+            totalPrice: totalPrice,
+          ),
+        );
+      }
+
+      final totals = await dataSource.getConfirmedTotals(storeId, june, july);
+
+      expect(totals.count, 2);
+      expect(totals.totalPrice, 75000);
+    });
+
+    test('확정 예약이 없으면 0건 0원이다', () async {
+      final totals = await dataSource.getConfirmedTotals(storeId, june, july);
+
+      expect(totals.count, 0);
+      expect(totals.totalPrice, 0);
     });
   });
 

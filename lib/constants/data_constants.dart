@@ -38,3 +38,7 @@ const int emptyValue = -1;
 
 /// 하루의 분 수. 시간대는 그날 00:00부터의 분으로 다루므로 하루의 끝(24:00)이기도 하다
 const int minutesPerDay = 24 * 60;
+
+/// 캘린더에서 볼 수 있는 첫 해와 마지막 해. 전체 기간 통계도 이 범위의 예약을 집계한다
+const int calendarMinYear = 2001;
+const int calendarMaxYear = 2100;
