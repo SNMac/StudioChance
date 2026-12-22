@@ -7,6 +7,7 @@ import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/domain/entities/user_store_info.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/domain/repository_interfaces/auth_repository.dart';
+import 'package:studio_chance/domain/repository_interfaces/notification_repository.dart';
 import 'package:studio_chance/domain/repository_interfaces/user_repository.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case.dart';
 
@@ -55,11 +56,13 @@ abstract interface class AuthUseCase {
 class AuthUseCaseImpl implements AuthUseCase {
   final AuthRepository _authRepository;
   final UserRepository _userRepository;
+  final NotificationRepository _notificationRepository;
   final StoreUseCase _storeUseCase;
 
   const AuthUseCaseImpl({
     required this._authRepository,
     required this._userRepository,
+    required this._notificationRepository,
     required this._storeUseCase,
   });
 
@@ -93,17 +96,8 @@ class AuthUseCaseImpl implements AuthUseCase {
 
   @override
   Future<void> signOut() async {
-    final currentUserResult = await _userRepository.getCurrentUser();
-
-    // FCM 토큰 제거 실패 시에도 반드시 signOut을 실행해야 하므로 fold 후 signOut 호출
-    await currentUserResult.fold((_) async {}, (user) async {
-      if (user != null) {
-        try {
-          await _userRepository.removeCurrentDeviceFcmToken(user.id);
-        } catch (_) {}
-      }
-    });
-
+    // 로그아웃한 뒤에는 이 기기의 등록을 지울 권한이 없으므로 먼저 해제한다
+    await _notificationRepository.unregister();
     await _authRepository.signOut();
   }
 

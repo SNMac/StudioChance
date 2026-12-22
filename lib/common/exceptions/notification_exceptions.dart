@@ -15,11 +15,7 @@ sealed class NotificationException extends AppException {
     NotificationNetworkException() => '네트워크 에러가 발생했습니다',
     NotificationTooManyRequestsException() => '요청 횟수가 초과되었습니다',
 
-    // 3. 토큰 처리
-    NotificationTokenFetchException() ||
-    NotificationTokenDeleteException() => '알림 설정에 실패했습니다',
-
-    // 4. 알 수 없는 에러
+    // 3. 알 수 없는 에러
     NotificationUnknownException() => '알림 에러가 발생했습니다',
   };
 
@@ -36,8 +32,6 @@ sealed class NotificationException extends AppException {
 
     // 3. 내부/설정 문제
     NotificationConfigException() => '앱 설정에 문제가 발생했습니다.\n개발자에게 문의해주세요.',
-    NotificationTokenFetchException() => '토큰을 가져오는데 실패했습니다.\n잠시 후 다시 시도해 주세요.',
-    NotificationTokenDeleteException() => '알림 설정을 초기화하는 중 에러가 발생했습니다.',
 
     // 4. 알 수 없는 에러
     NotificationUnknownException() => '일시적인 에러가 발생했습니다.\n잠시 후 다시 시도해 주세요.',
@@ -57,22 +51,6 @@ sealed class NotificationException extends AppException {
 /// Firebase Code: `permission-blocked`, `notifications-blocked`
 class NotificationPermissionDeniedException extends NotificationException {
   NotificationPermissionDeniedException({required String message, String? code})
-    : super(message, code: code);
-}
-
-/// FCM 토큰을 가져오는 데 실패했을 때 발생하는 예외
-///
-/// `getToken()` 메서드가 null을 반환하거나 내부 에러로 실패한 경우입니다.
-class NotificationTokenFetchException extends NotificationException {
-  NotificationTokenFetchException({required String message, String? code})
-    : super(message, code: code);
-}
-
-/// FCM 토큰 삭제에 실패했을 때 발생하는 예외
-///
-/// 로그아웃 시 토큰 폐기(`deleteToken`) 과정에서 문제가 발생한 경우입니다.
-class NotificationTokenDeleteException extends NotificationException {
-  NotificationTokenDeleteException({required String message, String? code})
     : super(message, code: code);
 }
 

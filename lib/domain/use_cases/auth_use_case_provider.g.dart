@@ -48,4 +48,4 @@ final class AuthUseCaseProvider
   }
 }
 
-String _$authUseCaseHash() => r'73d2277e2879a024e0375f8a49198cf754b32848';
+String _$authUseCaseHash() => r'3d6e053d7bb651e308e0780f295ca6ac4d63a5b7';

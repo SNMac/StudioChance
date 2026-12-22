@@ -4,7 +4,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/common/utils/exception_utils.dart';
 import 'package:studio_chance/data/data_sources/auth_data_source.dart';
-import 'package:studio_chance/data/data_sources/notification_data_source.dart';
 import 'package:studio_chance/data/data_sources/user_data_source.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/models/user_store_info_model.dart';
@@ -21,30 +20,20 @@ class UserRepositoryImpl implements UserRepository {
 
   final AuthDataSource _authDataSource;
   final UserDataSource _userDataSource;
-  final NotificationDataSource _notificationDataSource;
 
   UserRepositoryImpl({
     required this._authDataSource,
     required this._userDataSource,
-    required this._notificationDataSource,
   });
 
   @override
   Future<Either<Exception, User>> fetchOrCreateUser(AuthInfo authInfo) async {
     try {
-      String? fcmToken;
-      try {
-        fcmToken = await _notificationDataSource.getFcmToken();
-      } catch (e) {
-        _logger.w('FCM 토큰 획득 실패 (무시)', error: e);
-      }
-
       var userModel = await _userDataSource.getUser(authInfo.uid);
       if (userModel != null) {
         await _userDataSource.recordLogin(
           userModel.id,
           authProviders: authInfo.authProviders,
-          fcmToken: fcmToken,
         );
       } else {
         // 신규 유저
@@ -57,7 +46,7 @@ class UserRepositoryImpl implements UserRepository {
           storeById: {},
         );
 
-        await _userDataSource.createUser(newUserModel, fcmToken: fcmToken);
+        await _userDataSource.createUser(newUserModel);
         userModel = newUserModel;
         _logger.i('신규 유저 DB 생성 완료: ${newUserModel.id}');
       }
@@ -177,19 +166,6 @@ class UserRepositoryImpl implements UserRepository {
   }
 
   @override
-  Future<void> removeCurrentDeviceFcmToken(String uid) async {
-    try {
-      final token = await _notificationDataSource.getFcmToken();
-
-      await _userDataSource.removeFcmToken(uid, token);
-
-      _logger.i('기기 FCM 토큰 삭제 완료 (로그아웃)\nuid: $uid\ntoken: $token');
-    } catch (e) {
-      _logger.e('FCM 토큰 삭제 실패');
-    }
-  }
-
-  @override
   Future<Either<Exception, void>> markAccountDeleted(
     String uid, {
     required String nickname,
@@ -210,11 +186,9 @@ class UserRepositoryImpl implements UserRepository {
 UserRepository userRepository(Ref ref) {
   final authDataSource = ref.watch(authDataSourceProvider);
   final userDataSource = ref.watch(userDataSourceProvider);
-  final notificationDataSource = ref.watch(notificationDataSourceProvider);
 
   return UserRepositoryImpl(
     authDataSource: authDataSource,
     userDataSource: userDataSource,
-    notificationDataSource: notificationDataSource,
   );
 }

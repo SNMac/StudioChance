@@ -6,7 +6,7 @@ import 'package:studio_chance/my_app.dart';
 import 'package:studio_chance/presentation/providers/notification_controller.dart';
 import 'package:studio_chance/router/app_router.dart';
 
-/// 알림 권한 요청·토큰 등록을 하지 않는다
+/// 알림 권한 요청·기기 등록을 하지 않는다
 class _NoopNotificationController extends NotificationController {
   @override
   Future<void> build() async {}

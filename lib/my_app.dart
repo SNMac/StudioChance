@@ -15,7 +15,7 @@ class MyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final GoRouter router = ref.watch(goRouterProvider);
 
-    // 알림 권한 요청·토큰 등록·딥링크 처리를 앱 생명주기 동안 유지한다.
+    // 알림 권한 요청·기기 등록·딥링크 처리를 앱 생명주기 동안 유지한다.
     // (로그인 전에는 컨트롤러 내부에서 아무 동작도 하지 않는다)
     ref.watch(notificationControllerProvider);
 

@@ -6,12 +6,16 @@ import 'package:studio_chance/domain/repository_interfaces/notification_reposito
 abstract interface class NotificationUseCase {
   Future<Either<Exception, bool>> requestPermission();
 
-  Future<Either<Exception, void>> registerFcmToken({
-    required String uid,
-    String? token,
-  });
+  /// 이 기기를 FCM에 등록한다. FID는 [onRegistered]로 오므로 먼저 구독하고 호출한다.
+  Future<Either<Exception, void>> register();
 
-  Stream<String> get onTokenRefresh;
+  Stream<String> get onRegistered;
+
+  /// 이 기기([fid])로 [uid]의 알림을 받도록 저장한다.
+  Future<Either<Exception, void>> saveInstallation({
+    required String uid,
+    required String fid,
+  });
 
   Stream<PushMessage> get foregroundMessages;
 
@@ -42,13 +46,17 @@ class NotificationUseCaseImpl implements NotificationUseCase {
       _notificationRepository.requestPermission();
 
   @override
-  Future<Either<Exception, void>> registerFcmToken({
-    required String uid,
-    String? token,
-  }) => _notificationRepository.registerFcmToken(uid: uid, token: token);
+  Future<Either<Exception, void>> register() =>
+      _notificationRepository.register();
 
   @override
-  Stream<String> get onTokenRefresh => _notificationRepository.onTokenRefresh;
+  Stream<String> get onRegistered => _notificationRepository.onRegistered;
+
+  @override
+  Future<Either<Exception, void>> saveInstallation({
+    required String uid,
+    required String fid,
+  }) => _notificationRepository.saveInstallation(uid: uid, fid: fid);
 
   @override
   Stream<PushMessage> get foregroundMessages =>
