@@ -59,7 +59,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 - 기본 패턴: `result.fold((error) => left(error), (value) => ...)` (함수형)
 - `isLeft()` / `isRight()` + `getLeft().toNullable()!` 명령형 스타일 사용 금지
 - `TaskEither` 체이닝: `.flatMap()` → `.run()` 순서
-- 불가피한 예외 (FCM 토큰 제거처럼 실패를 허용해야 하는 경우): `fold` 내에서 try-catch 허용
+- 불가피한 예외 (FCM 등록 해제처럼 실패를 허용해야 하는 경우): `fold` 내에서 try-catch 허용
 
 ## Git 컨벤션
 - 브랜치: `feat/#<이슈번호>-<설명>`, `bug/#<이슈번호>-<설명>`, `refactor/#<이슈번호>-<설명>` — 이슈 Type(`Feature`/`Bug`/`Refactor`)에 맞춰 고른다
@@ -136,22 +136,22 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 
 ## FCM 푸시 알림
 
-- **토큰 저장 위치**: `users/{uid}/private/fcm` 문서의 `tokens: string[]`.
-  `users/{uid}` 본문은 멤버 이름 표시 때문에 인증 사용자 전체에 읽기가 열려 있어 토큰을 둘 수 없다.
-  클라이언트는 `UserFirestoreDataSource._fcmDocRef`를 통해서만 접근한다 (쓰기 규칙은 그 주석 참고)
+- **기기 저장 위치**: 최상위 컬렉션 `fcmInstallations/{fid} = { uid, updatedAt }` (ADR-0008).
+  문서 ID가 FID(Firebase Installation ID)이고 기기 하나의 소유자는 한 명이다. 같은 기기에서 다른 계정이 로그인하면 덮어써서 소유자가 옮겨 간다.
+  - registration token API(`getToken`·`deleteToken`)는 쓰지 않는다. FID 등록을 켜 두어(AndroidManifest·Info.plist) 부르면 실패한다
+  - 등록은 `NotificationController`, 해제는 `NotificationRepository.unregister`(로그아웃) 한 곳에서만 한다. `register()`는 FID를 반환하지 않고 `onRegistered`로 보내므로 구독이 먼저다
 - **발송**: Cloud Functions v2 (`functions/`, TypeScript, Node 24, 리전 `asia-northeast3`)
   - `notifyOnStoreUpdate`: `stores/{storeId}` 문서가 수정되면 아래 두 알림을 보낸다. 트리거가 바뀐 필드로 거를 수 없어 수정 1회당 실행 1회가 되도록 함수 하나에 모았다
     - 가입 신청: `waitingMemberById`에 키가 추가되면 해당 점포 ADMIN 전원에게 발송
     - 멤버 구성 변화(관리자 위임·나가기·추방·승인·거절·점포 삭제·점포 복구): 당사자에게 발송. 분류 규칙은 `functions/src/notifications/membership_change.ts`
   - `cascadeStoreDelete`: 기한 전에 지워진 점포(영구 삭제)면 남은 멤버에게 알린다 (아래 "만료 문서 자동 정리")
-  - 발송 실패 응답에서 폐기된 토큰을 감지해 `users/{uid}/private/fcm`의 `tokens`에서 자동 제거 — 클라이언트는 토큰 추가만 하면 된다
+  - 발송 실패 응답에서 등록이 풀린 FID를 감지해 `fcmInstallations` 문서를 지운다
   - 테스트: `cd functions && npm test` (Node 내장 `node:test`)
   - 배포와 `firebase.json`/`.firebaserc` 준비: `docs/operations.md`
-- **수신**: `NotificationController`(`lib/presentation/providers/`)가 `MyApp`에서 watch되어 권한 요청·토큰 등록·스트림 구독·딥링크를 담당
+- **수신**: `NotificationController`(`lib/presentation/providers/`)가 `MyApp`에서 watch되어 권한 요청·기기 등록·스트림 구독·딥링크를 담당
   - **포그라운드 표시는 플랫폼별로 경로가 다르다** — Android는 FCM SDK가 표시하지 않으므로 `flutter_local_notifications`로 직접 표시하고, iOS는 시스템이 표시하게 하며 로컬 알림을 띄우지 않는다
   - iOS의 포그라운드 표시 옵션을 끄면 알림이 **아예 보이지 않는다** (이유는 `NotificationController` 주석, 확인 방법은 `docs/operations.md`)
 - **Functions와 앱이 공유하는 값**(알림 `data.type`, 채널 ID, 초대 코드 유효 시간 등)은 계약 테스트 `functions/src/contract/shared_constants.test.ts`가 검사한다. 새 공유 값을 만들면 이 테스트에 추가한다
-- **알려진 제약**: FCM Admin SDK가 registration token을 deprecated 처리하고 FID를 권장한다. 현행은 token 기반이며 FID 마이그레이션은 별도 이슈.
 
 ## Callable Cloud Function
 
@@ -193,7 +193,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
   - `stores.expiresAt`: 점포 삭제 후 8일. 화면의 기한(`deletedAt` + `storeSoftDeleteDays`일)보다 하루 늦게 둬 TTL이 기한 전에 지우지 않게 한다 (ADR-0007)
   - `inviteLookupAttempts.expiresAt`: 시도 창이 끝나는 시각(`expiresAtOf`)
 - **`cascadeStoreDelete`** (`functions/src/stores/`): 점포 문서가 지워지면(TTL·영구 삭제·계정 삭제) `recursiveDelete`로 예약 등 서브컬렉션을 지우고, 멤버·승인 대기자의 `storeById` 항목을 지운다. TTL은 서브컬렉션을 지우지 않고, 점포 삭제는 멤버 항목을 남긴다
-- **`purgeDeletedUsers`** (`functions/src/users/`): 매주 월요일 04:30 KST. 삭제한 지 7일(`PURGE_GRACE_DAYS`)이 지났고 작성한 예약이 하나도 남지 않은 삭제된 계정의 문서를 지운다 (ADR-0005)
+- **`purgeDeletedUsers`** (`functions/src/users/`): 매주 월요일 04:30 KST. 삭제한 지 7일(`PURGE_GRACE_DAYS`)이 지났고 작성한 예약이 하나도 남지 않은 삭제된 계정의 문서와 남은 기기 등록을 지운다 (ADR-0005)
 - 지워지기 전까지 기한이 지난 점포가 남아 있으므로 `currentUserProvider`가 서버 시각으로 판정해 그 점포를 점포 목록에서 뺀다 (`User.withoutExpiredStores`). `getStore`는 삭제 예정 점포도 돌려주니 쓰는 쪽이 `Store.isScheduledForDeletion`을 본다
 - dev 동작 확인 절차: `docs/operations.md`
 

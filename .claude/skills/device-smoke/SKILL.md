@@ -20,7 +20,7 @@ nohup python3 .claude/skills/device-smoke/ptyrun.py $S/ios.fifo $S/ios.log \
 timeout 15 sh -c "printf 'r' > $S/ios.fifo"   # 읽는 쪽이 죽어 있으면 FIFO 쓰기가 멈추므로 timeout으로 감싼다
 ```
 
-- 준비: 로그에 `Dart VM Service`, 로그인 상태면 `FCM 토큰 등록 완료`
+- 준비: 로그에 `Dart VM Service`, 로그인 상태면 `기기 등록 완료`
 - 시작 로그에 App Check 경고가 있으면 이 기기의 디버그 토큰부터 등록한다 (`docs/operations.md` "App Check 디버그 토큰 등록")
 - 로그는 확인 직전에 `wc -c < $S/ios.log > $S/ios.mark`로 위치를 적어 두고 그 뒤만 읽는다.
   ANSI 색은 `LC_ALL=C sed 's/\x1b\[[0-9;]*[A-Za-z]//g'`로 지운다
@@ -41,19 +41,19 @@ timeout 15 sh -c "printf 'r' > $S/ios.fifo"   # 읽는 쪽이 죽어 있으면 F
 ## 로그인
 
 - Google 계정 선택 화면은 사용자에게 맡긴다
-- 판정: `Google 로그인 성공` → `FCM 토큰 등록 완료`. 로그아웃은 `기기 FCM 토큰 삭제 완료 (로그아웃)`
+- 판정: `Google 로그인 성공` → `기기 등록 완료`. 로그아웃은 `기기 등록 삭제 완료 (로그아웃)`
 
 ## FCM
 
-1. 토큰 고르기: 앱 로그의 `토큰 앞부분`과 같은 값을 dev Firestore `users/{uid}/private/fcm`의 `tokens`에서 찾는다 (Firebase MCP `firestore_get_document`)
-2. 보내기: Firebase MCP `messaging_send_message`로 그 토큰에 보낸다. 대상은 dev 프로젝트다
+1. FID 고르기: 앱 로그의 `FID 앞부분`으로 시작하는 문서를 dev Firestore `fcmInstallations`에서 찾는다. 문서 ID가 FID다 (Firebase MCP `firestore_query_collection`, `uid`로 조회)
+2. 보내기: Firebase MCP `messaging_send_message`의 `registration_token`에 FID를 넣어 보낸다 (FCM이 전환 기간 동안 이 필드로 FID도 받는다). 대상은 dev 프로젝트다
 3. 앱이 화면에 있을 때와 백그라운드일 때를 각각 본다. 백그라운드로 보내기: iOS `xcrun simctl launch <U> com.apple.Preferences`, Android `adb -s <serial> shell input keyevent KEYCODE_HOME`
 4. 판정
    - iOS 표시: `xcrun simctl spawn <U> log show --last 1m --predicate 'process == "SpringBoard"'`에 `Received remote notification on topic`, `Presentable did appear as banner`
    - iOS 탭: 홈 화면에서 배너를 탭하고 `Application foreground launch action for notification response`를 본다. 잠금 화면에서 탭하면 앱이 열리지 않는다
    - Android 표시: `adb -s <serial> shell dumpsys notification --noredact | grep -a -A40 "pkg=com.snmac.studio_chance.dev" | grep -aE "android.title=|android.text="`
    - Android 탭: `adb -s <serial> shell cmd statusbar expand-notifications`로 알림창을 열고 알림을 탭한 뒤 앱이 앞으로 왔는지 본다
-5. iOS 시뮬레이터에 오지 않으면 토큰보다 `apsd` 연결을 먼저 본다: `--predicate 'process == "apsd"'` 로그에 `userState: Disconnected`나 `bag ... timed out`이 있으면 `xcrun simctl shutdown <U> && xcrun simctl boot <U>`. 재부팅하면 밀린 푸시도 도착한다
+5. iOS 시뮬레이터에 오지 않으면 FID보다 `apsd` 연결을 먼저 본다: `--predicate 'process == "apsd"'` 로그에 `userState: Disconnected`나 `bag ... timed out`이 있으면 `xcrun simctl shutdown <U> && xcrun simctl boot <U>`. 재부팅하면 밀린 푸시도 도착한다
 
 ## OCR
 
