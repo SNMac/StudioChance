@@ -22,8 +22,7 @@ abstract interface class StoreFormControllerable {
   void setBankAccountNumber(String bankAccountNumber);
   void setBankAccountHolder(String bankAccountHolder);
   void setPaymentDeadlineMinutes(int? paymentDeadlineMinutes);
-  void setInfoNotes(String infoNotes);
-  void setCautionNotes(String cautionNotes);
+  void setConfirmationNotes(String confirmationNotes);
 
   // ── SpaceOption CRUD ──────────────────────────────────────────────────────
 
@@ -74,10 +73,8 @@ mixin StoreFormMixin {
       state = state.copyWith(bankAccountHolder: bankAccountHolder);
   void setPaymentDeadlineMinutes(int? paymentDeadlineMinutes) =>
       state = state.copyWith(paymentDeadlineMinutes: paymentDeadlineMinutes);
-  void setInfoNotes(String infoNotes) =>
-      state = state.copyWith(infoNotes: infoNotes);
-  void setCautionNotes(String cautionNotes) =>
-      state = state.copyWith(cautionNotes: cautionNotes);
+  void setConfirmationNotes(String confirmationNotes) =>
+      state = state.copyWith(confirmationNotes: confirmationNotes);
 
   // ── SpaceOption CRUD ──────────────────────────────────────────────────────
 

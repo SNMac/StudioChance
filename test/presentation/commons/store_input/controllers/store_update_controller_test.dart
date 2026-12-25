@@ -69,6 +69,27 @@ void main() {
       expect((captured[1] as Store).name, '바뀐 점포명');
     });
 
+    test('안내•주의사항을 저장하고, 비우면 null로 저장한다', () async {
+      stubUpdate(right(null));
+      final notifier = notifierFor(opened);
+
+      notifier.setConfirmationNotes('퇴실 전에 불을 꺼 주세요.');
+      await notifier.submit();
+      notifier.setConfirmationNotes('');
+      await notifier.submit();
+
+      final saved = verify(
+        () => mockStoreUseCase.updateStore(
+          original: any(named: 'original'),
+          store: captureAny(named: 'store'),
+        ),
+      ).captured.cast<Store>();
+      expect(saved.map((store) => store.confirmationNotes), [
+        '퇴실 전에 불을 꺼 주세요.',
+        null,
+      ]);
+    });
+
     test('실패하면 false를 반환하고 상태에 예외를 남긴다', () async {
       stubUpdate(left(StoreUpdateConflictException(message: '충돌')));
       final notifier = notifierFor(opened);

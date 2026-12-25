@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$StoreFormState {
 
- String get name; String get address; String get addressDetail; String get addressGuide; String get memo; StoreColor get color; List<SpaceOption> get spaceOptions; String get bankName; String get bankAccountNumber; String get bankAccountHolder; int? get paymentDeadlineMinutes; String get infoNotes; String get cautionNotes; AsyncValue<void> get status;
+ String get name; String get address; String get addressDetail; String get addressGuide; String get memo; StoreColor get color; List<SpaceOption> get spaceOptions; String get bankName; String get bankAccountNumber; String get bankAccountHolder; int? get paymentDeadlineMinutes; String get confirmationNotes; AsyncValue<void> get status;
 /// Create a copy of StoreFormState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $StoreFormStateCopyWith<StoreFormState> get copyWith => _$StoreFormStateCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as StoreFormState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is StoreFormState&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.address, _this.address) || other.address == _this.address)&&(identical(other.addressDetail, _this.addressDetail) || other.addressDetail == _this.addressDetail)&&(identical(other.addressGuide, _this.addressGuide) || other.addressGuide == _this.addressGuide)&&(identical(other.memo, _this.memo) || other.memo == _this.memo)&&(identical(other.color, _this.color) || other.color == _this.color)&&const DeepCollectionEquality().equals(other.spaceOptions, _this.spaceOptions)&&(identical(other.bankName, _this.bankName) || other.bankName == _this.bankName)&&(identical(other.bankAccountNumber, _this.bankAccountNumber) || other.bankAccountNumber == _this.bankAccountNumber)&&(identical(other.bankAccountHolder, _this.bankAccountHolder) || other.bankAccountHolder == _this.bankAccountHolder)&&(identical(other.paymentDeadlineMinutes, _this.paymentDeadlineMinutes) || other.paymentDeadlineMinutes == _this.paymentDeadlineMinutes)&&(identical(other.infoNotes, _this.infoNotes) || other.infoNotes == _this.infoNotes)&&(identical(other.cautionNotes, _this.cautionNotes) || other.cautionNotes == _this.cautionNotes)&&(identical(other.status, _this.status) || other.status == _this.status));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is StoreFormState&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.address, _this.address) || other.address == _this.address)&&(identical(other.addressDetail, _this.addressDetail) || other.addressDetail == _this.addressDetail)&&(identical(other.addressGuide, _this.addressGuide) || other.addressGuide == _this.addressGuide)&&(identical(other.memo, _this.memo) || other.memo == _this.memo)&&(identical(other.color, _this.color) || other.color == _this.color)&&const DeepCollectionEquality().equals(other.spaceOptions, _this.spaceOptions)&&(identical(other.bankName, _this.bankName) || other.bankName == _this.bankName)&&(identical(other.bankAccountNumber, _this.bankAccountNumber) || other.bankAccountNumber == _this.bankAccountNumber)&&(identical(other.bankAccountHolder, _this.bankAccountHolder) || other.bankAccountHolder == _this.bankAccountHolder)&&(identical(other.paymentDeadlineMinutes, _this.paymentDeadlineMinutes) || other.paymentDeadlineMinutes == _this.paymentDeadlineMinutes)&&(identical(other.confirmationNotes, _this.confirmationNotes) || other.confirmationNotes == _this.confirmationNotes)&&(identical(other.status, _this.status) || other.status == _this.status));
 }
 
 
 @override
 int get hashCode {
   final _this = this as StoreFormState;
-  return Object.hash(runtimeType,_this.name,_this.address,_this.addressDetail,_this.addressGuide,_this.memo,_this.color,const DeepCollectionEquality().hash(_this.spaceOptions),_this.bankName,_this.bankAccountNumber,_this.bankAccountHolder,_this.paymentDeadlineMinutes,_this.infoNotes,_this.cautionNotes,_this.status);
+  return Object.hash(runtimeType,_this.name,_this.address,_this.addressDetail,_this.addressGuide,_this.memo,_this.color,const DeepCollectionEquality().hash(_this.spaceOptions),_this.bankName,_this.bankAccountNumber,_this.bankAccountHolder,_this.paymentDeadlineMinutes,_this.confirmationNotes,_this.status);
 }
 
 @override
 String toString() {
   final _this = this as StoreFormState;
-  return 'StoreFormState(name: ${_this.name}, address: ${_this.address}, addressDetail: ${_this.addressDetail}, addressGuide: ${_this.addressGuide}, memo: ${_this.memo}, color: ${_this.color}, spaceOptions: ${_this.spaceOptions}, bankName: ${_this.bankName}, bankAccountNumber: ${_this.bankAccountNumber}, bankAccountHolder: ${_this.bankAccountHolder}, paymentDeadlineMinutes: ${_this.paymentDeadlineMinutes}, infoNotes: ${_this.infoNotes}, cautionNotes: ${_this.cautionNotes}, status: ${_this.status})';
+  return 'StoreFormState(name: ${_this.name}, address: ${_this.address}, addressDetail: ${_this.addressDetail}, addressGuide: ${_this.addressGuide}, memo: ${_this.memo}, color: ${_this.color}, spaceOptions: ${_this.spaceOptions}, bankName: ${_this.bankName}, bankAccountNumber: ${_this.bankAccountNumber}, bankAccountHolder: ${_this.bankAccountHolder}, paymentDeadlineMinutes: ${_this.paymentDeadlineMinutes}, confirmationNotes: ${_this.confirmationNotes}, status: ${_this.status})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $StoreFormStateCopyWith<$Res>  {
   factory $StoreFormStateCopyWith(StoreFormState value, $Res Function(StoreFormState) _then) = _$StoreFormStateCopyWithImpl;
 @useResult
 $Res call({
- String name, String address, String addressDetail, String addressGuide, String memo, StoreColor color, List<SpaceOption> spaceOptions, String bankName, String bankAccountNumber, String bankAccountHolder, int? paymentDeadlineMinutes, String infoNotes, String cautionNotes, AsyncValue<void> status
+ String name, String address, String addressDetail, String addressGuide, String memo, StoreColor color, List<SpaceOption> spaceOptions, String bankName, String bankAccountNumber, String bankAccountHolder, int? paymentDeadlineMinutes, String confirmationNotes, AsyncValue<void> status
 });
 
 
@@ -68,7 +68,7 @@ class _$StoreFormStateCopyWithImpl<$Res>
 
 /// Create a copy of StoreFormState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? address = null,Object? addressDetail = null,Object? addressGuide = null,Object? memo = null,Object? color = null,Object? spaceOptions = null,Object? bankName = null,Object? bankAccountNumber = null,Object? bankAccountHolder = null,Object? paymentDeadlineMinutes = freezed,Object? infoNotes = null,Object? cautionNotes = null,Object? status = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? address = null,Object? addressDetail = null,Object? addressGuide = null,Object? memo = null,Object? color = null,Object? spaceOptions = null,Object? bankName = null,Object? bankAccountNumber = null,Object? bankAccountHolder = null,Object? paymentDeadlineMinutes = freezed,Object? confirmationNotes = null,Object? status = null,}) {
   return _then(StoreFormState(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,address: null == address ? _self.address : address // ignore: cast_nullable_to_non_nullable
@@ -81,8 +81,7 @@ as List<SpaceOption>,bankName: null == bankName ? _self.bankName : bankName // i
 as String,bankAccountNumber: null == bankAccountNumber ? _self.bankAccountNumber : bankAccountNumber // ignore: cast_nullable_to_non_nullable
 as String,bankAccountHolder: null == bankAccountHolder ? _self.bankAccountHolder : bankAccountHolder // ignore: cast_nullable_to_non_nullable
 as String,paymentDeadlineMinutes: freezed == paymentDeadlineMinutes ? _self.paymentDeadlineMinutes : paymentDeadlineMinutes // ignore: cast_nullable_to_non_nullable
-as int?,infoNotes: null == infoNotes ? _self.infoNotes : infoNotes // ignore: cast_nullable_to_non_nullable
-as String,cautionNotes: null == cautionNotes ? _self.cautionNotes : cautionNotes // ignore: cast_nullable_to_non_nullable
+as int?,confirmationNotes: null == confirmationNotes ? _self.confirmationNotes : confirmationNotes // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as AsyncValue<void>,
   ));
@@ -169,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String address,  String addressDetail,  String addressGuide,  String memo,  StoreColor color,  List<SpaceOption> spaceOptions,  String bankName,  String bankAccountNumber,  String bankAccountHolder,  int? paymentDeadlineMinutes,  String infoNotes,  String cautionNotes,  AsyncValue<void> status)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String address,  String addressDetail,  String addressGuide,  String memo,  StoreColor color,  List<SpaceOption> spaceOptions,  String bankName,  String bankAccountNumber,  String bankAccountHolder,  int? paymentDeadlineMinutes,  String confirmationNotes,  AsyncValue<void> status)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _StoreFormState() when $default != null:
-return $default(_that.name,_that.address,_that.addressDetail,_that.addressGuide,_that.memo,_that.color,_that.spaceOptions,_that.bankName,_that.bankAccountNumber,_that.bankAccountHolder,_that.paymentDeadlineMinutes,_that.infoNotes,_that.cautionNotes,_that.status);case _:
+return $default(_that.name,_that.address,_that.addressDetail,_that.addressGuide,_that.memo,_that.color,_that.spaceOptions,_that.bankName,_that.bankAccountNumber,_that.bankAccountHolder,_that.paymentDeadlineMinutes,_that.confirmationNotes,_that.status);case _:
   return orElse();
 
 }
@@ -190,10 +189,10 @@ return $default(_that.name,_that.address,_that.addressDetail,_that.addressGuide,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String address,  String addressDetail,  String addressGuide,  String memo,  StoreColor color,  List<SpaceOption> spaceOptions,  String bankName,  String bankAccountNumber,  String bankAccountHolder,  int? paymentDeadlineMinutes,  String infoNotes,  String cautionNotes,  AsyncValue<void> status)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String address,  String addressDetail,  String addressGuide,  String memo,  StoreColor color,  List<SpaceOption> spaceOptions,  String bankName,  String bankAccountNumber,  String bankAccountHolder,  int? paymentDeadlineMinutes,  String confirmationNotes,  AsyncValue<void> status)  $default,) {final _that = this;
 switch (_that) {
 case _StoreFormState():
-return $default(_that.name,_that.address,_that.addressDetail,_that.addressGuide,_that.memo,_that.color,_that.spaceOptions,_that.bankName,_that.bankAccountNumber,_that.bankAccountHolder,_that.paymentDeadlineMinutes,_that.infoNotes,_that.cautionNotes,_that.status);case _:
+return $default(_that.name,_that.address,_that.addressDetail,_that.addressGuide,_that.memo,_that.color,_that.spaceOptions,_that.bankName,_that.bankAccountNumber,_that.bankAccountHolder,_that.paymentDeadlineMinutes,_that.confirmationNotes,_that.status);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -210,10 +209,10 @@ return $default(_that.name,_that.address,_that.addressDetail,_that.addressGuide,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String address,  String addressDetail,  String addressGuide,  String memo,  StoreColor color,  List<SpaceOption> spaceOptions,  String bankName,  String bankAccountNumber,  String bankAccountHolder,  int? paymentDeadlineMinutes,  String infoNotes,  String cautionNotes,  AsyncValue<void> status)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String address,  String addressDetail,  String addressGuide,  String memo,  StoreColor color,  List<SpaceOption> spaceOptions,  String bankName,  String bankAccountNumber,  String bankAccountHolder,  int? paymentDeadlineMinutes,  String confirmationNotes,  AsyncValue<void> status)?  $default,) {final _that = this;
 switch (_that) {
 case _StoreFormState() when $default != null:
-return $default(_that.name,_that.address,_that.addressDetail,_that.addressGuide,_that.memo,_that.color,_that.spaceOptions,_that.bankName,_that.bankAccountNumber,_that.bankAccountHolder,_that.paymentDeadlineMinutes,_that.infoNotes,_that.cautionNotes,_that.status);case _:
+return $default(_that.name,_that.address,_that.addressDetail,_that.addressGuide,_that.memo,_that.color,_that.spaceOptions,_that.bankName,_that.bankAccountNumber,_that.bankAccountHolder,_that.paymentDeadlineMinutes,_that.confirmationNotes,_that.status);case _:
   return null;
 
 }
@@ -225,7 +224,7 @@ return $default(_that.name,_that.address,_that.addressDetail,_that.addressGuide,
 
 
 class _StoreFormState extends StoreFormState {
-  const _StoreFormState({this.name = '', this.address = '', this.addressDetail = '', this.addressGuide = '', this.memo = '', this.color = StoreColor.red,  List<SpaceOption> spaceOptions = const [], this.bankName = '', this.bankAccountNumber = '', this.bankAccountHolder = '', this.paymentDeadlineMinutes, this.infoNotes = '', this.cautionNotes = '', this.status = const AsyncData(null)}): _spaceOptions = spaceOptions,super._();
+  const _StoreFormState({this.name = '', this.address = '', this.addressDetail = '', this.addressGuide = '', this.memo = '', this.color = StoreColor.red,  List<SpaceOption> spaceOptions = const [], this.bankName = '', this.bankAccountNumber = '', this.bankAccountHolder = '', this.paymentDeadlineMinutes, this.confirmationNotes = '', this.status = const AsyncData(null)}): _spaceOptions = spaceOptions,super._();
   
 
 @override@JsonKey() final  String name;
@@ -245,8 +244,7 @@ class _StoreFormState extends StoreFormState {
 @override@JsonKey() final  String bankAccountNumber;
 @override@JsonKey() final  String bankAccountHolder;
 @override final  int? paymentDeadlineMinutes;
-@override@JsonKey() final  String infoNotes;
-@override@JsonKey() final  String cautionNotes;
+@override@JsonKey() final  String confirmationNotes;
 @override@JsonKey() final  AsyncValue<void> status;
 
 /// Create a copy of StoreFormState
@@ -259,18 +257,18 @@ _$StoreFormStateCopyWith<_StoreFormState> get copyWith => __$StoreFormStateCopyW
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _StoreFormState&&(identical(other.name, name) || other.name == name)&&(identical(other.address, address) || other.address == address)&&(identical(other.addressDetail, addressDetail) || other.addressDetail == addressDetail)&&(identical(other.addressGuide, addressGuide) || other.addressGuide == addressGuide)&&(identical(other.memo, memo) || other.memo == memo)&&(identical(other.color, color) || other.color == color)&&const DeepCollectionEquality().equals(other.spaceOptions, _spaceOptions)&&(identical(other.bankName, bankName) || other.bankName == bankName)&&(identical(other.bankAccountNumber, bankAccountNumber) || other.bankAccountNumber == bankAccountNumber)&&(identical(other.bankAccountHolder, bankAccountHolder) || other.bankAccountHolder == bankAccountHolder)&&(identical(other.paymentDeadlineMinutes, paymentDeadlineMinutes) || other.paymentDeadlineMinutes == paymentDeadlineMinutes)&&(identical(other.infoNotes, infoNotes) || other.infoNotes == infoNotes)&&(identical(other.cautionNotes, cautionNotes) || other.cautionNotes == cautionNotes)&&(identical(other.status, status) || other.status == status));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _StoreFormState&&(identical(other.name, name) || other.name == name)&&(identical(other.address, address) || other.address == address)&&(identical(other.addressDetail, addressDetail) || other.addressDetail == addressDetail)&&(identical(other.addressGuide, addressGuide) || other.addressGuide == addressGuide)&&(identical(other.memo, memo) || other.memo == memo)&&(identical(other.color, color) || other.color == color)&&const DeepCollectionEquality().equals(other.spaceOptions, _spaceOptions)&&(identical(other.bankName, bankName) || other.bankName == bankName)&&(identical(other.bankAccountNumber, bankAccountNumber) || other.bankAccountNumber == bankAccountNumber)&&(identical(other.bankAccountHolder, bankAccountHolder) || other.bankAccountHolder == bankAccountHolder)&&(identical(other.paymentDeadlineMinutes, paymentDeadlineMinutes) || other.paymentDeadlineMinutes == paymentDeadlineMinutes)&&(identical(other.confirmationNotes, confirmationNotes) || other.confirmationNotes == confirmationNotes)&&(identical(other.status, status) || other.status == status));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name,address,addressDetail,addressGuide,memo,color,const DeepCollectionEquality().hash(_spaceOptions),bankName,bankAccountNumber,bankAccountHolder,paymentDeadlineMinutes,infoNotes,cautionNotes,status);
+    return Object.hash(runtimeType,name,address,addressDetail,addressGuide,memo,color,const DeepCollectionEquality().hash(_spaceOptions),bankName,bankAccountNumber,bankAccountHolder,paymentDeadlineMinutes,confirmationNotes,status);
 }
 
 @override
 String toString() {
-    return 'StoreFormState(name: $name, address: $address, addressDetail: $addressDetail, addressGuide: $addressGuide, memo: $memo, color: $color, spaceOptions: $spaceOptions, bankName: $bankName, bankAccountNumber: $bankAccountNumber, bankAccountHolder: $bankAccountHolder, paymentDeadlineMinutes: $paymentDeadlineMinutes, infoNotes: $infoNotes, cautionNotes: $cautionNotes, status: $status)';
+    return 'StoreFormState(name: $name, address: $address, addressDetail: $addressDetail, addressGuide: $addressGuide, memo: $memo, color: $color, spaceOptions: $spaceOptions, bankName: $bankName, bankAccountNumber: $bankAccountNumber, bankAccountHolder: $bankAccountHolder, paymentDeadlineMinutes: $paymentDeadlineMinutes, confirmationNotes: $confirmationNotes, status: $status)';
 }
 
 
@@ -281,7 +279,7 @@ abstract mixin class _$StoreFormStateCopyWith<$Res> implements $StoreFormStateCo
   factory _$StoreFormStateCopyWith(_StoreFormState value, $Res Function(_StoreFormState) _then) = __$StoreFormStateCopyWithImpl;
 @override @useResult
 $Res call({
- String name, String address, String addressDetail, String addressGuide, String memo, StoreColor color, List<SpaceOption> spaceOptions, String bankName, String bankAccountNumber, String bankAccountHolder, int? paymentDeadlineMinutes, String infoNotes, String cautionNotes, AsyncValue<void> status
+ String name, String address, String addressDetail, String addressGuide, String memo, StoreColor color, List<SpaceOption> spaceOptions, String bankName, String bankAccountNumber, String bankAccountHolder, int? paymentDeadlineMinutes, String confirmationNotes, AsyncValue<void> status
 });
 
 
@@ -298,7 +296,7 @@ class __$StoreFormStateCopyWithImpl<$Res>
 
 /// Create a copy of StoreFormState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? address = null,Object? addressDetail = null,Object? addressGuide = null,Object? memo = null,Object? color = null,Object? spaceOptions = null,Object? bankName = null,Object? bankAccountNumber = null,Object? bankAccountHolder = null,Object? paymentDeadlineMinutes = freezed,Object? infoNotes = null,Object? cautionNotes = null,Object? status = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? address = null,Object? addressDetail = null,Object? addressGuide = null,Object? memo = null,Object? color = null,Object? spaceOptions = null,Object? bankName = null,Object? bankAccountNumber = null,Object? bankAccountHolder = null,Object? paymentDeadlineMinutes = freezed,Object? confirmationNotes = null,Object? status = null,}) {
   return _then(_StoreFormState(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,address: null == address ? _self.address : address // ignore: cast_nullable_to_non_nullable
@@ -311,8 +309,7 @@ as List<SpaceOption>,bankName: null == bankName ? _self.bankName : bankName // i
 as String,bankAccountNumber: null == bankAccountNumber ? _self.bankAccountNumber : bankAccountNumber // ignore: cast_nullable_to_non_nullable
 as String,bankAccountHolder: null == bankAccountHolder ? _self.bankAccountHolder : bankAccountHolder // ignore: cast_nullable_to_non_nullable
 as String,paymentDeadlineMinutes: freezed == paymentDeadlineMinutes ? _self.paymentDeadlineMinutes : paymentDeadlineMinutes // ignore: cast_nullable_to_non_nullable
-as int?,infoNotes: null == infoNotes ? _self.infoNotes : infoNotes // ignore: cast_nullable_to_non_nullable
-as String,cautionNotes: null == cautionNotes ? _self.cautionNotes : cautionNotes // ignore: cast_nullable_to_non_nullable
+as int?,confirmationNotes: null == confirmationNotes ? _self.confirmationNotes : confirmationNotes // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as AsyncValue<void>,
   ));

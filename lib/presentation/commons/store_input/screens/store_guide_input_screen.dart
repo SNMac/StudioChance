@@ -26,15 +26,13 @@ class StoreGuideInputScreen extends ConsumerStatefulWidget {
 }
 
 class _StoreGuideInputScreenState extends ConsumerState<StoreGuideInputScreen> {
-  late final TextEditingController _infoController;
-  late final TextEditingController _cautionController;
+  late final TextEditingController _notesController;
   bool _isInitialized = false;
 
   @override
   void initState() {
     super.initState();
-    _infoController = TextEditingController();
-    _cautionController = TextEditingController();
+    _notesController = TextEditingController();
   }
 
   @override
@@ -51,22 +49,19 @@ class _StoreGuideInputScreenState extends ConsumerState<StoreGuideInputScreen> {
         formState = ref.read(storeCreationControllerProvider);
       }
 
-      _infoController.text = formState.infoNotes;
-      _cautionController.text = formState.cautionNotes;
+      _notesController.text = formState.confirmationNotes;
       _isInitialized = true;
     }
   }
 
   @override
   void dispose() {
-    _infoController.dispose();
-    _cautionController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
   void _save(StoreFormControllerable notifier) {
-    notifier.setInfoNotes(_infoController.text);
-    notifier.setCautionNotes(_cautionController.text);
+    notifier.setConfirmationNotes(_notesController.text);
     context.pop();
   }
 
@@ -83,7 +78,7 @@ class _StoreGuideInputScreenState extends ConsumerState<StoreGuideInputScreen> {
 
     return Scaffold(
       appBar: CustomAppBar(
-        title: '안내•주의사항',
+        title: '이용 안내',
         actions: [
           AppBarActionButton(label: '완료', onPressed: () => _save(notifier)),
         ],
@@ -97,19 +92,8 @@ class _StoreGuideInputScreenState extends ConsumerState<StoreGuideInputScreen> {
               GroupedFormContainer(
                 children: [
                   MemoTextField(
-                    placeholder: '점포 안내사항',
-                    controller: _infoController,
-                    maxLength: maxConfirmationNotesCharCount,
-                    maxDisplayLines: 15,
-                    inputFormatters: [
-                      LengthLimitingTextInputFormatter(
-                        maxConfirmationNotesCharCount,
-                      ),
-                    ],
-                  ),
-                  MemoTextField(
-                    placeholder: '점포 주의사항',
-                    controller: _cautionController,
+                    placeholder: '출입 방법, 주의사항, 퇴실 체크리스트 등',
+                    controller: _notesController,
                     maxLength: maxConfirmationNotesCharCount,
                     maxDisplayLines: 15,
                     inputFormatters: [
@@ -125,8 +109,7 @@ class _StoreGuideInputScreenState extends ConsumerState<StoreGuideInputScreen> {
                   TextActionButton(
                     title: '확정 안내문',
                     onPressed: () {
-                      notifier.setInfoNotes(_infoController.text);
-                      notifier.setCautionNotes(_cautionController.text);
+                      notifier.setConfirmationNotes(_notesController.text);
                       SCRoute.confirmationNotice.pushChild(
                         context,
                         extra: storeToEdit,

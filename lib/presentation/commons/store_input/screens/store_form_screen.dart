@@ -358,7 +358,7 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                             },
                           ),
                           TitleNavigationButton(
-                            title: '안내•주의사항',
+                            title: '이용 안내',
                             onPressed: () {
                               SCRoute.storeGuide.pushChild(
                                 context,

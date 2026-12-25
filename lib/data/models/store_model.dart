@@ -31,8 +31,7 @@ abstract class StoreModel with _$StoreModel {
     String? bankAccountNumber,
     String? bankAccountHolder,
     int? paymentDeadlineMinutes,
-    String? infoNotes,
-    String? cautionNotes,
+    String? confirmationNotes,
 
     /// 점포 삭제·복구만 쓴다 (`softDeleteStore`·`restoreStore`). 수정 쓰기에 섞이면
     /// Rules가 거부하므로 JSON으로 쓰지 않는다
@@ -53,8 +52,7 @@ abstract class StoreModel with _$StoreModel {
     'bankAccountNumber': bankAccountNumber,
     'bankAccountHolder': bankAccountHolder,
     'paymentDeadlineMinutes': paymentDeadlineMinutes,
-    'infoNotes': infoNotes,
-    'cautionNotes': cautionNotes,
+    'confirmationNotes': confirmationNotes,
   };
 
   factory StoreModel.fromEntity(Store entity) {
@@ -82,8 +80,7 @@ abstract class StoreModel with _$StoreModel {
       bankAccountNumber: entity.bankAccountNumber,
       bankAccountHolder: entity.bankAccountHolder,
       paymentDeadlineMinutes: entity.paymentDeadlineMinutes,
-      infoNotes: entity.infoNotes,
-      cautionNotes: entity.cautionNotes,
+      confirmationNotes: entity.confirmationNotes,
       deletedAt: entity.deletedAt,
     );
   }
@@ -106,8 +103,7 @@ abstract class StoreModel with _$StoreModel {
       bankAccountNumber: bankAccountNumber,
       bankAccountHolder: bankAccountHolder,
       paymentDeadlineMinutes: paymentDeadlineMinutes,
-      infoNotes: infoNotes,
-      cautionNotes: cautionNotes,
+      confirmationNotes: confirmationNotes,
       deletedAt: deletedAt,
     );
   }

@@ -13,4 +13,14 @@ void main() {
       expect(store.spaceOptions, isEmpty);
     });
   });
+
+  test('안내•주의사항은 저장 형식을 거쳐도 그대로 남는다', () {
+    final model = fakeStoreModel.copyWith(confirmationNotes: '퇴실 안내');
+
+    expect(model.toEditableJson()['confirmationNotes'], '퇴실 안내');
+    expect(
+      model.toEntity(memberInfos: [], waitingMemberInfos: []).confirmationNotes,
+      '퇴실 안내',
+    );
+  });
 }

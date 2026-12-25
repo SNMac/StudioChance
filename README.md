@@ -186,8 +186,7 @@ erDiagram
         string bankAccountNumber "nullable"
         string bankAccountHolder "nullable"
         int paymentDeadlineMinutes "nullable"
-        string infoNotes "nullable"
-        string cautionNotes "nullable"
+        string confirmationNotes "nullable"
         timestamp createdAt
         timestamp updatedAt
         timestamp deletedAt "nullable · soft delete"
