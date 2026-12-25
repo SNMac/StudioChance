@@ -24,9 +24,8 @@ abstract class Store with _$Store {
     String? bankName,
     String? bankAccountNumber,
     String? bankAccountHolder,
-    int? paymentDeadlineMinutes,
-    String? infoNotes,
-    String? cautionNotes,
+    String? paymentNotes,
+    String? confirmationNotes,
 
     /// 점포 삭제로 삭제 예정 점포가 된 시각(서버 시각). 없으면 삭제 예정이 아니다 (ADR-0007)
     DateTime? deletedAt,

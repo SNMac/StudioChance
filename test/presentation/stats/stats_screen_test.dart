@@ -17,6 +17,7 @@ import 'package:studio_chance/domain/entities/stats_reservation.dart';
 import 'package:studio_chance/domain/entities/user_store_info.dart';
 import 'package:studio_chance/domain/use_cases/reservation_stats_use_case.dart';
 import 'package:studio_chance/domain/use_cases/reservation_stats_use_case_provider.dart';
+import 'package:studio_chance/presentation/commons/extensions/string_extension.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/router/app_router.dart';
@@ -347,17 +348,52 @@ void main() {
       expect(find.text('${today.year}년 매출'), findsOneWidget);
     });
 
-    testWidgets('오프라인이면 그래프와 함께 저장된 예약으로 계산했음을 알린다', (tester) async {
+    /// 토스트가 떠 있는 동안 확인한다. pumpAndSettle은 사라질 때까지 기다린다
+    Future<void> pumpUntilLoaded(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+    }
+
+    final offlineToast = find.textContaining('인터넷에 연결할 수 없어'.insertZwj());
+
+    testWidgets('오프라인이면 그래프를 보여주고 저장된 예약으로 계산했음을 토스트로 알린다', (tester) async {
       addReservation(totalPrice: 30000);
       repository.isOffline = true;
       await pumpStats(tester);
-      await tester.pumpAndSettle();
+      await pumpUntilLoaded(tester);
 
-      expect(find.textContaining('오프라인'), findsOneWidget);
+      expect(offlineToast, findsOneWidget);
       expect(find.byType(BarChart), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(offlineToast, findsNothing);
       // 제목과 확정. 서버 합계인 오늘·이번 달·올해는 비운다
       expect(find.text('30,000원'), findsNWidgets(2));
       expect(find.text('-'), findsNWidgets(3));
+    });
+
+    testWidgets('오프라인에서 기간을 바꿔도 토스트를 다시 띄우지 않는다', (tester) async {
+      repository.isOffline = true;
+      await pumpStats(tester);
+      await pumpUntilLoaded(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('일'));
+      await pumpUntilLoaded(tester);
+
+      expect(find.text('기기에 저장된 예약이 없습니다'), findsOneWidget);
+      expect(offlineToast, findsNothing);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('온라인이면 토스트를 띄우지 않는다', (tester) async {
+      addReservation();
+      await pumpStats(tester);
+      await pumpUntilLoaded(tester);
+
+      expect(find.byType(BarChart), findsOneWidget);
+      expect(offlineToast, findsNothing);
+      await tester.pumpAndSettle();
     });
 
     testWidgets('오프라인에서 저장된 예약이 없으면 예약이 없다고 단정하지 않는다', (tester) async {

@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/exceptions/auth_exceptions.dart';
 import 'package:studio_chance/data/data_sources/auth_data_source.dart';
+import 'package:studio_chance/data/models/auth_model.dart';
 import 'package:studio_chance/data/repositories/auth_repository_impl.dart';
 
 import '../../helpers/either_expectations.dart';
@@ -112,6 +114,31 @@ void main() {
       final result = await repository.prepareDeletion();
 
       expectRight(result);
+    });
+  });
+
+  group('refreshLinkedProviders', () {
+    test('서버에서 새로 받은 뒤의 상태를 돌려주고, 지원하지 않는 제공자는 뺀다', () async {
+      var authProviders = ['google.com', 'apple.com'];
+      when(() => mockAuthDs.getCurrentUser()).thenAnswer(
+        (_) => AuthModel(uid: 'user-123', authProviders: authProviders),
+      );
+      // 다른 기기에서 Google을 해제한 상태를 받는다
+      when(() => mockAuthDs.reload())
+          .thenAnswer((_) async => authProviders = ['password', 'apple.com']);
+
+      final result = await repository.refreshLinkedProviders();
+
+      expect(expectRight(result), [SocialProvider.apple]);
+    });
+
+    test('서버에서 받지 못하면 기기에 남은 상태를 돌려주지 않고 실패한다', () async {
+      when(() => mockAuthDs.reload())
+          .thenThrow(AuthNetworkException(message: '네트워크 오류'));
+
+      final result = await repository.refreshLinkedProviders();
+
+      expect(expectLeft(result), isA<AuthNetworkException>());
     });
   });
 }

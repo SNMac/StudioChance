@@ -22,6 +22,7 @@ import 'package:studio_chance/presentation/home/screens/confirmation_notice_scre
 import 'package:studio_chance/presentation/home/screens/home_screen.dart';
 import 'package:studio_chance/presentation/home/screens/payment_instruction_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/account_deletion_screen.dart';
+import 'package:studio_chance/presentation/my_page/screens/account_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/delegate_admin_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/my_page_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/my_store_color_screen.dart';
@@ -155,10 +156,24 @@ GoRoute myPageRoute() => GoRoute(
       builder: (context, state) => const RoleSelectionScreen(),
       routes: _roleSubRoutes(),
     ),
-    // 닉네임 변경
+    // 계정 — 닉네임, 소셜 로그인 연동, 로그아웃, 계정 삭제
     GoRoute(
-      path: SCRoute.nickname.path,
-      builder: (context, state) => const MyPageNicknameScreen(),
+      path: SCRoute.account.path,
+      builder: (context, state) => const AccountScreen(),
+      routes: [
+        // 닉네임 변경
+        GoRoute(
+          path: SCRoute.nickname.path,
+          builder: (context, state) => const MyPageNicknameScreen(),
+        ),
+        // 계정 삭제 확인, 또는 막혔을 때의 안내
+        GoRoute(
+          path: SCRoute.accountDeletion.path,
+          builder: (context, state) => AccountDeletionScreen(
+            stores: state.extra as List<StoreRef>? ?? const [],
+          ),
+        ),
+      ],
     ),
     // 점포 상세 — 위치는 storeDetailLocation(storeId)
     GoRoute(
@@ -190,13 +205,6 @@ GoRoute myPageRoute() => GoRoute(
               DelegateAdminScreen(storeId: state.pathParameters['storeId']!),
         ),
       ],
-    ),
-    // 계정 삭제 확인, 또는 막혔을 때의 안내
-    GoRoute(
-      path: SCRoute.accountDeletion.path,
-      builder: (context, state) => AccountDeletionScreen(
-        stores: state.extra as List<StoreRef>? ?? const [],
-      ),
     ),
   ],
 );

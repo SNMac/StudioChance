@@ -4,6 +4,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/exceptions/auth_exceptions.dart';
 import 'package:studio_chance/data/models/auth_model.dart';
 
@@ -30,10 +31,10 @@ final class AppleAccessToken extends AppleRevokeToken {
 
 /// 재인증할 제공자. Apple이 연동되어 있으면 Google이 함께 있어도 Apple로 한다
 /// - 계정 삭제 때 Apple revoke에 필요한 값을 재인증 한 번으로 얻기 위해서다
-String? reauthProviderIdOf(Iterable<String> providerIds) {
-  if (providerIds.contains('apple.com')) return 'apple.com';
-  if (providerIds.contains('google.com')) return 'google.com';
-  return null;
+SocialProvider? reauthProviderOf(Iterable<String> providerIds) {
+  final linked = SocialProvider.fromIds(providerIds);
+  if (linked.contains(SocialProvider.apple)) return SocialProvider.apple;
+  return linked.firstOrNull;
 }
 
 abstract interface class AuthDataSource {
@@ -56,9 +57,21 @@ abstract interface class AuthDataSource {
   /// - Apple revoke는 이보다 먼저 [revokeAppleToken]으로 한다
   Future<void> deleteAuth();
 
-  /// 재인증 (제공자는 [reauthProviderIdOf])
+  /// 재인증. [provider]를 생략하면 [reauthProviderOf]가 고른다
   /// - Apple로 재인증했으면 revoke에 쓸 값을 돌려주고, Google이면 null
-  Future<AppleRevokeToken?> reauthenticate();
+  Future<AppleRevokeToken?> reauthenticate({SocialProvider? provider});
+
+  /// 서버의 최신 사용자 정보를 받는다. 다른 기기에서 바꾼 연동은 이것을 불러야 보인다
+  Future<void> reload();
+
+  /// 현재 계정에 소셜 계정을 연동한다. uid는 바뀌지 않고, 이메일이 달라도 된다
+  /// - 다른 계정으로 이미 가입된 소셜 계정이면 [AuthCredentialAlreadyInUseException]
+  Future<void> linkProvider(SocialProvider provider);
+
+  /// 소셜 계정 연동을 해제한다. 세션은 유지된다
+  /// - 이메일이 같으면 그 계정으로 다시 로그인할 때 자동으로 다시 연동될 수 있다
+  /// - 마지막 하나도 막지 않는다. 확인은 `AuthUseCase.unlinkProvider`가 한다
+  Future<void> unlinkProvider(SocialProvider provider);
 
   /// Apple 토큰 revoke. 플랫폼이 값을 주지 않았으면 [AuthUnknownException]
   Future<void> revokeAppleToken(AppleRevokeToken token);
@@ -132,14 +145,13 @@ class FirebaseAuthDataSource implements AuthDataSource {
   @override
   Future<void> deleteAuth() async {
     try {
-      final user = _auth.currentUser;
-      if (user == null) {
-        throw AuthUnknownException(message: '현재 로그인된 User가 null입니다.');
-      }
+      final user = _requireCurrentUser();
 
       // Apple로 재인증한 세션에는 Google 로그인 상태가 없어 실패할 수 있다.
       // Apple과 달리 revoke가 의무는 아니고 Auth를 지우면 연결이 끊기므로 무시한다
-      if (user.providerData.any((p) => p.providerId == 'google.com')) {
+      if (user.providerData.any(
+        (p) => p.providerId == SocialProvider.google.id,
+      )) {
         try {
           await GoogleSignIn.instance.disconnect();
         } catch (e) {
@@ -156,35 +168,68 @@ class FirebaseAuthDataSource implements AuthDataSource {
   }
 
   @override
-  Future<AppleRevokeToken?> reauthenticate() async {
+  Future<AppleRevokeToken?> reauthenticate({SocialProvider? provider}) async {
     try {
-      final user = _auth.currentUser;
-      if (user == null) {
-        throw AuthUnknownException(message: '현재 로그인된 User가 null입니다.');
-      }
+      final user = _requireCurrentUser();
 
       final providerIds = user.providerData.map((p) => p.providerId);
-      final targetProviderId = reauthProviderIdOf(providerIds);
-      _logger.d('재인증 시도: Provider = $targetProviderId');
+      final target = provider ?? reauthProviderOf(providerIds);
+      _logger.d('재인증 시도: Provider = ${target?.id}');
 
-      switch (targetProviderId) {
-        case 'apple.com':
+      switch (target) {
+        case SocialProvider.apple:
           final userCredential = await user.reauthenticateWithProvider(
             AppleAuthProvider(),
           );
           _logger.d('재인증 성공');
           return _appleRevokeTokenOf(userCredential);
-        case 'google.com':
+        case SocialProvider.google:
           final credential = await _getGoogleCredential();
           await user.reauthenticateWithCredential(credential);
           _logger.d('재인증 성공');
           return null;
-        default:
+        case null:
           throw AuthMethodNotSupportedException(
             message:
                 '재인증을 지원하지 않는 로그인 방식입니다. (Provider: ${providerIds.toList()})',
           );
       }
+    } catch (e) {
+      throw _handleFirebaseError(e);
+    }
+  }
+
+  @override
+  Future<void> reload() async {
+    try {
+      await _requireCurrentUser().reload();
+    } catch (e) {
+      throw _handleFirebaseError(e);
+    }
+  }
+
+  @override
+  Future<void> linkProvider(SocialProvider provider) async {
+    try {
+      final user = _requireCurrentUser();
+
+      switch (provider) {
+        case SocialProvider.google:
+          await user.linkWithCredential(await _getGoogleCredential());
+        case SocialProvider.apple:
+          await user.linkWithProvider(_appleProviderWithScopes());
+      }
+      _logger.d('소셜 계정 연동 성공: ${provider.id}');
+    } catch (e) {
+      throw _handleFirebaseError(e);
+    }
+  }
+
+  @override
+  Future<void> unlinkProvider(SocialProvider provider) async {
+    try {
+      await _requireCurrentUser().unlink(provider.id);
+      _logger.d('소셜 계정 연동 해제 성공: ${provider.id}');
     } catch (e) {
       throw _handleFirebaseError(e);
     }
@@ -217,6 +262,14 @@ class FirebaseAuthDataSource implements AuthDataSource {
   // ===========================================================================
   // Private Helper Methods
   // ===========================================================================
+
+  User _requireCurrentUser() {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw AuthUnknownException(message: '현재 로그인된 User가 null입니다.');
+    }
+    return user;
+  }
 
   /// Google 로그인 로직
   Future<OAuthCredential> _getGoogleCredential() async {
@@ -252,17 +305,19 @@ class FirebaseAuthDataSource implements AuthDataSource {
   Future<UserCredential> _getAppleCredential() async {
     _logger.d('Apple 로그인 시작');
 
-    AppleAuthProvider appleProvider = AppleAuthProvider();
-    appleProvider = appleProvider.addScope('email');
-    appleProvider = appleProvider.addScope('name');
     try {
-      final credential = await _auth.signInWithProvider(appleProvider);
+      final credential = await _auth.signInWithProvider(
+        _appleProviderWithScopes(),
+      );
       _logger.d('Apple 로그인 성공');
       return credential;
     } catch (e) {
       throw _handleFirebaseError(e);
     }
   }
+
+  AppleAuthProvider _appleProviderWithScopes() =>
+      AppleAuthProvider().addScope('email').addScope('name');
 
   Future<void> _googleSignOut() async {
     try {
@@ -318,6 +373,7 @@ class FirebaseAuthDataSource implements AuthDataSource {
         case 'too-many-requests':
           return AuthTooManyRequestsException(message: msg, code: code);
         case 'canceled':
+        case 'web-context-canceled': // Android의 Apple 로그인 창을 닫음
           return AuthCancelledException(message: msg, code: code);
 
         // 2. 이메일/비밀번호 입력 에러
@@ -330,15 +386,19 @@ class FirebaseAuthDataSource implements AuthDataSource {
 
         // 3. 계정 연동 및 충돌 에러
         case 'credential-already-in-use':
-        case 'account-exists-with-different-credential':
           return AuthCredentialAlreadyInUseException(message: msg, code: code);
+
+        case 'account-exists-with-different-credential':
+          return AuthAccountExistsException(message: msg, code: code);
 
         case 'provider-already-linked':
           return AuthProviderAlreadyLinkedException(message: msg, code: code);
 
         // 4. 기타 자격 증명 에러
-        case 'invalid-credential':
         case 'user-mismatch':
+          return AuthUserMismatchException(message: msg, code: code);
+
+        case 'invalid-credential':
         case 'no-such-provider': // unlink 실패 등
           return AuthInvalidCredentialException(message: msg, code: code);
 

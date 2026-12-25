@@ -1,73 +1,22 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:studio_chance/constants/ui_constants.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/store.dart';
-import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_controllerable.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_update_controller.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
-import 'package:studio_chance/presentation/commons/widgets/input_form/form_value_capsule.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
+import 'package:studio_chance/presentation/commons/widgets/input_form/memo_text_field.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/text_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_text_field.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
 import 'package:studio_chance/router/router_path.dart';
-
-/// 0(설정 안함), 5분 단위 5~55분, 1시간 단위 1~24시간
-const List<int> _deadlineOptions = [
-  0,
-  5,
-  10,
-  15,
-  20,
-  25,
-  30,
-  35,
-  40,
-  45,
-  50,
-  55,
-  60,
-  120,
-  180,
-  240,
-  300,
-  360,
-  420,
-  480,
-  540,
-  600,
-  660,
-  720,
-  780,
-  840,
-  900,
-  960,
-  1020,
-  1080,
-  1140,
-  1200,
-  1260,
-  1320,
-  1380,
-  1440,
-];
-
-String _formatDuration(int minutes) {
-  if (minutes == 0) return '설정 안함';
-  if (minutes < 60) return '$minutes분';
-  final hours = minutes ~/ 60;
-  final remaining = minutes % 60;
-  if (remaining == 0) return '$hours시간';
-  return '$hours시간 $remaining분';
-}
 
 class PaymentInfoInputScreen extends ConsumerStatefulWidget {
   const PaymentInfoInputScreen({super.key});
@@ -82,10 +31,7 @@ class _PaymentInfoInputScreenState
   late final TextEditingController _bankNameController;
   late final TextEditingController _bankAccountNumberController;
   late final TextEditingController _bankAccountHolderController;
-  late FixedExtentScrollController _deadlineScrollController;
-
-  int? _selectedMinutes;
-  bool _isDeadlinePickerOpen = false;
+  late final TextEditingController _notesController;
   bool _isInitialized = false;
 
   @override
@@ -94,7 +40,7 @@ class _PaymentInfoInputScreenState
     _bankNameController = TextEditingController();
     _bankAccountNumberController = TextEditingController();
     _bankAccountHolderController = TextEditingController();
-    _deadlineScrollController = FixedExtentScrollController();
+    _notesController = TextEditingController();
   }
 
   @override
@@ -114,18 +60,7 @@ class _PaymentInfoInputScreenState
       _bankNameController.text = formState.bankName;
       _bankAccountNumberController.text = formState.bankAccountNumber;
       _bankAccountHolderController.text = formState.bankAccountHolder;
-
-      // null(미설정)이면 0("설정 안함")을 기본값으로 사용
-      final initialMinutes = formState.paymentDeadlineMinutes ?? 0;
-      _selectedMinutes = initialMinutes;
-      final index = _deadlineOptions.indexOf(initialMinutes);
-      if (index != -1) {
-        _deadlineScrollController.dispose();
-        _deadlineScrollController = FixedExtentScrollController(
-          initialItem: index,
-        );
-      }
-
+      _notesController.text = formState.paymentNotes;
       _isInitialized = true;
     }
   }
@@ -135,19 +70,15 @@ class _PaymentInfoInputScreenState
     _bankNameController.dispose();
     _bankAccountNumberController.dispose();
     _bankAccountHolderController.dispose();
-    _deadlineScrollController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
-  void _save(StoreFormControllerable notifier) {
+  void _applyInput(StoreFormControllerable notifier) {
     notifier.setBankName(_bankNameController.text);
     notifier.setBankAccountNumber(_bankAccountNumberController.text);
     notifier.setBankAccountHolder(_bankAccountHolderController.text);
-    final minutes = _selectedMinutes;
-    notifier.setPaymentDeadlineMinutes(
-      (minutes == null || minutes == 0) ? null : minutes,
-    );
-    context.pop();
+    notifier.setPaymentNotes(_notesController.text);
   }
 
   @override
@@ -161,30 +92,26 @@ class _PaymentInfoInputScreenState
       notifier = ref.read(storeCreationControllerProvider.notifier);
     }
 
-    final textTheme = Theme.of(context).textTheme;
-
     return Scaffold(
       appBar: CustomAppBar(
         title: '입금 정보',
         actions: [
-          AppBarActionButton(label: '완료', onPressed: () => _save(notifier)),
+          AppBarActionButton(
+            label: '완료',
+            onPressed: () {
+              _applyInput(notifier);
+              context.pop();
+            },
+          ),
         ],
       ),
-      body: SafeAreaWithPadding(
-        child: SingleChildScrollView(
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: SafeAreaWithPadding(
           child: Column(
             spacing: 20,
             children: [
               GroupedFormContainer(
-                footer: Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 8, top: 6),
-                  child: Text(
-                    '예약 등록 시간 기준으로 설정해주세요',
-                    style: textTheme.labelMedium?.copyWith(
-                      color: context.secondaryLabel,
-                    ),
-                  ),
-                ),
                 children: [
                   TitleTextField(
                     title: '은행',
@@ -201,26 +128,16 @@ class _PaymentInfoInputScreenState
                   TitleTextField(
                     title: '예금주',
                     controller: _bankAccountHolderController,
-                    returnButtonType: TextInputAction.done,
+                    returnButtonType: TextInputAction.next,
                   ),
-                  _DeadlinePickerRow(
-                    selectedMinutes: _selectedMinutes,
-                    isOpen: _isDeadlinePickerOpen,
-                    scrollController: _deadlineScrollController,
-                    onPressed: () {
-                      FocusScope.of(context).unfocus();
-                      setState(() {
-                        _isDeadlinePickerOpen = !_isDeadlinePickerOpen;
-                        if (_isDeadlinePickerOpen && _selectedMinutes == null) {
-                          _selectedMinutes = _deadlineOptions.first;
-                        }
-                      });
-                    },
-                    onSelectedItemChanged: (index) {
-                      setState(() {
-                        _selectedMinutes = _deadlineOptions[index];
-                      });
-                    },
+                  MemoTextField(
+                    placeholder: '입금 기한, 환불 규정, 현금영수증 안내 등',
+                    controller: _notesController,
+                    maxLength: maxGuideNotesCharCount,
+                    maxDisplayLines: 15,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(maxGuideNotesCharCount),
+                    ],
                   ),
                 ],
               ),
@@ -230,17 +147,7 @@ class _PaymentInfoInputScreenState
                     title: '입금 안내문',
                     onPressed: () {
                       // 현재 입력값을 폼 컨트롤러에 임시 반영 (pop 없이)
-                      notifier.setBankName(_bankNameController.text);
-                      notifier.setBankAccountNumber(
-                        _bankAccountNumberController.text,
-                      );
-                      notifier.setBankAccountHolder(
-                        _bankAccountHolderController.text,
-                      );
-                      final m = _selectedMinutes;
-                      notifier.setPaymentDeadlineMinutes(
-                        (m == null || m == 0) ? null : m,
-                      );
+                      _applyInput(notifier);
                       // storeToEdit을 전달해 어느 폼 컨트롤러를 읽을지 결정
                       SCRoute.paymentInstruction.pushChild(
                         context,
@@ -254,104 +161,6 @@ class _PaymentInfoInputScreenState
           ),
         ),
       ),
-    );
-  }
-}
-
-class _DeadlinePickerRow extends StatelessWidget {
-  const _DeadlinePickerRow({
-    required this.selectedMinutes,
-    required this.isOpen,
-    required this.scrollController,
-    required this.onPressed,
-    required this.onSelectedItemChanged,
-  });
-
-  final int? selectedMinutes;
-  final bool isOpen;
-  final FixedExtentScrollController scrollController;
-  final VoidCallback onPressed;
-  final ValueChanged<int> onSelectedItemChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    const double pickerHeight = 200.0;
-    const double dividerHeight = 1.0;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          height: inputFormComponentHeight,
-          child: CupertinoButton(
-            padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: horizontalPadding,
-            ),
-            onPressed: onPressed,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('입금 마감 기한', style: textTheme.bodyLarge),
-                const SizedBox(width: formRowTitleContentGap),
-                Flexible(
-                  child: FormValueCapsule(
-                    text: selectedMinutes != null
-                        ? _formatDuration(selectedMinutes!)
-                        : '선택',
-                    color: isOpen
-                        ? context.systemBlue
-                        : (selectedMinutes != null
-                              ? context.label
-                              : context.tertiaryLabel),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        ClipRect(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            height: isOpen ? (pickerHeight + dividerHeight) : 0,
-            child: SingleChildScrollView(
-              physics: const NeverScrollableScrollPhysics(),
-              child: Column(
-                children: [
-                  Divider(
-                    height: dividerHeight,
-                    thickness: 0.5,
-                    color: context.separator,
-                  ),
-                  SizedBox(
-                    height: pickerHeight,
-                    // 글자 배율 1.0 고정 (#58): itemExtent(40)가 고정이라 커지면 항목이
-                    // 잘린다. CupertinoDatePicker도 내부에서 같은 이유로 고정한다
-                    child: MediaQuery.withNoTextScaling(
-                      child: CupertinoPicker(
-                        scrollController: scrollController,
-                        itemExtent: 40,
-                        onSelectedItemChanged: onSelectedItemChanged,
-                        children: [
-                          for (final minutes in _deadlineOptions)
-                            Center(
-                              child: Text(
-                                _formatDuration(minutes),
-                                style: textTheme.bodyLarge,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

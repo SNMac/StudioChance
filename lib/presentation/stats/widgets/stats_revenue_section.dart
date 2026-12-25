@@ -61,11 +61,6 @@ class StatsRevenueSection extends StatelessWidget {
                 '${period.previousTitle} ${previous.primaryText}',
                 style: captionStyle,
               ),
-            if (stats.isFromCache)
-              Text(
-                '오프라인이라 기기에 저장된 예약으로 계산했습니다. 실제보다 적을 수 있습니다.',
-                style: captionStyle,
-              ),
           ],
         ),
         Stack(

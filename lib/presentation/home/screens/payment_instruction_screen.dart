@@ -97,13 +97,8 @@ class PaymentInstructionScreen extends ConsumerWidget {
     );
   }
 
-  String _formatDuration(int minutes) {
-    if (minutes < 60) return '$minutes분';
-    final hours = minutes ~/ 60;
-    final remaining = minutes % 60;
-    if (remaining == 0) return '$hours시간';
-    return '$hours시간 $remaining분';
-  }
+  /// 점포가 쓴 그대로 넣고 앞뒤 문구와 빈 줄로 띄운다
+  String _buildNotesSection(String notes) => notes.isEmpty ? '' : '\n$notes\n';
 
   String _buildPreviewText(StoreFormState formState) {
     final bankName = formState.bankName.isEmpty ? '{은행}' : formState.bankName;
@@ -114,9 +109,7 @@ class PaymentInstructionScreen extends ConsumerWidget {
         ? '{예금주}'
         : formState.bankAccountHolder;
 
-    final deadlineLine = formState.paymentDeadlineMinutes != null
-        ? '✔ 입금 마감 시간: 앱에 예약 등록한 시간 기준 ${_formatDuration(formState.paymentDeadlineMinutes!)} 이내\n'
-        : '';
+    final notesSection = _buildNotesSection(formState.paymentNotes);
 
     return '[{점포명} 예약 입금 안내]\n'
         '안녕하세요, {점포명}입니다.\n'
@@ -130,7 +123,7 @@ class PaymentInstructionScreen extends ConsumerWidget {
         '• 요금 안내: {요금}원\n'
         '\n'
         '✔ 입금 계좌: $bankName $accountNumber ($accountHolder)\n'
-        '$deadlineLine'
+        '$notesSection'
         '\n'
         '예약자와 실제 이용자의 이름 및 전화번호가 다를 경우 미리 알려주세요.\n'
         '입금 확인 후 예약 확정 안내를 드리겠습니다.\n'
@@ -194,9 +187,7 @@ class PaymentInstructionScreen extends ConsumerWidget {
       }
     }
 
-    final deadlineLine = store?.paymentDeadlineMinutes != null
-        ? '✔ 입금 마감 시간: 앱에 예약 등록한 시간 기준 ${_formatDuration(store!.paymentDeadlineMinutes!)} 이내\n'
-        : '';
+    final notesSection = _buildNotesSection(store?.paymentNotes ?? '');
 
     return '[${r.storeSummary.name} 예약 입금 안내]\n'
         '안녕하세요, ${r.storeSummary.name}입니다.\n'
@@ -210,7 +201,7 @@ class PaymentInstructionScreen extends ConsumerWidget {
         '• 요금 안내: ${r.totalPrice.formattedAmount}원\n'
         '\n'
         '✔ 입금 계좌: ${store?.bankName ?? ''} ${store?.bankAccountNumber ?? ''} (${store?.bankAccountHolder ?? ''})\n'
-        '$deadlineLine'
+        '$notesSection'
         '\n'
         '예약자와 실제 이용자의 이름 및 전화번호가 다를 경우 미리 알려주세요.\n'
         '입금 확인 후 예약 확정 안내를 드리겠습니다.\n'

@@ -35,9 +35,8 @@ _StoreModel _$StoreModelFromJson(Map<String, dynamic> json) => _StoreModel(
   bankName: json['bankName'] as String?,
   bankAccountNumber: json['bankAccountNumber'] as String?,
   bankAccountHolder: json['bankAccountHolder'] as String?,
-  paymentDeadlineMinutes: (json['paymentDeadlineMinutes'] as num?)?.toInt(),
-  infoNotes: json['infoNotes'] as String?,
-  cautionNotes: json['cautionNotes'] as String?,
+  paymentNotes: json['paymentNotes'] as String?,
+  confirmationNotes: json['confirmationNotes'] as String?,
   deletedAt: _$JsonConverterFromJson<Timestamp, DateTime>(
     json['deletedAt'],
     const TimestampConverter().fromJson,
@@ -59,9 +58,8 @@ Map<String, dynamic> _$StoreModelToJson(_StoreModel instance) =>
       'bankName': instance.bankName,
       'bankAccountNumber': instance.bankAccountNumber,
       'bankAccountHolder': instance.bankAccountHolder,
-      'paymentDeadlineMinutes': instance.paymentDeadlineMinutes,
-      'infoNotes': instance.infoNotes,
-      'cautionNotes': instance.cautionNotes,
+      'paymentNotes': instance.paymentNotes,
+      'confirmationNotes': instance.confirmationNotes,
     };
 
 Value? _$JsonConverterFromJson<Json, Value>(

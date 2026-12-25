@@ -1,5 +1,6 @@
 import 'package:fpdart/fpdart.dart';
 
+import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/domain/entities/auth_info.dart';
 
 abstract interface class AuthRepository {
@@ -25,6 +26,19 @@ abstract interface class AuthRepository {
   /// 계정 삭제의 마지막 단계: Firebase Auth 계정을 지운다 ([prepareDeletion] 이후)
   Future<Either<Exception, void>> delete();
 
-  /// 재인증
-  Future<Either<Exception, void>> reauthenticate();
+  /// 재인증. [provider]를 생략하면 연동된 제공자 중에서 고른다
+  Future<Either<Exception, void>> reauthenticate({SocialProvider? provider});
+
+  /// 현재 계정에 연동된 소셜 계정. 로그인하지 않았으면 빈 목록
+  /// - 기기가 아는 값이다. 다른 기기에서 바꾼 것까지 보려면 [refreshLinkedProviders]를 쓴다
+  List<SocialProvider> getLinkedProviders();
+
+  /// 서버의 최신 상태를 받아 연동된 소셜 계정을 돌려준다
+  Future<Either<Exception, List<SocialProvider>>> refreshLinkedProviders();
+
+  /// 소셜 계정 연동
+  Future<Either<Exception, void>> linkProvider(SocialProvider provider);
+
+  /// 소셜 계정 연동 해제. 마지막 하나인지는 확인하지 않는다
+  Future<Either<Exception, void>> unlinkProvider(SocialProvider provider);
 }

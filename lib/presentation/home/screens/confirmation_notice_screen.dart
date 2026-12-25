@@ -96,6 +96,9 @@ class ConfirmationNoticeScreen extends ConsumerWidget {
     );
   }
 
+  /// 제목은 점포가 직접 쓰므로 붙이지 않는다
+  String _buildNotesSection(String notes) => notes.isEmpty ? '' : '\n$notes\n';
+
   String _buildPreviewText(StoreFormState formState) {
     final addressParts = [
       formState.address,
@@ -103,12 +106,7 @@ class ConfirmationNoticeScreen extends ConsumerWidget {
       formState.addressGuide,
     ].where((s) => s.isNotEmpty).join(' ');
 
-    final infoSection = formState.infoNotes.isNotEmpty
-        ? '\nℹ️ 안내사항\n${formState.infoNotes}\n'
-        : '';
-    final cautionSection = formState.cautionNotes.isNotEmpty
-        ? '\n⚠️ 주의사항\n${formState.cautionNotes}\n'
-        : '';
+    final notesSection = _buildNotesSection(formState.confirmationNotes);
 
     return '[{점포명} 예약 확정 안내]\n'
         '안녕하세요, {점포명}입니다.\n'
@@ -120,8 +118,7 @@ class ConfirmationNoticeScreen extends ConsumerWidget {
         '• 예약 시간: {yyyy}년 {mm}월 {dd}일 ({요일}) {hh}시 ~ {hh}시 ({n}시간)\n'
         '• 예약 인원: {예약 인원}인\n'
         '• 이용 장소: ${addressParts.isEmpty ? '{이용 장소}' : addressParts}\n'
-        '$infoSection'
-        '$cautionSection'
+        '$notesSection'
         '\n'
         '이용해 주셔서 감사합니다! 좋은 시간 보내세요. 🙇‍♂️';
   }
@@ -190,12 +187,7 @@ class ConfirmationNoticeScreen extends ConsumerWidget {
           ].where((s) => s.isNotEmpty).join(' ')
         : '';
 
-    final infoSection = (store?.infoNotes?.isNotEmpty == true)
-        ? '\nℹ️ 안내사항\n${store!.infoNotes}\n'
-        : '';
-    final cautionSection = (store?.cautionNotes?.isNotEmpty == true)
-        ? '\n⚠️ 주의사항\n${store!.cautionNotes}\n'
-        : '';
+    final notesSection = _buildNotesSection(store?.confirmationNotes ?? '');
 
     return '[${r.storeSummary.name} 예약 확정 안내]\n'
         '안녕하세요, ${r.storeSummary.name}입니다.\n'
@@ -207,8 +199,7 @@ class ConfirmationNoticeScreen extends ConsumerWidget {
         '• 예약 시간: $timeStr\n'
         '• 예약 인원: ${r.headCount}인\n'
         '• 이용 장소: $addressParts\n'
-        '$infoSection'
-        '$cautionSection'
+        '$notesSection'
         '\n'
         '이용해 주셔서 감사합니다! 좋은 시간 보내세요. 🙇‍♂️';
   }

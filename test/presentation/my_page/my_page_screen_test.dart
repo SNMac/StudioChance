@@ -1,14 +1,11 @@
-import 'dart:async';
-
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
-import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/common/enums/user_role.dart';
-import 'package:studio_chance/common/exceptions/store_exceptions.dart';
+import 'package:studio_chance/constants/app_constants.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
-import 'package:studio_chance/presentation/commons/widgets/input_form/text_action_button.dart';
 
 import '../../helpers/fake_entities.dart';
 import 'my_page_test_harness.dart';
@@ -101,187 +98,6 @@ void main() {
     verifyNever(() => harness.storeUseCase.getStore(any()));
   });
 
-  const blockingStores = [(id: 'store-123', name: '테스트 점포')];
-  final accountDeletionButton = find.widgetWithText(TextActionButton, '계정 삭제');
-
-  testWidgets('계정 삭제는 막는 점포가 없으면 확인 화면을 열고, 그 화면에서 눌러야 삭제한다', (tester) async {
-    final harness = MyPageHarness(user: fakeUser);
-    when(() => harness.authUseCase.findStoresBlockingDeletion())
-        .thenAnswer((_) async => right([]));
-    when(() => harness.authUseCase.delete())
-        .thenAnswer((_) async => right(null));
-
-    await tester.pumpWidget(harness.build());
-    await tester.pumpAndSettle();
-
-    await tester.tap(accountDeletionButton);
-    await tester.pumpAndSettle();
-    verifyNever(() => harness.authUseCase.delete());
-    expect(find.text('계정을 삭제할까요?'), findsOneWidget);
-
-    await tester.tap(accountDeletionButton);
-    await tester.pumpAndSettle();
-
-    verify(() => harness.authUseCase.delete()).called(1);
-    expect(find.text('오류'), findsNothing);
-  });
-
-  testWidgets('계정 삭제가 막히면 막힌 점포를 보여주고, 행을 탭하면 그 점포 상세로 간다', (tester) async {
-    final harness = MyPageHarness(user: fakeUser);
-    when(() => harness.storeUseCase.getStore(any()))
-        .thenAnswer((_) async => right(fakeStore));
-    when(() => harness.authUseCase.findStoresBlockingDeletion())
-        .thenAnswer((_) async => right(blockingStores));
-
-    await tester.pumpWidget(harness.build());
-    await tester.pumpAndSettle();
-
-    await tester.tap(accountDeletionButton);
-    await tester.pumpAndSettle();
-
-    expect(find.text('계정을 삭제하기 전에'), findsOneWidget);
-    expect(accountDeletionButton, findsNothing);
-
-    await tester.tap(find.text('테스트 점포'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('점포 정보 수정'), findsOneWidget);
-    verifyNever(() => harness.authUseCase.delete());
-  });
-
-  testWidgets('계정 삭제 안내에서 연 점포를 삭제하고 돌아오면 계정 삭제 확인이 된다', (tester) async {
-    final harness = MyPageHarness(user: fakeUser);
-    when(() => harness.storeUseCase.getStore(any()))
-        .thenAnswer((_) async => right(fakeStore));
-    when(() => harness.storeUseCase.softDeleteStore(any()))
-        .thenAnswer((_) async => right(null));
-    when(() => harness.authUseCase.findStoresBlockingDeletion())
-        .thenAnswer((_) async => right(blockingStores));
-
-    await tester.pumpWidget(harness.build());
-    await tester.pumpAndSettle();
-    await tester.tap(accountDeletionButton);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('테스트 점포'));
-    await tester.pumpAndSettle();
-
-    // 삭제하면 사용자 정보를 다시 읽고, 그 점포는 삭제 예정 점포가 되어 계정 삭제를 막지 않는다
-    harness.user = fakeUser.copyWith(
-      storeInfos: [
-        fakeUser.storeInfos.first.copyWith(deletedAt: DateTime.now()),
-      ],
-    );
-    await tester.tap(find.text('점포 삭제'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('삭제'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('계정을 삭제할까요?'), findsOneWidget);
-    expect(accountDeletionButton, findsOneWidget);
-  });
-
-  testWidgets('계정 삭제 안내에서 연 점포의 멤버를 모두 내보내고 돌아오면 다시 확인해 계정 삭제 확인이 된다', (
-    tester,
-  ) async {
-    final harness = MyPageHarness(user: fakeUser);
-    when(() => harness.storeUseCase.getStore(any()))
-        .thenAnswer((_) async => right(fakeStore));
-    var checks = 0;
-    // 처음엔 막히고, 점포 상세에서 돌아온 뒤에는 막지 않는다 (멤버를 모두 내보냄)
-    when(() => harness.authUseCase.findStoresBlockingDeletion())
-        .thenAnswer((_) async => right(checks++ == 0 ? blockingStores : []));
-
-    await tester.pumpWidget(harness.build());
-    await tester.pumpAndSettle();
-    await tester.tap(accountDeletionButton);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('테스트 점포'));
-    await tester.pumpAndSettle();
-    GoRouter.of(tester.element(find.text('점포 정보 수정'))).pop();
-    await tester.pumpAndSettle();
-
-    expect(find.text('계정을 삭제할까요?'), findsOneWidget);
-    expect(accountDeletionButton, findsOneWidget);
-  });
-
-  testWidgets('한 번 막혔던 뒤 다시 계정 삭제를 진행하는 동안 지난 막힘 안내로 돌아가지 않는다', (tester) async {
-    final harness = MyPageHarness(user: fakeUser);
-    when(() => harness.authUseCase.findStoresBlockingDeletion())
-        .thenAnswer((_) async => right([]));
-    when(() => harness.authUseCase.delete()).thenAnswer(
-      (_) async => left(
-        StoreAdminHandoverRequiredException(
-          stores: blockingStores,
-          message: '다른 멤버가 있는 관리자 점포',
-        ),
-      ),
-    );
-
-    await tester.pumpWidget(harness.build());
-    await tester.pumpAndSettle();
-    await tester.tap(accountDeletionButton);
-    await tester.pumpAndSettle();
-    await tester.tap(accountDeletionButton);
-    await tester.pumpAndSettle();
-    expect(find.text('계정을 삭제하기 전에'), findsOneWidget);
-
-    // 마이페이지로 돌아가 다시 연다. 그 사이 막던 점포는 정리됐다
-    GoRouter.of(tester.element(find.text('계정을 삭제하기 전에'))).pop();
-    await tester.pumpAndSettle();
-    final deletion = Completer<Either<Exception, void>>();
-    when(() => harness.authUseCase.delete()).thenAnswer((_) => deletion.future);
-    await tester.tap(accountDeletionButton);
-    await tester.pumpAndSettle();
-    await tester.tap(accountDeletionButton);
-    await tester.pump();
-
-    expect(find.text('계정을 삭제할까요?'), findsOneWidget);
-    expect(find.text('계정을 삭제하기 전에'), findsNothing);
-
-    deletion.complete(right(null));
-    await tester.pumpAndSettle();
-  });
-
-  testWidgets('계정 삭제 확인 뒤 그 사이 멤버가 늘어 막히면 오류 대신 막힌 점포를 안내한다', (tester) async {
-    final harness = MyPageHarness(user: fakeUser);
-    when(() => harness.authUseCase.findStoresBlockingDeletion())
-        .thenAnswer((_) async => right([]));
-    when(() => harness.authUseCase.delete()).thenAnswer(
-      (_) async => left(
-        StoreAdminHandoverRequiredException(
-          stores: blockingStores,
-          message: '다른 멤버가 있는 관리자 점포',
-        ),
-      ),
-    );
-
-    await tester.pumpWidget(harness.build());
-    await tester.pumpAndSettle();
-    await tester.tap(accountDeletionButton);
-    await tester.pumpAndSettle();
-    await tester.tap(accountDeletionButton);
-    await tester.pumpAndSettle();
-
-    expect(find.text('계정을 삭제하기 전에'), findsOneWidget);
-    expect(find.text('테스트 점포'), findsOneWidget);
-    expect(find.text('오류'), findsNothing);
-  });
-
-  testWidgets('막는 점포를 확인하지 못하면 오류를 알리고 계정 삭제 화면을 열지 않는다', (tester) async {
-    final harness = MyPageHarness(user: fakeUser);
-    when(() => harness.authUseCase.findStoresBlockingDeletion())
-        .thenAnswer((_) async => left(Exception('네트워크 오류')));
-
-    await tester.pumpWidget(harness.build());
-    await tester.pumpAndSettle();
-    await tester.tap(accountDeletionButton);
-    await tester.pumpAndSettle();
-
-    expect(find.text('오류'), findsOneWidget);
-    expect(find.text('계정을 삭제할까요?'), findsNothing);
-    expect(find.text('계정을 삭제하기 전에'), findsNothing);
-  });
-
   testWidgets('점포 상세에서 연 승인 대기 모달의 승인이 실패하면 오류 다이얼로그로 알린다', (tester) async {
     final harness = MyPageHarness(user: fakeUser);
     final store = fakeStore.copyWith(
@@ -318,5 +134,89 @@ void main() {
     // 실패는 뒤에 깔린 마이페이지가 한 번만 알린다. 본문은 insertZwj()로 글자 사이에
     // ZWJ가 들어가 정확히 매칭되지 않으므로 제목만 검증한다
     expect(find.text('오류'), findsOneWidget);
+  });
+
+  testWidgets('프로필을 탭하면 계정 화면을 연다', (tester) async {
+    await tester.pumpWidget(MyPageHarness(user: fakeUser).build());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(fakeUser.nickname!));
+    await tester.pumpAndSettle();
+
+    expect(find.text('소셜 로그인 연동'), findsOneWidget);
+  });
+
+  group('하단 메뉴', () {
+    const urlLauncher = MethodChannel('plugins.flutter.io/url_launcher');
+
+    /// 메일 앱이 열리는지([opens])를 정하고, 열려고 한 주소를 모은다
+    List<String> mockUrlLauncher(WidgetTester tester, {required bool opens}) {
+      final launched = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(urlLauncher, (call) async {
+        if (call.method != 'launch') return null;
+        launched.add((call.arguments as Map)['url'] as String);
+        return opens;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(urlLauncher, null));
+      return launched;
+    }
+
+    Future<void> tapRow(WidgetTester tester, String title) async {
+      await tester.pumpWidget(MyPageHarness(user: fakeUser).build());
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(title));
+      await tester.tap(find.text(title));
+    }
+
+    testWidgets('문의하기는 지원 주소로 메일 앱을 연다', (tester) async {
+      final launched = mockUrlLauncher(tester, opens: true);
+
+      await tapRow(tester, '문의하기');
+      await tester.pumpAndSettle();
+
+      expect(launched.single, startsWith('mailto:$supportEmail?'));
+      expect(find.text('메일 앱을 열 수 없습니다'), findsNothing);
+    });
+
+    testWidgets('메일 앱을 열 수 없으면 알리고 주소를 복사할 수 있다', (tester) async {
+      mockUrlLauncher(tester, opens: false);
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await tapRow(tester, '문의하기');
+      await tester.pumpAndSettle();
+      expect(find.text('메일 앱을 열 수 없습니다'), findsOneWidget);
+      await tester.tap(find.text('주소 복사'));
+      await tester.pumpAndSettle();
+
+      expect(copied, supportEmail);
+    });
+
+    testWidgets('리뷰 및 별점 주기는 출시 전이라 준비 중이라고 알린다', (tester) async {
+      await tapRow(tester, '리뷰 및 별점 주기');
+      // pumpAndSettle은 토스트가 사라질 때까지 기다린다
+      await tester.pump();
+
+      expect(find.text('준비 중입니다'), findsOneWidget);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('앱 버전을 보여주고, 오픈소스 라이선스를 탭하면 라이선스 화면을 연다', (tester) async {
+      await tapRow(tester, '오픈소스 라이선스');
+      expect(find.text('1.2.3'), findsOneWidget);
+      await tester.pumpAndSettle();
+
+      expect(find.text('테스트 앱'), findsOneWidget);
+    });
   });
 }

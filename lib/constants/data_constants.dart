@@ -8,8 +8,8 @@ const int maxStoreNameCharCount = 15;
 /// - 계정 삭제 때 닉네임 대신 남기는 소셜 계정 이름도 이 길이로 자른다
 const int maxNicknameCharCount = 10;
 
-/// 확정 안내문 안내/주의사항 최대 글자 수
-const int maxConfirmationNotesCharCount = 3000;
+/// 입금 안내문과 확정 안내문에 점포가 직접 써넣는 내용의 최대 글자 수 (안내문마다)
+const int maxGuideNotesCharCount = 3000;
 
 /// 점포 초대 코드 유효 시간(분 단위)
 /// - Cloud Functions의 `INVITE_CODE_AVAILABLE_MIN`과 동일해야 한다 (계약 테스트

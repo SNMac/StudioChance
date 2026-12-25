@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/auth_exceptions.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
@@ -23,6 +24,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(FakeAuthInfo());
+    registerFallbackValue(SocialProvider.google);
   });
 
   setUp(() {
@@ -581,6 +583,81 @@ void main() {
       final result = await useCase.delete();
 
       expectLeft(result);
+    });
+  });
+
+  // =========================================================================
+  // unlinkProvider
+  // =========================================================================
+
+  group('unlinkProvider', () {
+    void stubLinked(List<SocialProvider> linked) {
+      when(() => mockAuthRepo.refreshLinkedProviders())
+          .thenAnswer((_) async => right(linked));
+    }
+
+    void stubReauthenticate(Either<Exception, void> result) {
+      when(() => mockAuthRepo.reauthenticate(provider: any(named: 'provider')))
+          .thenAnswer((_) async => result);
+    }
+
+    setUp(() {
+      when(() => mockAuthRepo.unlinkProvider(any()))
+          .thenAnswer((_) async => right(null));
+    });
+
+    test('해제할 계정이 아니라 남는 계정으로 인증한 뒤 해제한다', () async {
+      stubLinked([SocialProvider.google, SocialProvider.apple]);
+      stubReauthenticate(right(null));
+
+      expectRight(await useCase.unlinkProvider(SocialProvider.google));
+
+      verifyInOrder([
+        () => mockAuthRepo.refreshLinkedProviders(),
+        () => mockAuthRepo.reauthenticate(provider: SocialProvider.apple),
+        () => mockAuthRepo.unlinkProvider(SocialProvider.google),
+      ]);
+    });
+
+    test('남는 계정으로 인증하지 못하면 해제하지 않는다', () async {
+      stubLinked([SocialProvider.google, SocialProvider.apple]);
+      stubReauthenticate(left(AuthCancelledException()));
+
+      final result = await useCase.unlinkProvider(SocialProvider.google);
+
+      expect(expectLeft(result), isA<AuthCancelledException>());
+      verifyNever(() => mockAuthRepo.unlinkProvider(any()));
+    });
+
+    test('하나만 남았으면 AuthLastProviderException으로 막고 인증도 하지 않는다', () async {
+      stubLinked([SocialProvider.google]);
+
+      final result = await useCase.unlinkProvider(SocialProvider.google);
+
+      expect(expectLeft(result), isA<AuthLastProviderException>());
+      verifyNever(
+        () => mockAuthRepo.reauthenticate(provider: any(named: 'provider')),
+      );
+      verifyNever(() => mockAuthRepo.unlinkProvider(any()));
+    });
+
+    test('다른 기기에서 이미 해제했으면 성공으로 끝낸다', () async {
+      stubLinked([SocialProvider.apple]);
+
+      expectRight(await useCase.unlinkProvider(SocialProvider.google));
+
+      verifyNever(() => mockAuthRepo.unlinkProvider(any()));
+    });
+
+    test('서버 상태를 확인하지 못하면 해제하지 않는다', () async {
+      when(
+        () => mockAuthRepo.refreshLinkedProviders(),
+      ).thenAnswer((_) async => left(AuthNetworkException(message: '네트워크 오류')));
+
+      final result = await useCase.unlinkProvider(SocialProvider.google);
+
+      expect(expectLeft(result), isA<AuthNetworkException>());
+      verifyNever(() => mockAuthRepo.unlinkProvider(any()));
     });
   });
 }

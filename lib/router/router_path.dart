@@ -15,6 +15,7 @@ enum SCRoute {
   // ---------------------------------------------------------------------------
   // 마이페이지 전용 (점포 상세는 경로에 storeId가 들어가므로 storeDetailLocation으로 이동)
   // ---------------------------------------------------------------------------
+  account,
   storeDetail,
   storeAlias,
   storeMemo,
@@ -62,6 +63,8 @@ enum SCRoute {
       case SCRoute.storeEdit:
         return '/store-edit';
 
+      case SCRoute.account:
+        return 'account';
       case SCRoute.storeDetail:
         return 'store/:storeId';
       case SCRoute.storeAlias:
@@ -128,8 +131,10 @@ enum SCRoute {
       case SCRoute.onboardingNickname:
         return '/onboarding/nickname';
 
+      case SCRoute.account:
+        return '/my-page/account';
       case SCRoute.accountDeletion:
-        return '/my-page/account-deletion';
+        return '/my-page/account/account-deletion';
 
       default:
         throw UnsupportedError(

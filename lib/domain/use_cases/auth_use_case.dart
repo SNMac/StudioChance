@@ -1,4 +1,5 @@
 import 'package:fpdart/fpdart.dart';
+import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/exceptions/auth_exceptions.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/constants/data_constants.dart';
@@ -51,6 +52,20 @@ abstract interface class AuthUseCase {
 
   /// 재인증
   Future<Either<Exception, void>> reauthenticate();
+
+  /// 현재 계정에 연동된 소셜 계정(로그인 방법)
+  List<SocialProvider> getLinkedProviders();
+
+  /// 소셜 계정 연동. 이메일이 달라도 되고 uid는 바뀌지 않는다
+  /// - 이미 다른 계정으로 가입된 소셜 계정이면 `AuthCredentialAlreadyInUseException`
+  Future<Either<Exception, void>> linkProvider(SocialProvider provider);
+
+  /// 소셜 계정 연동 해제
+  /// - 지금 로그인에 쓴 계정도 해제할 수 있으므로, **남는 계정으로 인증해** 다음에도
+  ///   로그인할 수 있는지 확인한 뒤에만 해제한다. 인증하지 못하면 아무것도 바뀌지 않는다
+  /// - 하나만 남았으면 `AuthLastProviderException`. 다른 기기에서 먼저 해제했을 수 있어
+  ///   서버의 최신 상태로 판단한다
+  Future<Either<Exception, void>> unlinkProvider(SocialProvider provider);
 }
 
 class AuthUseCaseImpl implements AuthUseCase {
@@ -241,6 +256,37 @@ class AuthUseCaseImpl implements AuthUseCase {
   @override
   Future<Either<Exception, void>> reauthenticate() {
     return _authRepository.reauthenticate();
+  }
+
+  @override
+  List<SocialProvider> getLinkedProviders() {
+    return _authRepository.getLinkedProviders();
+  }
+
+  @override
+  Future<Either<Exception, void>> linkProvider(SocialProvider provider) {
+    return _authRepository.linkProvider(provider);
+  }
+
+  @override
+  Future<Either<Exception, void>> unlinkProvider(SocialProvider provider) {
+    return TaskEither(() => _authRepository.refreshLinkedProviders())
+        .flatMap<void>((linked) {
+          // 다른 기기에서 이미 해제했다
+          if (!linked.contains(provider)) return TaskEither.right(null);
+
+          final remaining = linked.where((p) => p != provider).firstOrNull;
+          if (remaining == null) {
+            return TaskEither.left(AuthLastProviderException());
+          }
+
+          return TaskEither(
+            () => _authRepository.reauthenticate(provider: remaining),
+          ).flatMap(
+            (_) => TaskEither(() => _authRepository.unlinkProvider(provider)),
+          );
+        })
+        .run();
   }
 }
 
