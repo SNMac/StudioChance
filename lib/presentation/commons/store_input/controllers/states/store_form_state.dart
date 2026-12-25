@@ -21,7 +21,7 @@ abstract class StoreFormState with _$StoreFormState {
     @Default('') String bankName,
     @Default('') String bankAccountNumber,
     @Default('') String bankAccountHolder,
-    int? paymentDeadlineMinutes,
+    @Default('') String paymentNotes,
     @Default('') String confirmationNotes,
 
     @Default(AsyncData(null)) AsyncValue<void> status,

@@ -43,7 +43,7 @@ class StoreUpdateController extends _$StoreUpdateController
       bankName: store.bankName ?? '',
       bankAccountNumber: store.bankAccountNumber ?? '',
       bankAccountHolder: store.bankAccountHolder ?? '',
-      paymentDeadlineMinutes: store.paymentDeadlineMinutes,
+      paymentNotes: store.paymentNotes ?? '',
       confirmationNotes: store.confirmationNotes ?? '',
     );
   }
@@ -67,7 +67,7 @@ class StoreUpdateController extends _$StoreUpdateController
       bankAccountHolder: state.bankAccountHolder.isEmpty
           ? null
           : state.bankAccountHolder,
-      paymentDeadlineMinutes: state.paymentDeadlineMinutes,
+      paymentNotes: state.paymentNotes.isEmpty ? null : state.paymentNotes,
       confirmationNotes: state.confirmationNotes.isEmpty
           ? null
           : state.confirmationNotes,

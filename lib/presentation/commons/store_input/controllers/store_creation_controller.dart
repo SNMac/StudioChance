@@ -54,7 +54,7 @@ class StoreCreationController extends _$StoreCreationController
       bankAccountHolder: state.bankAccountHolder.isEmpty
           ? null
           : state.bankAccountHolder,
-      paymentDeadlineMinutes: state.paymentDeadlineMinutes,
+      paymentNotes: state.paymentNotes.isEmpty ? null : state.paymentNotes,
       confirmationNotes: state.confirmationNotes.isEmpty
           ? null
           : state.confirmationNotes,

@@ -94,12 +94,10 @@ class _StoreGuideInputScreenState extends ConsumerState<StoreGuideInputScreen> {
                   MemoTextField(
                     placeholder: '출입 방법, 주의사항, 퇴실 체크리스트 등',
                     controller: _notesController,
-                    maxLength: maxConfirmationNotesCharCount,
+                    maxLength: maxGuideNotesCharCount,
                     maxDisplayLines: 15,
                     inputFormatters: [
-                      LengthLimitingTextInputFormatter(
-                        maxConfirmationNotesCharCount,
-                      ),
+                      LengthLimitingTextInputFormatter(maxGuideNotesCharCount),
                     ],
                   ),
                 ],
