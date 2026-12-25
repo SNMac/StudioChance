@@ -94,11 +94,13 @@ Future<void> _seedEmptyStore(
   });
 }
 
-/// 트랜잭션에서 [deniedPath]를 읽으면 Rules처럼 거부하는 [FakeFirebaseFirestore]
+/// 트랜잭션에서 [deniedPath]를 읽거나 [deniedUpdatePath]를 고치면 Rules처럼 거부하는
+/// [FakeFirebaseFirestore]
 class _DenyingFakeFirestore extends FakeFirebaseFirestore {
-  _DenyingFakeFirestore({required this.deniedPath});
+  _DenyingFakeFirestore({this.deniedPath, this.deniedUpdatePath});
 
-  final String deniedPath;
+  final String? deniedPath;
+  final String? deniedUpdatePath;
 
   @override
   Future<T> runTransaction<T>(
@@ -106,29 +108,35 @@ class _DenyingFakeFirestore extends FakeFirebaseFirestore {
     Duration timeout = const Duration(seconds: 30),
     int maxAttempts = 5,
   }) => super.runTransaction(
-    (transaction) =>
-        transactionHandler(_DenyingTransaction(transaction, deniedPath)),
+    (transaction) => transactionHandler(
+      _DenyingTransaction(transaction, deniedPath, deniedUpdatePath),
+    ),
     timeout: timeout,
     maxAttempts: maxAttempts,
   );
 }
 
 class _DenyingTransaction extends Fake implements Transaction {
-  _DenyingTransaction(this._transaction, this._deniedPath);
+  _DenyingTransaction(
+    this._transaction,
+    this._deniedPath,
+    this._deniedUpdatePath,
+  );
 
   final Transaction _transaction;
-  final String _deniedPath;
+  final String? _deniedPath;
+  final String? _deniedUpdatePath;
+
+  static final _denied = FirebaseException(
+    plugin: 'cloud_firestore',
+    code: 'permission-denied',
+  );
 
   @override
   Future<DocumentSnapshot<T>> get<T extends Object?>(
     DocumentReference<T> documentReference,
   ) async {
-    if (documentReference.path == _deniedPath) {
-      throw FirebaseException(
-        plugin: 'cloud_firestore',
-        code: 'permission-denied',
-      );
-    }
+    if (documentReference.path == _deniedPath) throw _denied;
     return _transaction.get(documentReference);
   }
 
@@ -136,7 +144,14 @@ class _DenyingTransaction extends Fake implements Transaction {
   Transaction update(
     DocumentReference<Object?> documentReference,
     Map<Object, Object?> data,
-  ) => _transaction.update(documentReference, data);
+  ) {
+    if (documentReference.path == _deniedUpdatePath) throw _denied;
+    return _transaction.update(documentReference, data);
+  }
+
+  @override
+  Transaction delete(DocumentReference<Object?> documentReference) =>
+      _transaction.delete(documentReference);
 }
 
 void main() {
@@ -733,6 +748,44 @@ void main() {
       await dataSource.removeMember(storeId, uid);
 
       expect(await fakeFirestore.readStoreInfo(uid, storeId), isNull);
+    });
+
+    // 남은 점포 항목을 지우지 못하면 나가기뿐 아니라 계정 삭제도 끝나지 않는다
+    test('점포 문서가 이미 없으면 남은 점포 항목만 지운다', () async {
+      final storeId = FakeFirestoreHelper.generateId();
+      final uid = FakeFirestoreHelper.generateId();
+      final firestore = _DenyingFakeFirestore(
+        deniedPath: 'stores/$storeId',
+        deniedUpdatePath: 'stores/$storeId',
+      );
+      await firestore.seedStoreInfo(uid, storeId);
+
+      await StoreFirestoreDataSource(
+        firestore,
+        mockFunctions,
+      ).removeMember(storeId, uid);
+
+      expect(await firestore.readStoreInfo(uid, storeId), isNull);
+    });
+
+    test('점포가 남아 있는데 거부되면 점포 항목을 지우지 않고 실패한다', () async {
+      final storeId = FakeFirestoreHelper.generateId();
+      final uid = FakeFirestoreHelper.generateId();
+      // 점포 항목은 낡았고 점포 문서에서는 이미 관리자인 사람. 점포를 읽을 수 있다
+      final firestore = _DenyingFakeFirestore(
+        deniedUpdatePath: 'stores/$storeId',
+      );
+      await _seedStoreWithMember(firestore, storeId, uid);
+      await firestore.seedStoreInfo(uid, storeId);
+
+      await expectLater(
+        StoreFirestoreDataSource(
+          firestore,
+          mockFunctions,
+        ).removeMember(storeId, uid),
+        throwsA(isA<StorePermissionDeniedException>()),
+      );
+      expect(await firestore.readStoreInfo(uid, storeId), isNotNull);
     });
   });
 

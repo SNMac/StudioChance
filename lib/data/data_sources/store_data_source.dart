@@ -73,6 +73,7 @@ abstract interface class StoreDataSource {
 
   /// 멤버 삭제 — 추방·거절(관리자가 씀)과 나가기·신청 취소(본인이 씀)가 함께 쓴다.
   /// 지우는 항목이 없는 쪽 맵은 바뀌지 않으므로 Rules의 본인 규칙도 통과한다
+  /// - 점포 문서가 이미 없으면 [uid]의 점포 항목만 지운다
   Future<void> removeMember(String storeId, String uid);
 
   /// 가입 신청 (대기열 추가 + 사용자 점포 정보 저장)
@@ -328,19 +329,43 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
   @override
   Future<void> removeMember(String storeId, String uid) async {
     try {
-      await writeToServer(_firestore, (tx) {
-        final storeRef = _storeDocRef(storeId);
-        tx.update(storeRef, {
-          'memberById.$uid': FieldValue.delete(),
-          'waitingMemberById.$uid': FieldValue.delete(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
+      try {
+        await writeToServer(_firestore, (tx) {
+          final storeRef = _storeDocRef(storeId);
+          tx.update(storeRef, {
+            'memberById.$uid': FieldValue.delete(),
+            'waitingMemberById.$uid': FieldValue.delete(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
 
-        tx.delete(_storeInfoRef(uid, storeId));
-      });
+          tx.delete(_storeInfoRef(uid, storeId));
+        });
+      } on FirebaseException catch (e) {
+        if (e.code != 'permission-denied') rethrow;
+        if (!await _deleteStoreInfoIfStoreGone(storeId, uid)) rethrow;
+      }
     } catch (e) {
       throw handleFirestoreError(e);
     }
+  }
+
+  /// 점포 문서가 없어졌으면 [uid]의 점포 항목만 지운다. 점포가 남아 있으면 지우지 않고 false
+  ///
+  /// 점포 항목만 남으면 나가기와 계정 삭제가 없는 점포를 고치려다 계속 거부된다. Rules는 없는
+  /// 문서도 권한 없음으로 거부하므로, 나가기에 이어 점포 읽기까지 거부되면 없어진 것으로 본다.
+  /// - 점포가 남아 있으면 관리자의 나가기만 거부되고, 관리자는 점포를 읽을 수 있다
+  /// - 이 전제는 `functions/src/rules/stores.test.ts`가 고정한다
+  Future<bool> _deleteStoreInfoIfStoreGone(String storeId, String uid) {
+    return _firestore.runTransaction((transaction) async {
+      try {
+        await transaction.get(_storeDocRef(storeId));
+        return false;
+      } on FirebaseException catch (e) {
+        if (e.code != 'permission-denied') rethrow;
+      }
+      transaction.delete(_storeInfoRef(uid, storeId));
+      return true;
+    });
   }
 
   @override

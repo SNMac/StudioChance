@@ -813,3 +813,35 @@ test('removeMember 쓰기 모양으로 승인 대기자가 신청을 취소할 �
     }),
   );
 });
+
+// 앱의 removeMember는 나가기가 거부됐을 때 점포를 읽는 것까지 거부되면 점포가 없어졌다고 보고
+// 본인의 점포 항목만 지운다. 아래 세 테스트가 그 판단의 전제를 고정한다
+const dbOf = (uid: string) => env.authenticatedContext(uid).firestore();
+const removeSelf = (db: ReturnType<typeof dbOf>, uid: string) =>
+  updateDoc(doc(db, 'stores/s1'), {
+    [`memberById.${uid}`]: deleteField(),
+    [`waitingMemberById.${uid}`]: deleteField(),
+    updatedAt: new Date(),
+  });
+
+test('점포가 없어지면 나가기와 점포 읽기가 거부되고 본인의 점포 항목은 지울 수 있다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users/staff1/storeInfos/s1'), { name: '테스트 점포' });
+    await deleteDoc(doc(ctx.firestore(), 'stores/s1'));
+  });
+  const db = dbOf('staff1');
+
+  await assertFails(removeSelf(db, 'staff1'));
+  await assertFails(getDoc(doc(db, 'stores/s1')));
+  await assertSucceeds(deleteDoc(doc(db, 'users/staff1/storeInfos/s1')));
+});
+
+test('점포가 남아 있으면 이미 멤버에서 빠진 사람의 나가기는 거부되지 않는다', async () => {
+  await assertSucceeds(removeSelf(dbOf('outsider'), 'outsider'));
+});
+
+test('관리자는 나가기가 거부되지만 점포를 읽을 수 있다', async () => {
+  const db = dbOf('admin1');
+  await assertFails(removeSelf(db, 'admin1'));
+  await assertSucceeds(getDoc(doc(db, 'stores/s1')));
+});
