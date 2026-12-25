@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:studio_chance/common/enums/reservation_status.dart';
 import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
 import 'package:studio_chance/data/data_sources/firestore_data_source_base.dart';
 import 'package:studio_chance/data/models/reservation_model.dart';
@@ -27,6 +28,13 @@ abstract interface class ReservationDataSource {
     DateTime start,
     DateTime end,
   );
+
+  /// [getReservationsByDateRange]와 같은 조회에 어디서 온 결과인지를 더한다
+  ///
+  /// 서버에 닿지 못하면 Firestore가 기기에 저장해 둔 예약으로 답하며 `isFromCache`가
+  /// true다. 이 기기에서 불러온 적 없는 예약은 빠져 있다.
+  Future<({List<ReservationModel> reservations, bool isFromCache})>
+  getReservationsWithSource(String storeId, DateTime start, DateTime end);
 
   /// 날짜 범위 예약 실시간 구독
   ///
@@ -61,6 +69,17 @@ abstract interface class ReservationDataSource {
     String storeId,
     String customerName,
     String customerPhone,
+  );
+
+  /// 기간 안의 확정 예약 건수와 최종 요금(`totalPrice`) 합
+  ///
+  /// [start] 이상 [end] 미만의 startTime을 가진 예약을 센다. 문서를 내려받지 않는 집계
+  /// 쿼리라 읽기가 적지만, 서버에서만 답하므로 오프라인이면 실패한다.
+  /// `firestore.indexes.json`의 reservations 복합 인덱스가 필요하다.
+  Future<({int count, int totalPrice})> getConfirmedTotals(
+    String storeId,
+    DateTime start,
+    DateTime end,
   );
 }
 
@@ -119,7 +138,7 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
       json['createdAt'] = FieldValue.serverTimestamp();
       json['updatedAt'] = FieldValue.serverTimestamp();
 
-      await docRef.set(json);
+      await writeToServer(_firestore, (tx) => tx.set(docRef, json));
 
       return reservation.copyWith(id: docRef.id);
     } catch (e) {
@@ -153,6 +172,15 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
     String storeId,
     DateTime start,
     DateTime end,
+  ) async =>
+      (await getReservationsWithSource(storeId, start, end)).reservations;
+
+  @override
+  Future<({List<ReservationModel> reservations, bool isFromCache})>
+  getReservationsWithSource(
+    String storeId,
+    DateTime start,
+    DateTime end,
   ) async {
     try {
       final querySnapshot = await _reservationsRef(storeId)
@@ -161,11 +189,14 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
           .orderBy('startTime')
           .get();
 
-      return querySnapshot.docs.map((doc) {
-        final data = doc.data();
-        data['id'] = doc.id;
-        return ReservationModel.fromJson(data);
-      }).toList();
+      return (
+        reservations: querySnapshot.docs.map((doc) {
+          final data = doc.data();
+          data['id'] = doc.id;
+          return ReservationModel.fromJson(data);
+        }).toList(),
+        isFromCache: querySnapshot.metadata.isFromCache,
+      );
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -207,7 +238,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
       final updates = Map<String, dynamic>.from(data);
       updates['updatedAt'] = FieldValue.serverTimestamp();
 
-      await _reservationsRef(storeId).doc(reservationId).update(updates);
+      final docRef = _reservationsRef(storeId).doc(reservationId);
+      await writeToServer(_firestore, (tx) => tx.update(docRef, updates));
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -246,7 +278,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
   @override
   Future<void> deleteReservation(String storeId, String reservationId) async {
     try {
-      await _reservationsRef(storeId).doc(reservationId).delete();
+      final docRef = _reservationsRef(storeId).doc(reservationId);
+      await writeToServer(_firestore, (tx) => tx.delete(docRef));
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -265,6 +298,28 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
           .count()
           .get();
       return snapshot.count ?? 0;
+    } catch (e) {
+      throw handleFirestoreError(e);
+    }
+  }
+
+  @override
+  Future<({int count, int totalPrice})> getConfirmedTotals(
+    String storeId,
+    DateTime start,
+    DateTime end,
+  ) async {
+    try {
+      final snapshot = await _reservationsRef(storeId)
+          .where('status', isEqualTo: ReservationStatus.confirmed.jsonValue)
+          .where('startTime', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+          .where('startTime', isLessThan: Timestamp.fromDate(end))
+          .aggregate(count(), sum('totalPrice'))
+          .get();
+      return (
+        count: snapshot.count ?? 0,
+        totalPrice: snapshot.getSum('totalPrice')?.round() ?? 0,
+      );
     } catch (e) {
       throw handleFirestoreError(e);
     }

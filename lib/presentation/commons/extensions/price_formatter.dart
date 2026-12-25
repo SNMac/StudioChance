@@ -16,6 +16,19 @@ extension IntPriceFormatter on int {
     final withCommas = _addCommas(abs().toString());
     return '${isNegative ? '-' : ''}$withCommas';
   }
+
+  /// 그래프 막대 위처럼 좁은 자리에 쓰는 짧은 금액. 1만 이상은 만 단위까지, 1억 이상은
+  /// 억의 소수 첫째 자리까지만 남기고 버린다
+  /// 예: 3450000 → "345만", 123000000 → "1.2억", 9000 → "9,000"
+  String get compactAmount {
+    if (this >= 100000000) {
+      final tenths = this ~/ 10000000;
+      final fraction = tenths % 10 == 0 ? '' : '.${tenths % 10}';
+      return '${(tenths ~/ 10).formattedAmount}$fraction억';
+    }
+    if (this >= 10000) return '${(this ~/ 10000).formattedAmount}만';
+    return formattedAmount;
+  }
 }
 
 String _addCommas(String digits) {

@@ -142,7 +142,10 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
       final updates = Map<String, dynamic>.from(data);
       updates['updatedAt'] = FieldValue.serverTimestamp();
 
-      await _userDocRef(uid).update(updates);
+      await writeToServer(
+        _firestore,
+        (tx) => tx.update(_userDocRef(uid), updates),
+      );
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -178,7 +181,10 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
 
       updates['updatedAt'] = FieldValue.serverTimestamp();
 
-      await _userDocRef(uid).update(updates);
+      await writeToServer(
+        _firestore,
+        (tx) => tx.update(_userDocRef(uid), updates),
+      );
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -215,16 +221,16 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
           .where('uid', isEqualTo: uid)
           .get();
 
-      final batch = _firestore.batch();
-      // SetOptions 없이 덮어써서 이메일·이름·로그인 수단·storeById를 모두 지운다
-      batch.set(_userDocRef(uid), {
-        'nickname': nickname,
-        'deletedAt': FieldValue.serverTimestamp(),
+      await writeToServer(_firestore, (tx) {
+        // SetOptions 없이 덮어써서 이메일·이름·로그인 수단·storeById를 모두 지운다
+        tx.set(_userDocRef(uid), {
+          'nickname': nickname,
+          'deletedAt': FieldValue.serverTimestamp(),
+        });
+        for (final installation in installations.docs) {
+          tx.delete(installation.reference);
+        }
       });
-      for (final installation in installations.docs) {
-        batch.delete(installation.reference);
-      }
-      await batch.commit();
     } catch (e) {
       throw handleFirestoreError(e);
     }

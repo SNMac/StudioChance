@@ -179,6 +179,32 @@ void main() {
 
         expect(result, isEmpty);
       });
+
+      test('여러 날 종일 이벤트는 걸친 모든 날짜에 반환하고 종료일(다음 날 자정)은 제외한다', () {
+        final start = DateTime(2026, 12, 31);
+        final allDayEvent = _makeEvent(
+          id: 'allday',
+          start: start,
+          end: DateTime(2027, 1, 3), // 12월 31일~1월 2일
+          isAllDay: true,
+        );
+
+        final shownDates = [
+          for (var day = 30; day <= 34; day++)
+            if (eventsForDate(
+              [allDayEvent],
+              DateTime(2026, 12, day),
+              allDay: true,
+            ).isNotEmpty)
+              DateTime(2026, 12, day),
+        ];
+
+        expect(shownDates, [
+          DateTime(2026, 12, 31),
+          DateTime(2027),
+          DateTime(2027, 1, 2),
+        ]);
+      });
     });
   });
 
@@ -222,7 +248,7 @@ void main() {
       expect(summary.createdAt, reservation.createdAt);
     });
 
-    test('종일 예약을 시작일 기준으로 세어 날짜별 건수를 반환한다', () {
+    test('종일 예약의 날짜별 건수를 반환한다', () {
       final day = DateTime(2026, 8, 25);
       final other = DateTime(2026, 8, 26);
       final r1 = fakeReservation.copyWith(
@@ -248,6 +274,31 @@ void main() {
 
       expect(allDayCounts[day], 2);
       expect(allDayCounts[other], 1);
+    });
+
+    test('여러 날 종일 예약은 걸친 날짜마다 센다', () {
+      final twoDays = fakeReservation.copyWith(
+        id: 'two-days',
+        isAllDay: true,
+        startTime: DateTime(2026, 12, 24),
+        endTime: DateTime(2026, 12, 26), // 24일~25일
+      );
+      final secondDay = fakeReservation.copyWith(
+        id: 'second-day',
+        isAllDay: true,
+        startTime: DateTime(2026, 12, 25),
+        endTime: DateTime(2026, 12, 26),
+      );
+
+      final (_, _, allDayCounts) = buildEventsFromReservations([
+        twoDays,
+        secondDay,
+      ]);
+
+      expect(allDayCounts, {
+        DateTime(2026, 12, 24): 1,
+        DateTime(2026, 12, 25): 2,
+      });
     });
 
     test('시간대 예약은 날짜별 종일 건수에 포함하지 않는다', () {

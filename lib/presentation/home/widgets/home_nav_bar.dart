@@ -3,10 +3,14 @@ import 'dart:io';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
-import 'package:studio_chance/presentation/home/widgets/store_filter_modal.dart';
+import 'package:studio_chance/presentation/commons/widgets/nav_bar_chevron.dart';
+import 'package:studio_chance/presentation/commons/widgets/picker_sheet.dart';
+import 'package:studio_chance/presentation/commons/widgets/store_filter_modal.dart';
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
+import 'package:studio_chance/presentation/providers/home_store_filter_controller.dart';
 
 /// 홈 화면 네비게이션 바
 class HomeNavBar extends ConsumerWidget {
@@ -54,7 +58,7 @@ class HomeNavBar extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 8.0),
-                  _ChevronIcon(
+                  NavBarChevron(
                     isUp: isMonthlyCalendarVisible,
                     color: context.label,
                   ),
@@ -91,7 +95,16 @@ class HomeNavBar extends ConsumerWidget {
               CupertinoButton(
                 minimumSize: Size.zero,
                 padding: EdgeInsets.zero,
-                onPressed: () => showStoreFilterModal(context),
+                onPressed: () => showStoreFilterModal(
+                  context,
+                  selectedIds: homeStoreFilterControllerProvider,
+                  onToggle: (id) => ref
+                      .read(homeStoreFilterControllerProvider.notifier)
+                      .toggle(id),
+                  onToggleAll: () => ref
+                      .read(homeStoreFilterControllerProvider.notifier)
+                      .toggleAll(),
+                ),
                 child: SizedBox(
                   width: 44.0,
                   height: navBarHeight,
@@ -163,8 +176,8 @@ Future<void> _showDatePickerModal({
     final picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
-      firstDate: DateTime(2001),
-      lastDate: DateTime(2100, 12, 31),
+      firstDate: DateTime(calendarMinYear),
+      lastDate: DateTime(calendarMaxYear, 12, 31),
     );
     if (context.mounted && picked != null) {
       notifier.selectDateFromPicker(picked);
@@ -194,90 +207,15 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    const double pickerHeight = 260.0;
-    final bottomPadding = MediaQuery.viewPaddingOf(context).bottom;
-    return ColoredBox(
-      color: context.systemBackground,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              CupertinoButton(
-                child: const Text('취소'),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              CupertinoButton(
-                child: const Text('완료'),
-                onPressed: () {
-                  widget.onConfirm(_selectedDate);
-                  Navigator.of(context).pop();
-                },
-              ),
-            ],
-          ),
-          SizedBox(
-            height: pickerHeight,
-            child: CupertinoDatePicker(
-              mode: CupertinoDatePickerMode.date,
-              initialDateTime: _selectedDate,
-              minimumDate: DateTime(2001),
-              maximumDate: DateTime(2100, 12, 31),
-              onDateTimeChanged: (date) => _selectedDate = date,
-            ),
-          ),
-          SizedBox(height: bottomPadding),
-        ],
+    return PickerSheet(
+      onConfirm: () => widget.onConfirm(_selectedDate),
+      child: CupertinoDatePicker(
+        mode: CupertinoDatePickerMode.date,
+        initialDateTime: _selectedDate,
+        minimumDate: DateTime(calendarMinYear),
+        maximumDate: DateTime(calendarMaxYear, 12, 31),
+        onDateTimeChanged: (date) => _selectedDate = date,
       ),
     );
   }
-}
-
-/// 네비바 chevron 아이콘 (너비 12, 높이 6)
-class _ChevronIcon extends StatelessWidget {
-  const _ChevronIcon({required this.isUp, required this.color});
-
-  final bool isUp;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: const Size(12, 6),
-      painter: _ChevronPainter(color: color, isUp: isUp),
-    );
-  }
-}
-
-class _ChevronPainter extends CustomPainter {
-  _ChevronPainter({required this.color, required this.isUp});
-
-  final Color color;
-  final bool isUp;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    final path = Path();
-    if (isUp) {
-      path.moveTo(0, size.height);
-      path.lineTo(size.width / 2, 0);
-      path.lineTo(size.width, size.height);
-    } else {
-      path.moveTo(0, 0);
-      path.lineTo(size.width / 2, size.height);
-      path.lineTo(size.width, 0);
-    }
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(_ChevronPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.isUp != isUp;
 }

@@ -1,0 +1,207 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:studio_chance/domain/entities/holiday_calendar.dart';
+import 'package:studio_chance/domain/use_cases/holiday_use_case_provider.dart';
+import 'package:studio_chance/domain/use_cases/reservation_use_case_provider.dart';
+import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_create_modal.dart';
+import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_detail_modal.dart';
+import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
+
+import '../../../helpers/fake_entities.dart';
+import '../../../helpers/mocks.dart';
+
+/// 예약 모달이 저장·삭제 결과를 기다렸다가 닫히는지 확인한다.
+/// 오프라인에서는 저장할 수 없으므로 실패해도 입력한 내용이 남아야 한다.
+void main() {
+  late Completer<bool> result;
+
+  Future<void> openModal(
+    WidgetTester tester,
+    void Function(BuildContext context) open,
+  ) async {
+    // setUp에서 만들면 테스트의 가짜 시계 밖에서 완료되어 화면이 바뀌지 않는다
+    result = Completer<bool>();
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final holidayUseCase = MockHolidayUseCase();
+    when(() => holidayUseCase.getHolidayCalendar(years: any(named: 'years')))
+        .thenAnswer((_) async => right(const HolidayCalendar()));
+    final reservationUseCase = MockReservationUseCase();
+    when(
+      () => reservationUseCase.getReservationCountByCustomer(
+        storeId: any(named: 'storeId'),
+        customerName: any(named: 'customerName'),
+        customerPhone: any(named: 'customerPhone'),
+      ),
+    ).thenAnswer((_) async => right(1));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWith(
+            (ref) async =>
+                fakeUserWithStores([fakeReservation.storeSummary.id]),
+          ),
+          holidayUseCaseProvider.overrideWithValue(holidayUseCase),
+          reservationUseCaseProvider.overrideWithValue(reservationUseCase),
+        ],
+        child: MaterialApp(
+          home: Consumer(
+            builder: (context, ref, _) {
+              ref.watch(currentUserProvider);
+              return TextButton(
+                onPressed: () => open(context),
+                child: const Text('열기'),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+  }
+
+  group('예약 등록', () {
+    Future<void> openAndSave(WidgetTester tester) async {
+      await openModal(
+        tester,
+        (context) => showReservationCreateModal(
+          context,
+          fakeReservation,
+          initialSpaceOptions: fakeStore.spaceOptions,
+          onSaved: (_) => result.future,
+        ),
+      );
+      await tester.enterText(find.text('홍길동'), '김철수');
+      await tester.pump();
+      await tester.tap(find.text('저장'));
+      await tester.pump();
+    }
+
+    testWidgets('저장에 성공하면 닫힌다', (tester) async {
+      await openAndSave(tester);
+      expect(find.text('예약 등록'), findsOneWidget);
+
+      result.complete(true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('예약 등록'), findsNothing);
+    });
+
+    testWidgets('저장에 실패하면 입력한 내용을 그대로 두고 다시 저장할 수 있다', (tester) async {
+      await openAndSave(tester);
+      result.complete(false);
+      await tester.pumpAndSettle();
+      expect(find.text('김철수'), findsOneWidget);
+
+      result = Completer<bool>()..complete(true);
+      await tester.tap(find.text('저장'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('예약 등록'), findsNothing);
+    });
+
+    testWidgets('저장하는 동안에는 뒤로 가기로 닫히지 않는다', (tester) async {
+      await openAndSave(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('예약 등록'), findsOneWidget);
+
+      result.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.text('열기'), findsOneWidget);
+      expect(find.text('예약 등록'), findsNothing);
+    });
+  });
+
+  group('예약 수정', () {
+    Future<void> openForEdit(WidgetTester tester) async {
+      await openModal(
+        tester,
+        (context) => showReservationDetailModal(
+          context,
+          fakeReservation,
+          initialSpaceOptions: fakeStore.spaceOptions,
+          onSaved: (_, {required fromStoreId, required applyCurrentPrice}) =>
+              result.future,
+          onDeleted: (_) => result.future,
+        ),
+      );
+      await tester.tap(find.text('편집'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> editAndComplete(WidgetTester tester) async {
+      await openForEdit(tester);
+      await tester.enterText(find.widgetWithText(TextField, '홍길동'), '김철수');
+      await tester.pump();
+      await tester.tap(find.text('완료'));
+      await tester.pump();
+    }
+
+    Future<void> delete(WidgetTester tester) async {
+      await openForEdit(tester);
+      await tester.ensureVisible(find.text('예약 삭제'));
+      await tester.tap(find.text('예약 삭제'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('삭제'));
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    testWidgets('저장에 성공하면 예약 정보로 돌아간다', (tester) async {
+      await editAndComplete(tester);
+      expect(find.text('예약 수정'), findsOneWidget);
+
+      result.complete(true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('예약 정보'), findsOneWidget);
+      expect(find.text('김철수'), findsWidgets);
+    });
+
+    testWidgets('저장에 실패하면 고친 내용을 둔 채 편집에 머물고, 취소하면 저장된 값으로 돌아간다', (
+      tester,
+    ) async {
+      await editAndComplete(tester);
+      result.complete(false);
+      await tester.pumpAndSettle();
+      expect(find.text('예약 수정'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '김철수'), findsOneWidget);
+
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('예약 정보'), findsOneWidget);
+      expect(find.text('홍길동'), findsWidgets);
+      expect(find.text('김철수'), findsNothing);
+    });
+
+    testWidgets('삭제에 성공하면 닫힌다', (tester) async {
+      await delete(tester);
+      expect(find.text('예약 수정'), findsOneWidget);
+
+      result.complete(true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('예약 수정'), findsNothing);
+    });
+
+    testWidgets('삭제에 실패하면 닫히지 않는다', (tester) async {
+      await delete(tester);
+      result.complete(false);
+      await tester.pumpAndSettle();
+
+      expect(find.text('예약 수정'), findsOneWidget);
+    });
+  });
+}

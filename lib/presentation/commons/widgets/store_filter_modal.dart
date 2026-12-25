@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
@@ -11,22 +12,35 @@ import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_fo
 import 'package:studio_chance/presentation/commons/widgets/modal_grabber.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
-import 'package:studio_chance/presentation/providers/home_store_filter_controller.dart';
 
 const double _kModalInitialSize = 0.5;
 const double _kModalMaxSize = 1.0;
 
-/// 점포 필터 모달.
+/// 점포 필터 모달. 홈과 예약 통계가 함께 쓴다.
 ///
 /// 각 항목: (색상 도트) (점포명) (역할) — checkmark로 선택 상태 표시.
-/// 탭 시 [HomeStoreFilterController]를 통해 선택/해제 토글.
+/// 선택 상태는 화면마다 따로 가지므로 [selectedIds]와 콜백으로 밖에서 받는다.
 ///
 /// 두 detent 시트: [showModalBottomSheet]가 `maxAvailableHeight`를 전달하고,
 /// 이 위젯이 [AnimationController]로 높이를 직접 제어한다 (docs/ui-patterns.md "모달 시트 패턴").
 class StoreFilterModal extends ConsumerStatefulWidget {
-  const StoreFilterModal({super.key, required this.maxAvailableHeight});
+  const StoreFilterModal({
+    super.key,
+    required this.maxAvailableHeight,
+    required this.selectedIds,
+    required this.onToggle,
+    required this.onToggleAll,
+  });
 
   final double maxAvailableHeight;
+
+  /// 선택된 점포 ID. 모달이 열린 동안 바뀌면 다시 그리도록 값이 아니라 provider로 받는다
+  final ProviderListenable<Set<String>> selectedIds;
+
+  /// 누를 때마다 notifier를 다시 읽는 함수를 넘긴다. notifier는 provider가 다시 만들어지면
+  /// 바뀌므로 `notifier.toggle`을 그대로 넘기면 폐기된 것을 부를 수 있다
+  final ValueChanged<String> onToggle;
+  final VoidCallback onToggleAll;
 
   @override
   ConsumerState<StoreFilterModal> createState() => _StoreFilterModalState();
@@ -81,8 +95,7 @@ class _StoreFilterModalState extends ConsumerState<StoreFilterModal>
         (u) => u.asData?.value?.memberStoreInfos ?? [],
       ),
     );
-    final selectedIds = ref.watch(homeStoreFilterControllerProvider);
-    final notifier = ref.read(homeStoreFilterControllerProvider.notifier);
+    final selectedIds = ref.watch(widget.selectedIds);
     final isAllSelected = selectedIds.length == storeInfos.length;
 
     return AnimatedBuilder(
@@ -143,7 +156,7 @@ class _StoreFilterModalState extends ConsumerState<StoreFilterModal>
                       if (storeInfos.isNotEmpty)
                         AppBarActionButton(
                           label: isAllSelected ? '전체 해제' : '전체 선택',
-                          onPressed: notifier.toggleAll,
+                          onPressed: widget.onToggleAll,
                           isRegularWeight: true,
                         ),
                     ],
@@ -181,7 +194,7 @@ class _StoreFilterModalState extends ConsumerState<StoreFilterModal>
                                       const EdgeInsetsDirectional.symmetric(
                                         horizontal: horizontalPadding,
                                       ),
-                                  onPressed: () => notifier.toggle(info.id),
+                                  onPressed: () => widget.onToggle(info.id),
                                   child: Row(
                                     children: [
                                       // 색상 도트
@@ -247,7 +260,12 @@ class _StoreFilterModalState extends ConsumerState<StoreFilterModal>
 }
 
 /// 점포 필터 모달 표시.
-Future<void> showStoreFilterModal(BuildContext context) {
+Future<void> showStoreFilterModal(
+  BuildContext context, {
+  required ProviderListenable<Set<String>> selectedIds,
+  required ValueChanged<String> onToggle,
+  required VoidCallback onToggleAll,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -256,8 +274,12 @@ Future<void> showStoreFilterModal(BuildContext context) {
     backgroundColor: Colors.transparent,
     barrierColor: modalBarrierColor,
     builder: (ctx) => LayoutBuilder(
-      builder: (_, constraints) =>
-          StoreFilterModal(maxAvailableHeight: constraints.maxHeight),
+      builder: (_, constraints) => StoreFilterModal(
+        maxAvailableHeight: constraints.maxHeight,
+        selectedIds: selectedIds,
+        onToggle: onToggle,
+        onToggleAll: onToggleAll,
+      ),
     ),
   );
 }

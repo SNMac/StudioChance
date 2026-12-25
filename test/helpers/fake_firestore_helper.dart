@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'dart:math';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 /// DataSource 계층 테스트용 [FakeFirebaseFirestore] 헬퍼
 ///
@@ -52,5 +55,53 @@ class FakeFirestoreHelper {
     final ms = DateTime.now().millisecondsSinceEpoch;
     final suffix = _random.nextInt(99999).toString().padLeft(5, '0');
     return '${ms}_$suffix';
+  }
+}
+
+/// 오프라인 기기처럼 동작하는 [FakeFirebaseFirestore]
+///
+/// 실제 SDK와 같이 트랜잭션은 `unavailable`로 실패하고, `set`·`update`·`delete`·`WriteBatch`는
+/// 실패하지 않고 기기에 남는다. [isOffline]을 켜기 전에는 평소처럼 동작하므로 먼저 데이터를 넣는다.
+class OfflineFakeFirestore extends FakeFirebaseFirestore {
+  bool isOffline = false;
+
+  @override
+  Future<T> runTransaction<T>(
+    TransactionHandler<T> transactionHandler, {
+    Duration timeout = const Duration(seconds: 30),
+    int maxAttempts = 5,
+  }) async {
+    if (isOffline) {
+      throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+    }
+    return super.runTransaction(
+      transactionHandler,
+      timeout: timeout,
+      maxAttempts: maxAttempts,
+    );
+  }
+
+  /// 오프라인에서 [write]가 [E]로 실패하고, 연결된 뒤 전송될 쓰기도 남기지 않는지 확인한다
+  Future<void> expectNotWrittenOffline<E extends Exception>(
+    Future<void> Function() write,
+  ) async {
+    final before = _storedDocuments();
+    isOffline = true;
+
+    await expectLater(write(), throwsA(isA<E>()));
+
+    expect(_storedDocuments(), before);
+  }
+
+  /// 저장된 문서 전체. [dump]에는 `doc()`으로 참조만 만든 빈 경로도 들어 있어 뺀다
+  Object? _storedDocuments() => _withoutEmptyMaps(jsonDecode(dump()));
+
+  static Object? _withoutEmptyMaps(Object? node) {
+    if (node is! Map) return node;
+    final entries = {
+      for (final MapEntry(:key, :value) in node.entries)
+        key: _withoutEmptyMaps(value),
+    }..removeWhere((_, value) => value == null);
+    return entries.isEmpty ? null : entries;
   }
 }

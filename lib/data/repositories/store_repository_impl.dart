@@ -249,7 +249,7 @@ class StoreRepositoryImpl implements StoreRepository {
         isPending: true,
       );
 
-      await _storeDataSource.requestJoinWithBatch(
+      await _storeDataSource.requestJoin(
         storeId,
         uid,
         memberInfo,

@@ -90,9 +90,9 @@ abstract class PriceSetting with _$PriceSetting {
 
   /// 요금 계산 내역. 인자는 [calculatePrice]와 같다.
   ///
-  /// 하루종일 예약은 날짜마다 그 날짜 요일 그룹의 하루종일 슬롯 요금을 받는다.
-  /// 시간 지정 예약은 예약 구간과 겹치는 모든 슬롯을 겹친 시간만큼 계산해 더하고,
-  /// 자정을 넘으면 날짜별로 나눠 각 날짜의 요일 그룹으로 계산한다.
+  /// 예약 구간과 겹치는 모든 슬롯을 겹친 시간만큼 계산해 더한다. 하루종일 예약은 날짜마다
+  /// 00:00~24:00을 예약한 것으로 보고, 시간 지정 예약이 자정을 넘으면 날짜별로 나눠 각 날짜의
+  /// 요일 그룹으로 계산한다.
   /// 요일 그룹이나 슬롯이 없는 날짜·시간대는 0원 항목([UnpricedRange])으로 남긴다.
   PriceBreakdown breakdownPrice({
     required DateTime start,
@@ -168,10 +168,12 @@ abstract class PriceSetting with _$PriceSetting {
   ) {
     final charges = <SlotCharge>[];
     for (final slot in group?.timeSlots ?? const <TimeSlot>[]) {
-      if (slot.isAllDay) continue;
+      final slotStart = slot.isAllDay ? 0 : slot.startTime;
       // 저장된 endTime 0은 하위 호환을 위해 하루의 끝으로 처리
-      final slotEnd = slot.endTime == 0 ? minutesPerDay : slot.endTime;
-      final overlapStart = max(startMinute, slot.startTime);
+      final slotEnd = slot.isAllDay || slot.endTime == 0
+          ? minutesPerDay
+          : slot.endTime;
+      final overlapStart = max(startMinute, slotStart);
       final overlapEnd = min(endMinute, slotEnd);
       if (overlapStart >= overlapEnd) continue;
       charges.add(_slotCharge(slot, overlapStart, overlapEnd, headCount));
@@ -200,28 +202,21 @@ abstract class PriceSetting with _$PriceSetting {
     );
   }
 
-  /// 하루종일 예약의 [date] 하루 내역. 하루종일 슬롯은 00:00~24:00 기준이다.
+  /// 하루종일 예약의 [date] 하루 내역.
   PricedDay _allDayOf(DateTime date, int headCount, {required bool isHoliday}) {
     final group = _dayGroupFor(date, isHoliday: isHoliday);
-    final slot = group?.timeSlots.where((s) => s.isAllDay).firstOrNull;
-    if (group == null || slot == null) {
-      return PricedDay(
-        date: date,
-        holidayRateApplied: _appliesHolidayRate(group, isHoliday: isHoliday),
-        items: const [
-          PriceItem.unpriced(startMinute: 0, endMinute: minutesPerDay),
-        ],
-      );
-    }
-    final headcount = _headcountCharge(
-      group.headcountRule,
-      headCount,
-      minutes: minutesPerDay,
-    );
+    final slots = _slotChargesOf(group, 0, minutesPerDay, headCount);
+    final headcount = group == null || slots.isEmpty
+        ? null
+        : _headcountCharge(
+            group.headcountRule,
+            headCount,
+            minutes: minutesPerDay,
+          );
     return PricedDay(
       date: date,
       holidayRateApplied: _appliesHolidayRate(group, isHoliday: isHoliday),
-      items: [_slotCharge(slot, 0, minutesPerDay, headCount), ?headcount],
+      items: [..._withUnpricedGaps(slots, 0, minutesPerDay), ?headcount],
     );
   }
 

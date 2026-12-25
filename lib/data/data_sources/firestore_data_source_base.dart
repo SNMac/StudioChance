@@ -24,6 +24,20 @@ abstract class FirestoreDataSourceBase {
   /// [code]: FirebaseException.code, 또는 비-Firebase 예외의 경우 `''`
   Exception mapFirebaseCode(String code, String message);
 
+  /// 서버에 닿을 때만 쓴다. 오프라인이면 아무것도 저장하지 않고 `unavailable`로 실패한다
+  ///
+  /// 오프라인에서는 조회만 할 수 있으므로 사용자가 저장·수정·삭제하는 쓰기는 모두 이것(읽기도
+  /// 필요하면 `runTransaction`)으로 한다. `set`·`update`·`delete`와 `WriteBatch`는 오프라인에서
+  /// 실패하지 않고 기기에 쌓여, 화면에는 저장된 것처럼 보이다가 연결되면 뒤늦게 전송된다.
+  Future<void> writeToServer(
+    FirebaseFirestore firestore,
+    void Function(Transaction tx) write,
+  ) => firestore.runTransaction(
+    (tx) async => write(tx),
+    // 기본값(5회)은 재시도 간격이 늘어나 오프라인이라고 알리기까지 8초쯤 걸린다
+    maxAttempts: 2,
+  );
+
   Exception handleFirestoreError(Object e, [StackTrace? stackTrace]) {
     logger.e(errorLogTag, error: e, stackTrace: stackTrace);
 

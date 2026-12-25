@@ -32,6 +32,7 @@ import 'package:studio_chance/presentation/onboarding/screens/onboarding_nicknam
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/sign_in/screens/sign_in_screen.dart';
 import 'package:studio_chance/presentation/splash/screens/splash_screen.dart';
+import 'package:studio_chance/presentation/stats/screens/stats_screen.dart';
 import 'package:studio_chance/router/auth_listenable.dart';
 import 'package:studio_chance/router/router_path.dart';
 
@@ -131,6 +132,14 @@ GoRoute _inviteCodeColorRoute() => GoRoute(
       );
     },
   ),
+);
+
+/// 예약 통계. 위젯 테스트도 이 라우트로 실제 화면을 연다
+GoRoute statsRoute() => GoRoute(
+  path: SCRoute.stats.path,
+  name: SCRoute.stats.name,
+  pageBuilder: (context, state) =>
+      _fadePage(state: state, child: const StatsScreen()),
 );
 
 /// 마이페이지와 그 아래 화면들. 위젯 테스트도 이 라우트로 실제 화면 이동을 확인한다
@@ -252,6 +261,9 @@ GoRouter goRouter(Ref ref) {
           ),
         ],
       ),
+
+      // 예약 통계
+      statsRoute(),
 
       // 마이페이지
       myPageRoute(),

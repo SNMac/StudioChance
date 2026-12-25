@@ -31,10 +31,11 @@ class UserRepositoryImpl implements UserRepository {
     try {
       var userModel = await _userDataSource.getUser(authInfo.uid);
       if (userModel != null) {
-        await _userDataSource.recordLogin(
-          userModel.id,
-          authProviders: authInfo.authProviders,
-        );
+        // 기다리지 않는다 — 오프라인에서는 연결될 때까지 끝나지 않아 앱이 스플래시에서 멈춘다.
+        // 쓰기는 Firestore가 기기에 보관했다가 연결되면 보내고, 실패는 DataSource가 로그로 남긴다
+        _userDataSource
+            .recordLogin(userModel.id, authProviders: authInfo.authProviders)
+            .ignore();
       } else {
         // 신규 유저
         final newUserModel = UserModel(

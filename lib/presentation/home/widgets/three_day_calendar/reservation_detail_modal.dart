@@ -53,7 +53,8 @@ import 'package:studio_chance/presentation/providers/reservation_ocr_controller.
 ///
 /// [fromStoreId]는 저장 전 예약이 있던 점포다. [updated]의 점포와 다르면 예약을 옮긴다.
 /// [applyCurrentPrice]가 true면 사용자가 '현재 요금 적용'을 눌렀다는 뜻이다.
-typedef ReservationSavedCallback = Future<void> Function(
+/// 저장에 성공했는지를 돌려준다. 실패를 사용자에게 알리는 것은 호출한 쪽이 한다.
+typedef ReservationSavedCallback = Future<bool> Function(
   Reservation updated, {
   required String fromStoreId,
   required bool applyCurrentPrice,
@@ -62,7 +63,7 @@ typedef ReservationSavedCallback = Future<void> Function(
 /// 예약 확인 모달 (읽기 전용 ↔ 편집 모드 인라인 전환).
 ///
 /// - 읽기 전용: 모든 필드 표시 전용, AppBar에 '편집' 버튼
-/// - 편집 모드: 필드 편집 가능, '완료' 탭 시 [onSaved] 콜백 후 읽기 전용 복귀
+/// - 편집 모드: 필드 편집 가능, '완료' 탭 시 [onSaved]가 성공하면 읽기 전용 복귀
 class ReservationDetailModal extends ConsumerStatefulWidget {
   const ReservationDetailModal({
     super.key,
@@ -81,7 +82,8 @@ class ReservationDetailModal extends ConsumerStatefulWidget {
 
   /// 삭제 확인 시 호출되는 콜백. 마지막으로 저장된 예약을 전달한다
   /// (모달을 연 채 점포를 옮겼다면 [reservation]과 점포가 다르다).
-  final ValueChanged<Reservation> onDeleted;
+  /// 삭제에 성공했는지를 돌려주며, 성공하면 모달을 닫는다.
+  final Future<bool> Function(Reservation) onDeleted;
 
   final double maxAvailableHeight;
 
@@ -102,6 +104,9 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     with SingleTickerProviderStateMixin, StoreEditLauncher {
   // ── 모드 상태 ─────────────────────────────────────────────────────────────
   bool _isEditing = false;
+
+  /// 저장·삭제 결과를 기다리는 중인지. 그동안 입력과 닫기를 막는다
+  bool _isSaving = false;
 
   // ── 시트 애니메이션 ───────────────────────────────────────────────────────
   late final AnimationController _sheetController;
@@ -660,7 +665,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     }
   }
 
-  void _onComplete() {
+  Future<void> _onComplete() async {
     FocusScope.of(context).unfocus();
     final calculatedPrice = _calculatedPrice;
     final priceAdjustment =
@@ -687,24 +692,29 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       spaceOptionId: _spaceOptionId,
       priceSetting: _effectivePriceSetting ?? _saved.priceSetting,
     );
+    setState(() => _isSaving = true);
+    final succeeded = await widget.onSaved(
+      updated,
+      fromStoreId: _saved.storeSummary.id,
+      applyCurrentPrice: _applyCurrentPrice,
+    );
+    if (!mounted) return;
+    if (!succeeded) {
+      // 오프라인 등으로 실패하면 고친 내용을 잃지 않도록 편집 모드에 머문다
+      setState(() => _isSaving = false);
+      return;
+    }
+
     // 방문 횟수는 저장이 끝난 뒤 다시 센다 — 점포를 옮긴 경우 저장 전에는 새 점포에 문서가 없어 0이 된다
-    widget
-        .onSaved(
-          updated,
-          fromStoreId: _saved.storeSummary.id,
-          applyCurrentPrice: _applyCurrentPrice,
-        )
-        .then((_) {
-          if (!mounted) return;
-          _loadReservationCount(
-            customerName: updated.customerName,
-            customerPhone: updated.customerPhone,
-          );
-        });
+    _loadReservationCount(
+      customerName: updated.customerName,
+      customerPhone: updated.customerPhone,
+    );
     _saved = updated;
     _applyCurrentPrice = false;
     _syncScrollPosition(toEdit: false);
     setState(() {
+      _isSaving = false;
       _isEditing = false;
       _isStartPickerOpen = false;
       _isEndPickerOpen = false;
@@ -727,13 +737,23 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
             child: const Text('삭제'),
             onPressed: () {
               Navigator.pop(ctx);
-              widget.onDeleted(_saved);
-              _dismissModal();
+              _delete();
             },
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _delete() async {
+    setState(() => _isSaving = true);
+    final succeeded = await widget.onDeleted(_saved);
+    if (!mounted) return;
+    if (succeeded) {
+      _dismissModal();
+    } else {
+      setState(() => _isSaving = false);
+    }
   }
 
   void _onAllDayChanged(bool value) {
@@ -796,59 +816,74 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       );
     });
 
-    return AnimatedBuilder(
-      animation: _sheetController,
-      builder: (ctx, child) => SizedBox(
-        height: widget.maxAvailableHeight * _sheetController.value,
-        child: child,
-      ),
-      child: Material(
-        color: context.systemGroupedBackground,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(modalTopCornerRadius),
+    return PopScope(
+      canPop: !_isSaving,
+      child: AnimatedBuilder(
+        animation: _sheetController,
+        builder: (ctx, child) => SizedBox(
+          height: widget.maxAvailableHeight * _sheetController.value,
+          child: child,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 그라버·앱바 영역 드래그 → 시트 높이 직접 제어.
-                // Listener(raw pointer)로 제스처 아레나 완전 우회.
-                Listener(
-                  behavior: HitTestBehavior.translucent,
-                  onPointerDown: (event) {
-                    _grabberDragStartSize = _sheetController.value;
-                    _grabberDragStartY = event.position.dy;
-                  },
-                  onPointerMove: (event) {
-                    if (_isEditing) return;
-                    final delta = -event.delta.dy / widget.maxAvailableHeight;
-                    _sheetController.value = (_sheetController.value + delta)
-                        .clamp(_kModalInitialSize, _kModalMaxSize);
-                  },
-                  onPointerUp: (event) {
-                    if (_isEditing) return;
-                    final totalDy = event.position.dy - _grabberDragStartY;
-                    if (totalDy.abs() < 10) return;
-                    if (totalDy > 30) {
-                      if (_grabberDragStartSize <= _kModalInitialSize + 0.05) {
-                        _dismissModal();
-                      } else {
+        child: Material(
+          color: context.systemGroupedBackground,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(modalTopCornerRadius),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 그라버·앱바 영역 드래그 → 시트 높이 직접 제어.
+                  // Listener(raw pointer)로 제스처 아레나 완전 우회.
+                  Listener(
+                    behavior: HitTestBehavior.translucent,
+                    onPointerDown: (event) {
+                      _grabberDragStartSize = _sheetController.value;
+                      _grabberDragStartY = event.position.dy;
+                    },
+                    onPointerMove: (event) {
+                      if (_isEditing) return;
+                      final delta = -event.delta.dy / widget.maxAvailableHeight;
+                      _sheetController.value = (_sheetController.value + delta)
+                          .clamp(_kModalInitialSize, _kModalMaxSize);
+                    },
+                    onPointerUp: (event) {
+                      if (_isEditing) return;
+                      final totalDy = event.position.dy - _grabberDragStartY;
+                      if (totalDy.abs() < 10) return;
+                      if (totalDy > 30) {
+                        if (_grabberDragStartSize <=
+                            _kModalInitialSize + 0.05) {
+                          _dismissModal();
+                        } else {
+                          _sheetController.animateTo(
+                            _kModalInitialSize,
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOut,
+                          );
+                        }
+                      } else if (totalDy < -30) {
                         _sheetController.animateTo(
-                          _kModalInitialSize,
+                          _kModalMaxSize,
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOut,
+                        );
+                      } else {
+                        const mid = (_kModalInitialSize + _kModalMaxSize) / 2;
+                        _sheetController.animateTo(
+                          _sheetController.value >= mid
+                              ? _kModalMaxSize
+                              : _kModalInitialSize,
                           duration: const Duration(milliseconds: 300),
                           curve: Curves.easeOut,
                         );
                       }
-                    } else if (totalDy < -30) {
-                      _sheetController.animateTo(
-                        _kModalMaxSize,
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOut,
-                      );
-                    } else {
+                    },
+                    onPointerCancel: (_) {
+                      if (_isEditing) return;
                       const mid = (_kModalInitialSize + _kModalMaxSize) / 2;
                       _sheetController.animateTo(
                         _sheetController.value >= mid
@@ -857,74 +892,63 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
                         duration: const Duration(milliseconds: 300),
                         curve: Curves.easeOut,
                       );
-                    }
-                  },
-                  onPointerCancel: (_) {
-                    if (_isEditing) return;
-                    const mid = (_kModalInitialSize + _kModalMaxSize) / 2;
-                    _sheetController.animateTo(
-                      _sheetController.value >= mid
-                          ? _kModalMaxSize
-                          : _kModalInitialSize,
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeOut,
-                    );
-                  },
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Opacity(
-                        opacity: _isEditing ? 0.0 : 1.0,
-                        child: const ModalGrabber(),
-                      ),
-                      ModalAppBar(
-                        title: _isEditing ? '예약 수정' : '예약 정보',
-                        leading: AppBarActionButton(
-                          label: _isEditing ? '취소' : '닫기',
-                          isRegularWeight: true,
-                          onPressed: _onCancelPressed,
+                    },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Opacity(
+                          opacity: _isEditing ? 0.0 : 1.0,
+                          child: const ModalGrabber(),
                         ),
-                        actions: [
-                          if (_isEditing)
-                            AppBarActionButton(
-                              label: '완료',
-                              onPressed: _isValid ? _onComplete : null,
-                            )
-                          else if (_canEdit)
-                            AppBarActionButton(
-                              label: '편집',
-                              onPressed: () {
-                                _sheetController.animateTo(
-                                  _kModalMaxSize,
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeOut,
-                                );
-                                _syncScrollPosition(toEdit: true);
-                                setState(() => _isEditing = true);
-                              },
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    // 편집 모드에서 키보드 높이만큼 스크롤 뷰포트를 줄여
-                    // ensureVisible이 키보드 위로 필드를 정확히 스크롤하게 함
-                    padding: EdgeInsets.only(
-                      bottom: _isEditing
-                          ? MediaQuery.of(context).viewInsets.bottom
-                          : 0,
+                        ModalAppBar(
+                          title: _isEditing ? '예약 수정' : '예약 정보',
+                          leading: AppBarActionButton(
+                            label: _isEditing ? '취소' : '닫기',
+                            isRegularWeight: true,
+                            onPressed: _onCancelPressed,
+                          ),
+                          actions: [
+                            if (_isEditing)
+                              AppBarActionButton(
+                                label: '완료',
+                                onPressed: _isValid ? _onComplete : null,
+                              )
+                            else if (_canEdit)
+                              AppBarActionButton(
+                                label: '편집',
+                                onPressed: () {
+                                  _sheetController.animateTo(
+                                    _kModalMaxSize,
+                                    duration: const Duration(milliseconds: 300),
+                                    curve: Curves.easeOut,
+                                  );
+                                  _syncScrollPosition(toEdit: true);
+                                  setState(() => _isEditing = true);
+                                },
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
-                    child: _buildScrollArea(textTheme),
                   ),
-                ),
-              ],
-            ),
-            LoadingOverlay(isLoading: showStoreEditOverlay),
-          ],
+                  Expanded(
+                    child: Padding(
+                      // 편집 모드에서 키보드 높이만큼 스크롤 뷰포트를 줄여
+                      // ensureVisible이 키보드 위로 필드를 정확히 스크롤하게 함
+                      padding: EdgeInsets.only(
+                        bottom: _isEditing
+                            ? MediaQuery.of(context).viewInsets.bottom
+                            : 0,
+                      ),
+                      child: _buildScrollArea(textTheme),
+                    ),
+                  ),
+                ],
+              ),
+              LoadingOverlay(isLoading: showStoreEditOverlay || _isSaving),
+            ],
+          ),
         ),
       ),
     );
@@ -1553,7 +1577,7 @@ Future<void> showReservationDetailModal(
   List<StoreSummary>? availableStores,
   List<SpaceOption>? initialSpaceOptions,
   required ReservationSavedCallback onSaved,
-  required ValueChanged<Reservation> onDeleted,
+  required Future<bool> Function(Reservation) onDeleted,
 }) {
   return showModalBottomSheet<void>(
     context: context,
