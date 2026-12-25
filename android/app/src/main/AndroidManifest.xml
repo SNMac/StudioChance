@@ -7,11 +7,13 @@
         android:name="${applicationName}"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher">
+        <!-- Flutter 템플릿의 android:taskAffinity=""를 넣지 않는다.
+             넣으면 브라우저로 인증하는 Apple 로그인·연동이 끝나도 앱으로 돌아오지 않고 브라우저에 머문다
+             (firebase/firebase-android-sdk#6403) -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
