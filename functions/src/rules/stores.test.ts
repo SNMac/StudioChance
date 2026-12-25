@@ -671,6 +671,48 @@ test('ADMIN 역할로 가입 신청하면 거부된다', async () => {
   );
 });
 
+test('뷰어 역할로 가입 신청할 수 있다', async () => {
+  const db = env.authenticatedContext('applicant1').firestore();
+  await assertSucceeds(
+    updateDoc(doc(db, 'stores/s1'), {
+      'waitingMemberById.applicant1': { role: 'VIEWER' },
+      updatedAt: new Date(),
+    }),
+  );
+});
+
+// 앱이 읽지 못하는 값이 하나라도 있으면 점포 문서 전체를 읽지 못해, 그 점포의 모든 멤버가
+// 점포를 열 수 없다
+for (const [description, value] of [
+  ['없는 역할', { role: 'OWNER' }],
+  ['역할 없음', { role: 'NONE' }],
+  ['문자열이 아닌 역할', { role: 1 }],
+  ['role이 없는 값', {}],
+  ['맵이 아닌 값', 'STAFF'],
+  ['다른 필드를 더한 값', { role: 'STAFF', memo: '추가' }],
+] as const) {
+  test(`스태프·뷰어가 아닌 값으로 가입 신청하면 거부된다: ${description}`, async () => {
+    const db = env.authenticatedContext('applicant1').firestore();
+    await assertFails(
+      updateDoc(doc(db, 'stores/s1'), {
+        'waitingMemberById.applicant1': value,
+        updatedAt: new Date(),
+      }),
+    );
+  });
+}
+
+test('승인 대기자도 자기 신청을 스태프·뷰어가 아닌 값으로 바꾸지 못한다', async () => {
+  await seedWaiting('pending1', 'STAFF');
+  const db = env.authenticatedContext('pending1').firestore();
+  await assertFails(
+    updateDoc(doc(db, 'stores/s1'), {
+      'waitingMemberById.pending1': { role: 'OWNER' },
+      updatedAt: new Date(),
+    }),
+  );
+});
+
 test('이미 멤버인 사람은 가입 신청을 추가하지 못한다', async () => {
   const db = env.authenticatedContext('staff1').firestore();
   await assertFails(

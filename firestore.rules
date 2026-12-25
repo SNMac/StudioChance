@@ -285,14 +285,16 @@ service cloud.firestore {
       // isAdmin()은 이미 memberById에 속한 사용자만 통과하므로 별도 규칙이 필요하다.
       // - waitingMemberById/updatedAt 외 필드는 건드릴 수 없음
       // - waitingMemberById 안에서도 본인(request.auth.uid) 항목만 바꿀 수 있음
-      // - 신청 항목이 남는다면(추가) ADMIN 역할일 수 없고, 이미 멤버인 사람은 신청할 수 없음.
+      // - 신청 항목이 남는다면(추가) 스태프나 뷰어 역할 하나뿐이어야 하고, 이미 멤버인 사람은
+      //   신청할 수 없음. 앱이 읽지 못하는 역할이 들어가면 그 점포의 모든 멤버가 점포를 열 수 없다.
       //   삭제 예정 점포에는 신청할 수 없다. 항목이 사라지는 신청 취소는 그대로 허용한다
       allow update: if request.auth != null
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['waitingMemberById', 'updatedAt'])
           && resource.data.waitingMemberById.diff(request.resource.data.waitingMemberById)
               .affectedKeys().hasOnly([request.auth.uid])
           && (!(request.auth.uid in request.resource.data.waitingMemberById)
-              || (request.resource.data.waitingMemberById[request.auth.uid].role != 'ADMIN'
+              || (request.resource.data.waitingMemberById[request.auth.uid]
+                      in [{'role': 'STAFF'}, {'role': 'VIEWER'}]
                   && !(request.auth.uid in resource.data.memberById)
                   && !scheduledForDeletion()));
 
