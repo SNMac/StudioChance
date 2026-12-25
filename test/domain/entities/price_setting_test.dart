@@ -275,8 +275,23 @@ void main() {
       expect(result, 0);
     });
 
-    test('isAllDay 슬롯은 시간 지정 계산 시 skip', () {
-      // isAllDay=true 슬롯만 있는 설정 → isAllDay=false 예약 시 매칭 없음
+    test('하루종일 시간대는 시간 지정 예약에 이용한 시간만큼 적용된다', () {
+      // 입력 폼은 하루종일을 켜도 숨긴 시작·종료 시간(06:00~18:00)을 그대로 저장한다
+      final setting = _makeWeekdaySetting(
+        price: 9000,
+        isAllDay: true,
+        startTime: 360,
+        endTime: 1080,
+      );
+      final result = setting.calculatePrice(
+        start: DateTime(2026, 5, 18, 17, 0),
+        end: DateTime(2026, 5, 18, 20, 0),
+        headCount: 1,
+      );
+      expect(result, 27000); // 9,000 × 3시간
+    });
+
+    test('하루종일 시간대가 1회 요금이면 시간 지정 예약도 이용 시간과 관계없이 한 번 받는다', () {
       final setting = _makeWeekdaySetting(
         price: 100000,
         isHourly: false,
@@ -286,9 +301,8 @@ void main() {
         start: DateTime(2026, 5, 18, 10, 0),
         end: DateTime(2026, 5, 18, 12, 0),
         headCount: 1,
-        isAllDay: false,
       );
-      expect(result, 0);
+      expect(result, 100000);
     });
   });
 
@@ -466,12 +480,11 @@ void main() {
       expect(result, 130000); // 50,000 + 80,000
     });
 
-    test('isAllDay 슬롯 없음 → 0 반환', () {
-      // isAllDay=false 슬롯만 있는 설정에서 isAllDay=true 예약
+    test('하루종일 시간대가 없으면 시간대별 요금을 시간만큼 받는다', () {
       final setting = _makeWeekdaySetting(
         price: 10000,
-        isHourly: true,
-        isAllDay: false,
+        startTime: 540, // 09:00
+        endTime: 1080, // 18:00
       );
       final result = setting.calculatePrice(
         start: DateTime(2026, 5, 18),
@@ -479,7 +492,7 @@ void main() {
         headCount: 1,
         isAllDay: true,
       );
-      expect(result, 0);
+      expect(result, 90000); // 10,000 × 9시간
     });
 
     test('다일, HeadcountRule이 날짜별 DayGroup에서 각각 적용됨', () {

@@ -311,6 +311,104 @@ void main() {
       ]);
       expect(breakdown.total, 200000);
     });
+
+    test('시간대별 요금만 있으면 하루의 모든 시간대를 더하고 빈 시간은 0원으로 남긴다', () {
+      TimeSlot slot(int startTime, int endTime, int price) => TimeSlot(
+        isAllDay: false,
+        startTime: startTime,
+        endTime: endTime,
+        price: price,
+        isHourly: true,
+        isPerPerson: false,
+      );
+      final setting = _setting(
+        [Weekday.friday],
+        [slot(360, 720, 6000), slot(720, 960, 7000), slot(960, 0, 8000)],
+        rule: const HeadcountRule(
+          headcountBase: 5,
+          headcountExtraPrice: 2000,
+          isHeadcountHourly: true,
+          isHeadcountPerPerson: true,
+        ),
+      );
+
+      final breakdown = setting.breakdownPrice(
+        start: DateTime(2026, 10, 9), // 금요일
+        end: DateTime(2026, 10, 10),
+        headCount: 6,
+        isAllDay: true,
+      );
+
+      expect(
+        breakdown.days.single.items.map((i) => (i.runtimeType, i.amount)),
+        [
+          (UnpricedRange, 0), // 00:00~06:00
+          (SlotCharge, 36000), // 6,000 × 6시간
+          (SlotCharge, 28000), // 7,000 × 4시간
+          (SlotCharge, 64000), // 8,000 × 8시간
+          (HeadcountCharge, 48000), // 2,000 × 1명 × 24시간
+        ],
+      );
+      expect(breakdown.total, 176000);
+    });
+  });
+
+  test('breakdownPrice — 하루종일 시간대만 있는 날도 시간 지정 예약의 시간대로 내역을 남긴다', () {
+    final setting = PriceSetting(
+      dayGroups: [
+        const DayGroup(
+          days: [Weekday.friday],
+          headcountRule: _noExtra,
+          timeSlots: [
+            TimeSlot(
+              isAllDay: false,
+              startTime: 960,
+              endTime: 1440,
+              price: 8000,
+              isHourly: true,
+              isPerPerson: false,
+            ),
+          ],
+        ),
+        const DayGroup(
+          days: [Weekday.saturday, Weekday.sunday, Weekday.holiday],
+          headcountRule: _noExtra,
+          timeSlots: [
+            TimeSlot(
+              isAllDay: true,
+              startTime: 360,
+              endTime: 1080,
+              price: 9000,
+              isHourly: true,
+              isPerPerson: false,
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final breakdown = setting.breakdownPrice(
+      start: DateTime(2026, 10, 16, 22), // 금요일 밤
+      end: DateTime(2026, 10, 17, 2), // 토요일 새벽
+      headCount: 1,
+    );
+
+    expect(breakdown.days.map((d) => d.items.single), const [
+      PriceItem.slot(
+        startMinute: 1320,
+        endMinute: 1440,
+        unitPrice: 8000,
+        isHourly: true,
+        amount: 16000,
+      ),
+      PriceItem.slot(
+        startMinute: 0,
+        endMinute: 120,
+        unitPrice: 9000,
+        isHourly: true,
+        amount: 18000,
+      ),
+    ]);
   });
 
   group('breakdownPrice — 공휴일 요금 적용 여부', () {
