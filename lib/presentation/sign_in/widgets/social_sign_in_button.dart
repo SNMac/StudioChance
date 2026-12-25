@@ -1,26 +1,25 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 class SocialSignInButton extends StatelessWidget {
   final VoidCallback onPressed;
-  final String iconPath;
+
+  /// 여백을 포함해 48×48로 그린 로고
+  final Widget logo;
   final String label;
   final String? fontFamily;
   final Color backgroundColor;
   final Color textColor;
   final Color? borderColor;
-  final Color? logoColor;
 
   const SocialSignInButton({
     super.key,
     required this.onPressed,
-    required this.iconPath,
+    required this.logo,
     required this.label,
     this.fontFamily,
     required this.backgroundColor,
     required this.textColor,
     this.borderColor,
-    this.logoColor,
   });
 
   @override
@@ -41,14 +40,7 @@ class SocialSignInButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SvgPicture.asset(
-              iconPath,
-              width: 48,
-              height: 48,
-              colorFilter: logoColor != null
-                  ? ColorFilter.mode(logoColor!, BlendMode.srcIn)
-                  : null,
-            ),
+            logo,
             Text(
               label,
               style: TextStyle(

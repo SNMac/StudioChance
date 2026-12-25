@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:studio_chance/common/exceptions/app_exception.dart';
 import 'package:studio_chance/presentation/colors.dart';
@@ -95,7 +96,12 @@ class SignInScreen extends ConsumerWidget {
                     // Google 로그인 버튼
                     SocialSignInButton(
                       onPressed: onGoogleButtonTapped,
-                      iconPath: 'assets/images/logos/google_logo.svg',
+                      // 공식 로고의 원뿔형 그라데이션을 flutter_svg가 그리지 못해 PNG를 쓴다
+                      logo: Image.asset(
+                        'assets/images/logos/google_logo.png',
+                        width: 48,
+                        height: 48,
+                      ),
                       label: 'Google로 로그인',
                       fontFamily: 'GoogleSans',
                       backgroundColor: isDarkMode
@@ -112,15 +118,22 @@ class SignInScreen extends ConsumerWidget {
                     // Apple 로그인 버튼
                     SocialSignInButton(
                       onPressed: onAppleButtonTapped,
-                      iconPath: 'assets/images/logos/apple_logo.svg',
+                      logo: SvgPicture.asset(
+                        'assets/images/logos/apple_logo.svg',
+                        width: 48,
+                        height: 48,
+                        colorFilter: ColorFilter.mode(
+                          isDarkMode
+                              ? appleSignInTextDarkColor
+                              : appleSignInTextColor,
+                          BlendMode.srcIn,
+                        ),
+                      ),
                       label: 'Apple로 로그인',
                       backgroundColor: isDarkMode
                           ? appleSignInBackgroundDarkColor
                           : appleSignInBackgroundColor,
                       textColor: isDarkMode
-                          ? appleSignInTextDarkColor
-                          : appleSignInTextColor,
-                      logoColor: isDarkMode
                           ? appleSignInTextDarkColor
                           : appleSignInTextColor,
                     ),

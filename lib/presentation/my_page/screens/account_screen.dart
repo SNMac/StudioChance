@@ -249,7 +249,7 @@ class _ProviderLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 로고 파일은 로그인 버튼용이라 56 중 가운데 24만 그림이고 나머지는 여백이다.
+    // 로고 파일은 로그인 버튼용이라 48로 그리면 가운데 20만 그림이고 나머지는 여백이다.
     // 여백이 제목을 밀지 않게 그림 크기만 자리를 차지하게 한다
     const imageSize = 48.0;
     const logoSize = 20.0;
@@ -260,8 +260,8 @@ class _ProviderLogo extends StatelessWidget {
         maxWidth: imageSize,
         maxHeight: imageSize,
         child: switch (provider) {
-          SocialProvider.google => SvgPicture.asset(
-            'assets/images/logos/google_logo.svg',
+          SocialProvider.google => Image.asset(
+            'assets/images/logos/google_logo.png',
             width: imageSize,
             height: imageSize,
           ),
