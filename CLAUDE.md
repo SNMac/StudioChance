@@ -181,7 +181,8 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 ## 공휴일 달력
 
 - 설계: `docs/adr/0001`(Functions 동기화) · `0002`(예측 공휴일, 연도째 교체) · `0003`(공휴일 스냅샷)
-- **`syncHolidays`** (`functions/src/holidays/`): 매일 04:00 KST. 연도는 KST로 계산
+- **`syncHolidays`** (`functions/src/holidays/`): 매일 04:00 KST(dev는 04:10). 연도는 KST로 계산
+  - 공식 공휴일을 받지 못한 연도가 있으면 나머지를 저장한 뒤 실패로 끝내고, Cloud Scheduler가 20분 뒤부터 최대 5번 다시 실행한다. 간격을 15분 아래로 줄이지 않는다 (이유는 `sync_holidays.ts` 주석)
   - 공식: 특일 정보 API `getRestDeInfo` 작년\~+2년, 월 단위 12회 호출. 한 달이라도 실패하면 그 연도는 건너뛴다
   - 예측: 올해\~2050년 중 공식이 없는 연도. `korean-lunar-calendar`가 2050년까지만 지원해 그 이후는 문서가 없다 (해가 지날수록 범위가 줄어든다 — ADR-0002)
     — 중국 음력 라이브러리(`lunar-javascript` 등)는 설날이 하루 어긋나는 해가 있어 쓰면 안 된다
