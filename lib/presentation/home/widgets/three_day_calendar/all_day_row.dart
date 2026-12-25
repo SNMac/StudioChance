@@ -143,9 +143,9 @@ class _AllDayCellState extends State<AllDayCell> {
             ),
           ),
         if (showsMoreRow)
-          _Slot(
+          _MoreRow(
+            count: sortedEvents.length - cellCount,
             onTap: () => _onGroupTap(sortedEvents),
-            child: _MoreRow(count: sortedEvents.length - cellCount),
           ),
       ],
     );
@@ -177,21 +177,28 @@ class _Slot extends StatelessWidget {
 
 /// 펼침 상태에서 최대 칸 수를 넘은 나머지를 안내하는 행. 탭하면 목록 모달.
 class _MoreRow extends StatelessWidget {
-  const _MoreRow({required this.count});
+  const _MoreRow({required this.count, required this.onTap});
 
   final int count;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 4),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: allDayMoreRowHeight,
+        // 위로 붙여야 바로 위 예약에 이어지는 안내로 보인다
+        alignment: AlignmentDirectional.topStart,
+        padding: const EdgeInsetsDirectional.only(start: 5, top: 1),
         child: Text(
           '+$count건 더보기',
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
             color: context.secondaryLabel,
             fontWeight: FontWeight.w600,
+            // 줄 높이의 위 여백을 없애 예약 셀끼리의 간격과 비슷하게 맞춘다
+            height: 1.0,
           ),
         ),
       ),

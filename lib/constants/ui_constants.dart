@@ -43,6 +43,9 @@ const Duration allDayExpandDuration = Duration(milliseconds: 200);
 /// 종일 행을 펼쳤을 때 세로로 쌓을 수 있는 최대 칸 수.
 /// 초과분은 마지막 칸의 "+N건 더보기" 행으로 접힌다.
 const int allDayMaxStackCount = 3;
+
+/// "+N건 더보기" 행 높이. 행 전체가 터치 영역이라 글자 높이만큼 줄이지 않는다.
+const double allDayMoreRowHeight = 24.0;
 const double allDayOverflowBadgeHeight = 14.0;
 
 /// 종일 셀 초과 배지가 차지하는 가로 공간 — ReservationCell 콘텐츠가 배지와
