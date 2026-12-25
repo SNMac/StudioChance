@@ -506,6 +506,50 @@ test('ADMIN은 승인 대기자를 STAFF로 승인할 수 있다', async () => {
   );
 });
 
+test('ADMIN도 가입 신청하지 않은 사용자를 멤버로 추가하지 못한다', async () => {
+  const ref = doc(env.authenticatedContext('admin1').firestore(), 'stores/s1');
+  await assertFails(updateDoc(ref, { 'memberById.outsider': { role: 'STAFF' } }));
+  // 관리자 수를 1명으로 맞춰도 마찬가지다
+  await assertFails(
+    updateDoc(ref, {
+      'memberById.admin1.role': 'STAFF',
+      'memberById.outsider': { role: 'ADMIN' },
+    }),
+  );
+});
+
+test('ADMIN은 승인 대기 명단에 다른 사용자를 넣지 못한다', async () => {
+  // 넣을 수 있으면 이어서 승인해 신청하지 않은 사용자를 멤버로 만들 수 있다
+  const ref = doc(env.authenticatedContext('admin1').firestore(), 'stores/s1');
+  await assertFails(updateDoc(ref, { 'waitingMemberById.outsider': { role: 'STAFF' } }));
+  await assertFails(
+    updateDoc(ref, {
+      'waitingMemberById.outsider': { role: 'STAFF' },
+      'memberById.outsider': { role: 'STAFF' },
+    }),
+  );
+});
+
+test('승인 대기자가 있는 점포는 만들지 못한다', async () => {
+  const db = env.authenticatedContext('creator').firestore();
+  await assertFails(
+    setDoc(doc(db, 'stores/with-waiting'), {
+      name: '새 점포',
+      memberById: { creator: { role: 'ADMIN' } },
+      waitingMemberById: { outsider: { role: 'STAFF' } },
+    }),
+  );
+});
+
+test('승인 대기 명단 필드가 없는 점포도 ADMIN이 수정할 수 있다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'stores/s1'), { waitingMemberById: deleteField() });
+  });
+  const ref = doc(env.authenticatedContext('admin1').firestore(), 'stores/s1');
+  await assertSucceeds(updateDoc(ref, { name: '바뀐 이름' }));
+  await assertFails(updateDoc(ref, { 'memberById.outsider': { role: 'STAFF' } }));
+});
+
 test('ADMIN으로 승인하면 관리자가 2명이 되어 거부된다', async () => {
   await seedWaiting('pending1', 'STAFF');
   const db = env.authenticatedContext('admin1').firestore();
