@@ -76,28 +76,13 @@ class UserRepositoryImpl implements UserRepository {
   }
 
   @override
-  Future<Either<Exception, User?>> getUser(String uid) async {
-    try {
-      final userModel = await _userDataSource.getUser(uid);
-      if (userModel == null) return right(null);
-
-      return right(userModel.toEntity());
-    } catch (e) {
-      _logger.e('getUser 실패');
-      return left(toException(e));
-    }
-  }
-
-  @override
   Future<Either<Exception, void>> updateUser({
     required String uid,
-    String? email,
     String? nickname,
   }) async {
     try {
       final Map<String, dynamic> updates = {};
 
-      if (email != null) updates['email'] = email;
       if (nickname != null) updates['nickname'] = nickname;
 
       if (updates.isEmpty) return right(null);

@@ -5,8 +5,8 @@
 - **Firestore 경로**: `stores/{storeId}/reservations/{reservationId}` (서브컬렉션)
 - `platform: ReservationPlatform` enum (`lib/common/enums/reservation_platform.dart`)
 - `paymentMethod: PaymentMethod` enum (`lib/common/enums/payment_method.dart`)
-- Repository 조회 시 `currentUid` 필요 — StoreSummary의 color를 user의 `storeById[storeId].color`에서 조회
-- color 폴백: `StoreColor.red` (currentUser가 storeById에 해당 점포 없을 때)
+- Repository 조회 시 `currentUid` 필요 — StoreSummary의 이름·별명·색상을 본인의 점포 항목 `users/{currentUid}/storeInfos/{storeId}`에서 조회 (ADR-0009)
+- color 폴백: `StoreColor.red` (currentUser에게 그 점포 항목이 없을 때)
 
 ## 점포 이동
 

@@ -5,7 +5,6 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { findStoreByInviteCode } from './find_store_by_invite_code.js';
 import {
   adminUidOf,
-  displayNameOf,
   evaluateInviteStore,
   isValidInviteCode,
 } from './invite_code.js';
@@ -116,11 +115,9 @@ export const lookupInviteCode = onCall<{ code?: unknown }, Promise<LookupResult>
 );
 
 /**
- * 대표 관리자 표시 이름. 찾지 못하면 빈 문자열을 반환한다.
+ * 대표 관리자의 닉네임. 찾지 못하면 빈 문자열을 반환한다.
  *
- * nickname을 우선하는 것은 앱의 다른 멤버 표시 경로와 같은 규칙이다
- * (pending_member_modal, 가입 신청 푸시 알림). 기존 점포 확인 화면만
- * name 단독을 써 왔는데, 그쪽이 예외였다.
+ * 소셜 계정 이름은 본인만 읽는 정보라 쓰지 않는다 (ADR-0009).
  *
  * users 문서 조회 실패는 표시용 필드 하나 때문에 조회 전체를 죽이지 않도록
  * 흡수하고 빈 문자열로 대체한다.
@@ -131,7 +128,7 @@ async function resolveAdminName(memberById: unknown): Promise<string> {
 
   try {
     const adminDoc = await getFirestore().doc(`users/${adminUid}`).get();
-    return displayNameOf(adminDoc.get('nickname'), adminDoc.get('name'));
+    return (adminDoc.get('nickname') as string | null | undefined) ?? '';
   } catch (error) {
     logger.warn('관리자 표시 이름 조회 실패', { adminUid, error });
     return '';

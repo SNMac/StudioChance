@@ -17,6 +17,7 @@ import {
   STORE_RESTORED_TYPE,
 } from '../notifications/membership_change.js';
 import { ANDROID_CHANNEL_ID } from '../notifications/fid_message.js';
+import { USER_STORE_INFOS_COLLECTION } from '../stores/cascade_store_delete.js';
 import { STORE_SOFT_DELETE_DAYS } from '../stores/store_deletion.js';
 
 /**
@@ -92,6 +93,20 @@ test('기기 등록 컬렉션 이름이 Functions·앱·Rules에서 같다', () 
 
   assert.equal(dartCollection, FCM_INSTALLATIONS_COLLECTION);
   assert.equal(rulesCollection, FCM_INSTALLATIONS_COLLECTION);
+});
+
+test('사용자의 점포 항목 컬렉션 이름이 Functions·앱·Rules에서 같다', () => {
+  const dartCollection = capture(
+    read('lib/constants/data_constants.dart'),
+    /const String userStoreInfosCollection = '(\w+)';/,
+    'userStoreInfosCollection',
+  );
+
+  assert.equal(dartCollection, USER_STORE_INFOS_COLLECTION);
+  assert.ok(
+    read('firestore.rules').includes(`match /${USER_STORE_INFOS_COLLECTION}/{storeId} {`),
+    'firestore.rules에 점포 항목 규칙이 없다',
+  );
 });
 
 test('초대 코드 유효 시간이 Functions와 앱에서 같다', () => {

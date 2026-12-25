@@ -39,7 +39,7 @@ final class SignOutControllerProvider
   SignOutController create() => SignOutController();
 }
 
-String _$signOutControllerHash() => r'f68cf533a5c679724e582921dbc54547bdbe1663';
+String _$signOutControllerHash() => r'b0d1b402587bfe5470c90361090e9475b65cd177';
 
 /// 로그아웃 액션을 UseCase에 위임한다.
 /// (CLAUDE.md "Presentation → Domain 접근 규칙")

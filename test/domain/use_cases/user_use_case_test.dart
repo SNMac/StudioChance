@@ -30,7 +30,6 @@ void main() {
       when(
         () => mockRepo.updateUser(
           uid: any(named: 'uid'),
-          email: any(named: 'email'),
           nickname: any(named: 'nickname'),
         ),
       ).thenAnswer((_) async => right(null));
@@ -41,13 +40,8 @@ void main() {
       );
 
       expectRight(result);
-      verify(
-        () => mockRepo.updateUser(
-          uid: fakeUser.id,
-          email: null,
-          nickname: '새닉네임',
-        ),
-      ).called(1);
+      verify(() => mockRepo.updateUser(uid: fakeUser.id, nickname: '새닉네임'))
+          .called(1);
     });
   });
 

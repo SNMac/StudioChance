@@ -506,6 +506,59 @@ test('ADMIN은 승인 대기자를 STAFF로 승인할 수 있다', async () => {
   );
 });
 
+test('ADMIN도 가입 신청하지 않은 사용자를 멤버로 추가하지 못한다', async () => {
+  const ref = doc(env.authenticatedContext('admin1').firestore(), 'stores/s1');
+  await assertFails(updateDoc(ref, { 'memberById.outsider': { role: 'STAFF' } }));
+  // 관리자 수를 1명으로 맞춰도 마찬가지다
+  await assertFails(
+    updateDoc(ref, {
+      'memberById.admin1.role': 'STAFF',
+      'memberById.outsider': { role: 'ADMIN' },
+    }),
+  );
+});
+
+test('ADMIN은 승인 대기 명단에 다른 사용자를 넣지 못한다', async () => {
+  // 넣을 수 있으면 이어서 승인해 신청하지 않은 사용자를 멤버로 만들 수 있다
+  const ref = doc(env.authenticatedContext('admin1').firestore(), 'stores/s1');
+  await assertFails(updateDoc(ref, { 'waitingMemberById.outsider': { role: 'STAFF' } }));
+  await assertFails(
+    updateDoc(ref, {
+      'waitingMemberById.outsider': { role: 'STAFF' },
+      'memberById.outsider': { role: 'STAFF' },
+    }),
+  );
+});
+
+test('승인 대기자가 있는 점포는 만들지 못한다', async () => {
+  const db = env.authenticatedContext('creator').firestore();
+  await assertFails(
+    setDoc(doc(db, 'stores/with-waiting'), {
+      name: '새 점포',
+      memberById: { creator: { role: 'ADMIN' } },
+      waitingMemberById: { outsider: { role: 'STAFF' } },
+    }),
+  );
+});
+
+test('승인 대기 명단 필드가 없는 점포도 ADMIN이 수정할 수 있다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'stores/s1'), { waitingMemberById: deleteField() });
+  });
+  const ref = doc(env.authenticatedContext('admin1').firestore(), 'stores/s1');
+  await assertSucceeds(updateDoc(ref, { name: '바뀐 이름' }));
+  await assertFails(updateDoc(ref, { 'memberById.outsider': { role: 'STAFF' } }));
+});
+
+test('승인하면서 승인 대기 항목을 남기면 거부된다', async () => {
+  // 남으면 멤버에서 빠진 뒤에도 새 신청 없이 다시 넣을 수 있고, 본인은 점포에서 나가지 못한다
+  await seedWaiting('pending1', 'STAFF');
+  const db = env.authenticatedContext('admin1').firestore();
+  await assertFails(
+    updateDoc(doc(db, 'stores/s1'), { 'memberById.pending1': { role: 'STAFF' } }),
+  );
+});
+
 test('ADMIN으로 승인하면 관리자가 2명이 되어 거부된다', async () => {
   await seedWaiting('pending1', 'STAFF');
   const db = env.authenticatedContext('admin1').firestore();
@@ -578,6 +631,22 @@ test('위임 후 이전 관리자는 더 이상 점포를 수정하지 못한다
   await assertSucceeds(updateDoc(doc(newAdminDb, 'stores/s1'), { name: '새 이름' }));
 });
 
+test('위임하면서 이전 관리자를 관리자 수에 세지 않는 모양으로 남기면 거부된다', async () => {
+  const ref = doc(env.authenticatedContext('admin1').firestore(), 'stores/s1');
+  await assertFails(
+    updateDoc(ref, {
+      'memberById.admin1': { role: 'ADMIN', extra: 1 },
+      'memberById.staff1.role': 'ADMIN',
+    }),
+  );
+});
+
+test('멤버 값에 다른 필드나 없는 역할을 쓰면 거부된다', async () => {
+  const ref = doc(env.authenticatedContext('admin1').firestore(), 'stores/s1');
+  await assertFails(updateDoc(ref, { 'memberById.staff1': { role: 'STAFF', extra: 1 } }));
+  await assertFails(updateDoc(ref, { 'memberById.staff1': { role: 'OWNER' } }));
+});
+
 test('관리자 수 판정은 멤버 값이 {role} 하나라는 전제에 기댄다 (ADR-0004 전제 고정)', async () => {
   // 값에 필드가 늘면 {'role': 'ADMIN'}과 일치하지 않아 관리자 0명으로 세진다.
   // 이 테스트가 깨지면 Rules의 관리자 수 식을 함께 고쳐야 한다
@@ -597,6 +666,48 @@ test('ADMIN 역할로 가입 신청하면 거부된다', async () => {
   await assertFails(
     updateDoc(doc(db, 'stores/s1'), {
       'waitingMemberById.applicant1': { role: 'ADMIN' },
+      updatedAt: new Date(),
+    }),
+  );
+});
+
+test('뷰어 역할로 가입 신청할 수 있다', async () => {
+  const db = env.authenticatedContext('applicant1').firestore();
+  await assertSucceeds(
+    updateDoc(doc(db, 'stores/s1'), {
+      'waitingMemberById.applicant1': { role: 'VIEWER' },
+      updatedAt: new Date(),
+    }),
+  );
+});
+
+// 앱이 읽지 못하는 값이 하나라도 있으면 점포 문서 전체를 읽지 못해, 그 점포의 모든 멤버가
+// 점포를 열 수 없다
+for (const [description, value] of [
+  ['없는 역할', { role: 'OWNER' }],
+  ['역할 없음', { role: 'NONE' }],
+  ['문자열이 아닌 역할', { role: 1 }],
+  ['role이 없는 값', {}],
+  ['맵이 아닌 값', 'STAFF'],
+  ['다른 필드를 더한 값', { role: 'STAFF', memo: '추가' }],
+] as const) {
+  test(`스태프·뷰어가 아닌 값으로 가입 신청하면 거부된다: ${description}`, async () => {
+    const db = env.authenticatedContext('applicant1').firestore();
+    await assertFails(
+      updateDoc(doc(db, 'stores/s1'), {
+        'waitingMemberById.applicant1': value,
+        updatedAt: new Date(),
+      }),
+    );
+  });
+}
+
+test('승인 대기자도 자기 신청을 스태프·뷰어가 아닌 값으로 바꾸지 못한다', async () => {
+  await seedWaiting('pending1', 'STAFF');
+  const db = env.authenticatedContext('pending1').firestore();
+  await assertFails(
+    updateDoc(doc(db, 'stores/s1'), {
+      'waitingMemberById.pending1': { role: 'OWNER' },
       updatedAt: new Date(),
     }),
   );
@@ -701,4 +812,36 @@ test('removeMember 쓰기 모양으로 승인 대기자가 신청을 취소할 �
       updatedAt: new Date(),
     }),
   );
+});
+
+// 앱의 removeMember는 나가기가 거부됐을 때 점포를 읽는 것까지 거부되면 점포가 없어졌다고 보고
+// 본인의 점포 항목만 지운다. 아래 세 테스트가 그 판단의 전제를 고정한다
+const dbOf = (uid: string) => env.authenticatedContext(uid).firestore();
+const removeSelf = (db: ReturnType<typeof dbOf>, uid: string) =>
+  updateDoc(doc(db, 'stores/s1'), {
+    [`memberById.${uid}`]: deleteField(),
+    [`waitingMemberById.${uid}`]: deleteField(),
+    updatedAt: new Date(),
+  });
+
+test('점포가 없어지면 나가기와 점포 읽기가 거부되고 본인의 점포 항목은 지울 수 있다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users/staff1/storeInfos/s1'), { name: '테스트 점포' });
+    await deleteDoc(doc(ctx.firestore(), 'stores/s1'));
+  });
+  const db = dbOf('staff1');
+
+  await assertFails(removeSelf(db, 'staff1'));
+  await assertFails(getDoc(doc(db, 'stores/s1')));
+  await assertSucceeds(deleteDoc(doc(db, 'users/staff1/storeInfos/s1')));
+});
+
+test('점포가 남아 있으면 이미 멤버에서 빠진 사람의 나가기는 거부되지 않는다', async () => {
+  await assertSucceeds(removeSelf(dbOf('outsider'), 'outsider'));
+});
+
+test('관리자는 나가기가 거부되지만 점포를 읽을 수 있다', async () => {
+  const db = dbOf('admin1');
+  await assertFails(removeSelf(db, 'admin1'));
+  await assertSucceeds(getDoc(doc(db, 'stores/s1')));
 });

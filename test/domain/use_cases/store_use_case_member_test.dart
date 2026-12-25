@@ -19,6 +19,7 @@ void main() {
 
   const membership = StoreMembership(
     roleByUid: {'admin-1': UserRole.admin, 'staff-1': UserRole.staff},
+    applicantUids: {'applicant-1'},
   );
 
   setUpAll(() {
@@ -162,6 +163,37 @@ void main() {
       verify(
         () => mockStoreRepo.removeMember(storeId: 'store-123', uid: 'staff-1'),
       ).called(1);
+    });
+
+    test('승인 대기자의 가입 신청을 거절할 수 있다', () async {
+      final result = await useCase.removeMember(
+        storeId: 'store-123',
+        targetUid: 'applicant-1',
+      );
+
+      expectRight(result);
+      verify(
+        () => mockStoreRepo.removeMember(
+          storeId: 'store-123',
+          uid: 'applicant-1',
+        ),
+      ).called(1);
+    });
+
+    // 그대로 지우면 Rules가 남의 점포 항목 삭제로 보고 거부한다 (ADR-0009)
+    test('화면을 연 뒤 스스로 나가거나 신청을 취소한 사람은 지우지 않고 성공으로 끝낸다', () async {
+      final result = await useCase.removeMember(
+        storeId: 'store-123',
+        targetUid: 'left-1',
+      );
+
+      expectRight(result);
+      verifyNever(
+        () => mockStoreRepo.removeMember(
+          storeId: any(named: 'storeId'),
+          uid: any(named: 'uid'),
+        ),
+      );
     });
   });
 

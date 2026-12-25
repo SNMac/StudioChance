@@ -46,7 +46,7 @@ final class PendingMemberControllerProvider
 }
 
 String _$pendingMemberControllerHash() =>
-    r'8d089d546a4dcaaca28e0c038cf22e05025008c0';
+    r'c05bb4f96f58a2ca18a5c1e0518b54a0d891938a';
 
 /// 승인 대기 멤버의 승인·거절 액션을 UseCase에 위임한다.
 ///

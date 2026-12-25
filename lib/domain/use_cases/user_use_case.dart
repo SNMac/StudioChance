@@ -9,13 +9,9 @@ abstract interface class UserUseCase {
   /// - 로그인 상태가 아니거나 DB에 정보가 없으면 null 반환
   Future<Either<Exception, User?>> getCurrentUser();
 
-  /// 특정 사용자 정보 반환
-  Future<Either<Exception, User?>> getUser(String uid);
-
   /// 사용자 프로필 정보 업데이트
   Future<Either<Exception, void>> updateUser({
     required String uid,
-    String? email,
     String? nickname,
   });
 
@@ -46,17 +42,11 @@ class UserUseCaseImpl implements UserUseCase {
   }
 
   @override
-  Future<Either<Exception, User?>> getUser(String uid) {
-    return _repository.getUser(uid);
-  }
-
-  @override
   Future<Either<Exception, void>> updateUser({
     required String uid,
-    String? email,
     String? nickname,
   }) {
-    return _repository.updateUser(uid: uid, email: email, nickname: nickname);
+    return _repository.updateUser(uid: uid, nickname: nickname);
   }
 
   @override

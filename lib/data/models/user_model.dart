@@ -27,16 +27,33 @@ abstract class UserModel with _$UserModel {
   factory UserModel.fromJson(Map<String, dynamic> json) =>
       _$UserModelFromJson(json);
 
+  /// 다른 사람도 읽을 수 있는 정보만 담긴 사용자 (ADR-0009)
+  factory UserModel.profile({
+    required String id,
+    String? nickname,
+    bool isDeleted = false,
+  }) => UserModel(
+    id: id,
+    email: '',
+    name: '',
+    nickname: nickname,
+    isDeleted: isDeleted,
+  );
+
   /// 삭제된 계정. 문서에는 닉네임만 남는다 (ADR-0005)
   /// - 문서 자체가 없을 때도 쓴다 (닉네임 null)
   factory UserModel.deleted({required String id, String? nickname}) =>
-      UserModel(
-        id: id,
-        email: '',
-        name: '',
-        nickname: nickname,
-        isDeleted: true,
-      );
+      UserModel.profile(id: id, nickname: nickname, isDeleted: true);
+
+  /// 로그인한 사용자가 서로 읽는 `users/{uid}` 문서. 개인정보를 넣지 않는다 (ADR-0009)
+  Map<String, dynamic> toProfileJson() => {'nickname': nickname};
+
+  /// 본인만 읽는 `users/{uid}/private/account` 문서 (ADR-0009)
+  Map<String, dynamic> toAccountJson() => {
+    'email': email,
+    'name': name,
+    'authProviders': authProviders,
+  };
 
   factory UserModel.fromEntity(User entity) {
     return UserModel(

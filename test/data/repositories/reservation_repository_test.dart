@@ -80,16 +80,16 @@ void main() {
 
       expectRight(result);
       expect(expectRight(result), isEmpty);
-      verifyNever(() => mockUserDs.getUser(any()));
+      verifyNever(() => mockUserDs.getStoreInfo(any(), any()));
     });
 
     test('정상 조회 시 엔티티 목록을 반환하고 StoreSummary와 writerRole을 올바르게 반영한다', () async {
       when(
         () => mockReservationDs.getReservationsByDateRange(any(), any(), any()),
       ).thenAnswer((_) async => [fakeReservationModel]);
-      when(() => mockUserDs.getUser('user-123'))
-          .thenAnswer((_) async => fakeUserModel);
-      when(() => mockUserDs.getUserIncludingDeleted('user-123'))
+      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
+          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
+      when(() => mockUserDs.getUserProfile('user-123'))
           .thenAnswer((_) async => fakeUserModel);
 
       final result = await repository.getReservationsByDateRange(
@@ -119,11 +119,11 @@ void main() {
       when(
         () => mockReservationDs.getReservationsByDateRange(any(), any(), any()),
       ).thenAnswer((_) async => [fakeReservationModel, deletedWriterModel]);
-      when(() => mockUserDs.getUser('user-123'))
+      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
+          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
+      when(() => mockUserDs.getUserProfile('user-123'))
           .thenAnswer((_) async => fakeUserModel);
-      when(() => mockUserDs.getUserIncludingDeleted('user-123'))
-          .thenAnswer((_) async => fakeUserModel);
-      when(() => mockUserDs.getUserIncludingDeleted('deleted-uid')).thenAnswer(
+      when(() => mockUserDs.getUserProfile('deleted-uid')).thenAnswer(
         (_) async => UserModel.deleted(id: 'deleted-uid', nickname: '떠난 직원'),
       );
 
@@ -320,9 +320,9 @@ void main() {
           [testReservationModel],
         ]),
       );
-      when(() => mockUserDs.getUser('user-123'))
-          .thenAnswer((_) async => fakeUserModel);
-      when(() => mockUserDs.getUserIncludingDeleted('different-writer-id'))
+      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
+          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
+      when(() => mockUserDs.getUserProfile('different-writer-id'))
           .thenAnswer((_) async => fakeUserModel);
 
       final results = await repository
@@ -335,7 +335,7 @@ void main() {
           .toList();
 
       expect(results.length, 2);
-      verify(() => mockUserDs.getUser('user-123')).called(1);
+      verify(() => mockUserDs.getStoreInfo('user-123', 'store-123')).called(1);
     });
 
     // 건너뛰면 캘린더에서 예약이 사라진다
@@ -350,11 +350,11 @@ void main() {
       ).thenAnswer(
         (_) => Stream.value([fakeReservationModel, missingWriterModel]),
       );
-      when(() => mockUserDs.getUser('user-123'))
+      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
+          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
+      when(() => mockUserDs.getUserProfile('user-123'))
           .thenAnswer((_) async => fakeUserModel);
-      when(() => mockUserDs.getUserIncludingDeleted('user-123'))
-          .thenAnswer((_) async => fakeUserModel);
-      when(() => mockUserDs.getUserIncludingDeleted('ghost-uid'))
+      when(() => mockUserDs.getUserProfile('ghost-uid'))
           .thenAnswer((_) async => null);
 
       final result = await repository

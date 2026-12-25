@@ -55,6 +55,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final isChangingProvider = ref.watch(
       socialAccountControllerProvider.select((s) => s.isLoading),
     );
+    final isSigningOut = ref.watch(
+      signOutControllerProvider.select((s) => s.isLoading),
+    );
 
     return Stack(
       children: [
@@ -132,7 +135,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             ),
           ),
         ),
-        LoadingOverlay(isLoading: _showLoadingOverlay || isChangingProvider),
+        LoadingOverlay(
+          isLoading: _showLoadingOverlay || isChangingProvider || isSigningOut,
+        ),
       ],
     );
   }

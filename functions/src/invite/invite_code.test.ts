@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import {
   adminUidOf,
   decideInviteIssue,
-  displayNameOf,
   evaluateInviteStore,
   generateInviteCode,
   INVITE_CODE_AVAILABLE_MIN,
@@ -118,19 +117,6 @@ test('adminUidOf: memberById가 null이면 null', () => {
 test('adminUidOf: memberById가 객체가 아니면 null', () => {
   assert.equal(adminUidOf('not-an-object'), null);
   assert.equal(adminUidOf(undefined), null);
-});
-
-test('displayNameOf: nickname이 있으면 nickname을 반환한다', () => {
-  assert.equal(displayNameOf('닉네임', '이름'), '닉네임');
-});
-
-test('displayNameOf: nickname이 빈 문자열이면 name으로 폴백한다', () => {
-  assert.equal(displayNameOf('', '이름'), '이름');
-});
-
-test('displayNameOf: 둘 다 없으면 빈 문자열', () => {
-  assert.equal(displayNameOf(undefined, undefined), '');
-  assert.equal(displayNameOf('', ''), '');
 });
 
 test('generateInviteCode: 만든 코드는 조회 검증을 통과한다', () => {
