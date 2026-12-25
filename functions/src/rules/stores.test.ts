@@ -550,6 +550,15 @@ test('승인 대기 명단 필드가 없는 점포도 ADMIN이 수정할 수 있
   await assertFails(updateDoc(ref, { 'memberById.outsider': { role: 'STAFF' } }));
 });
 
+test('승인하면서 승인 대기 항목을 남기면 거부된다', async () => {
+  // 남으면 멤버에서 빠진 뒤에도 새 신청 없이 다시 넣을 수 있고, 본인은 점포에서 나가지 못한다
+  await seedWaiting('pending1', 'STAFF');
+  const db = env.authenticatedContext('admin1').firestore();
+  await assertFails(
+    updateDoc(doc(db, 'stores/s1'), { 'memberById.pending1': { role: 'STAFF' } }),
+  );
+});
+
 test('ADMIN으로 승인하면 관리자가 2명이 되어 거부된다', async () => {
   await seedWaiting('pending1', 'STAFF');
   const db = env.authenticatedContext('admin1').firestore();
@@ -620,6 +629,22 @@ test('위임 후 이전 관리자는 더 이상 점포를 수정하지 못한다
 
   const newAdminDb = env.authenticatedContext('staff1').firestore();
   await assertSucceeds(updateDoc(doc(newAdminDb, 'stores/s1'), { name: '새 이름' }));
+});
+
+test('위임하면서 이전 관리자를 관리자 수에 세지 않는 모양으로 남기면 거부된다', async () => {
+  const ref = doc(env.authenticatedContext('admin1').firestore(), 'stores/s1');
+  await assertFails(
+    updateDoc(ref, {
+      'memberById.admin1': { role: 'ADMIN', extra: 1 },
+      'memberById.staff1.role': 'ADMIN',
+    }),
+  );
+});
+
+test('멤버 값에 다른 필드나 없는 역할을 쓰면 거부된다', async () => {
+  const ref = doc(env.authenticatedContext('admin1').firestore(), 'stores/s1');
+  await assertFails(updateDoc(ref, { 'memberById.staff1': { role: 'STAFF', extra: 1 } }));
+  await assertFails(updateDoc(ref, { 'memberById.staff1': { role: 'OWNER' } }));
 });
 
 test('관리자 수 판정은 멤버 값이 {role} 하나라는 전제에 기댄다 (ADR-0004 전제 고정)', async () => {

@@ -182,6 +182,20 @@ service cloud.firestore {
                 .addedKeys().size() == 0;
       }
 
+      // 승인하면 승인 대기 명단에서 빠져야 한다. 남으면 추방한 뒤에도 새 신청 없이 다시 넣을 수
+      // 있고, 본인은 점포에서 나가지 못한다 (나가기 규칙은 두 명단을 함께 바꾸지 못한다)
+      function membersNotWaiting() {
+        return !request.resource.data.get('waitingMemberById', {}).keys()
+            .hasAny(request.resource.data.memberById.keys());
+      }
+
+      // 멤버 값은 {role} 하나뿐이다. 다른 필드를 더한 관리자는 아래 adminCountOf가 세지 못해,
+      // 위임한 뒤에도 이전 관리자가 권한을 유지할 수 있다
+      function hasOnlyRoleValues(members) {
+        return members.values()
+            .removeAll([{'role': 'ADMIN'}, {'role': 'STAFF'}, {'role': 'VIEWER'}]).size() == 0;
+      }
+
       // 점포의 ADMIN 수. Rules는 맵 값을 순회할 수 없으므로 {'role': 'ADMIN'}을 모두
       // 지운 목록과의 크기 차이로 센다 (ADR-0004).
       // 멤버 값이 정확히 {role} 하나라는 전제에 기댄다 — StoreMemberInfoModel에 필드가
@@ -241,8 +255,10 @@ service cloud.firestore {
       allow update: if isAdmin()
           && !scheduledForDeletion()
           && !affectedKeys().hasAny(['deletedAt', 'expiresAt'])
+          && hasOnlyRoleValues(request.resource.data.memberById)
           && adminCountOf(request.resource.data.memberById) == 1
           && addsOnlyApplicants()
+          && membersNotWaiting()
           && (!('inviteInfo' in affectedKeys()) || inviteInfoCleared());
       // 점포 삭제: 삭제 예정 점포로 만든다
       allow update: if isAdmin() && !scheduledForDeletion() && isValidStoreDeletion();
