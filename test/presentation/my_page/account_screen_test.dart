@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/common/enums/social_provider.dart';
@@ -54,6 +55,55 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => harness.authUseCase.signOut()).called(1);
+  });
+
+  testWidgets('로그아웃하는 동안 로딩을 보여주고 다른 버튼을 막는다', (tester) async {
+    final harness = await pumpAccountScreen(
+      tester,
+      linked: [SocialProvider.google],
+    );
+    final signOut = Completer<void>();
+    when(() => harness.authUseCase.signOut()).thenAnswer((_) => signOut.future);
+
+    await tester.tap(find.text('로그아웃'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('로그아웃').last);
+    // 로딩 표시는 계속 움직여 pumpAndSettle이 끝나지 않는다
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tap(find.text('로그아웃'), warnIfMissed: false);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('로그아웃할까요?'), findsNothing);
+
+    signOut.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    verify(() => harness.authUseCase.signOut()).called(1);
+  });
+
+  testWidgets('로그아웃에 실패하면 오류를 알리고 다시 로그아웃할 수 있다', (tester) async {
+    final harness = await pumpAccountScreen(
+      tester,
+      linked: [SocialProvider.google],
+    );
+    when(() => harness.authUseCase.signOut())
+        .thenAnswer((_) async => throw Exception('네트워크 오류'));
+
+    await tester.tap(find.text('로그아웃'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('로그아웃').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('오류'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('로그아웃'));
+    await tester.pumpAndSettle();
+    expect(find.text('로그아웃할까요?'), findsOneWidget);
   });
 
   group('소셜 로그인 연동', () {
