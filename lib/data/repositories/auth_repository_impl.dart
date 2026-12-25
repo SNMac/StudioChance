@@ -5,6 +5,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/exceptions/auth_exceptions.dart';
 import 'package:studio_chance/common/utils/exception_utils.dart';
 import 'package:studio_chance/data/data_sources/auth_data_source.dart';
@@ -126,12 +127,55 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Either<Exception, void>> reauthenticate() async {
+  Future<Either<Exception, void>> reauthenticate({
+    SocialProvider? provider,
+  }) async {
     try {
-      await _authDataSource.reauthenticate();
+      await _authDataSource.reauthenticate(provider: provider);
       return right(null);
     } catch (e) {
       _logger.e('재인증 수행 실패');
+      return left(toException(e));
+    }
+  }
+
+  @override
+  List<SocialProvider> getLinkedProviders() => SocialProvider.fromIds(
+    _authDataSource.getCurrentUser()?.authProviders ?? const [],
+  );
+
+  @override
+  Future<Either<Exception, List<SocialProvider>>>
+  refreshLinkedProviders() async {
+    try {
+      await _authDataSource.reload();
+      return right(getLinkedProviders());
+    } catch (e) {
+      _logger.e('연동된 소셜 계정 조회 실패');
+      return left(toException(e));
+    }
+  }
+
+  @override
+  Future<Either<Exception, void>> linkProvider(SocialProvider provider) async {
+    try {
+      await _authDataSource.linkProvider(provider);
+      return right(null);
+    } catch (e) {
+      _logger.e('소셜 계정 연동 실패');
+      return left(toException(e));
+    }
+  }
+
+  @override
+  Future<Either<Exception, void>> unlinkProvider(
+    SocialProvider provider,
+  ) async {
+    try {
+      await _authDataSource.unlinkProvider(provider);
+      return right(null);
+    } catch (e) {
+      _logger.e('소셜 계정 연동 해제 실패');
       return left(toException(e));
     }
   }

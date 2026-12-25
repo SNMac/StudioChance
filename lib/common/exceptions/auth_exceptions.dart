@@ -15,11 +15,14 @@ sealed class AuthException extends AppException {
     AuthUserNotFoundException() => '계정을 찾을 수 없습니다',
     AuthUserDisabledException() => '계정이 정지되었습니다',
     AuthEmailAlreadyInUseException() => '이미 가입된 이메일입니다',
+    AuthAccountExistsException() => '이미 가입된 이메일입니다',
     AuthRequiresRecentLoginException() => '재인증이 필요합니다',
+    AuthUserMismatchException() => '연결된 계정이 아닙니다',
 
     // 3. 연동 관련
     AuthCredentialAlreadyInUseException() ||
     AuthProviderAlreadyLinkedException() => '계정 연동에 실패했습니다',
+    AuthLastProviderException() => '연결을 해제할 수 없습니다',
 
     // 4. 네트워크 및 기타
     AuthNetworkException() => '네트워크 에러가 발생했습니다',
@@ -37,14 +40,20 @@ sealed class AuthException extends AppException {
     // 1. 입력값 에러
     AuthInvalidEmailException() => '이메일 주소를 올바르게 입력해주세요.',
     AuthWrongPasswordException() => '비밀번호가 일치하지 않습니다.\n다시 확인해주세요.',
-    AuthEmailAlreadyInUseException() => '다른 이메일로 시도해주세요.',
+    AuthEmailAlreadyInUseException() =>
+      '같은 이메일로 가입한 다른 계정이 있습니다.\n다른 소셜 계정으로 시도해주세요.',
 
     // 2. 계정 연동 에러
-    AuthCredentialAlreadyInUseException() => '이미 다른 사용자가 쓰고 있는 소셜 계정입니다.',
+    AuthCredentialAlreadyInUseException() =>
+      '이미 다른 계정에 연결된 소셜 계정입니다.\n그 계정에서 연결을 해제하거나, 쓰지 않는 계정이면 삭제한 뒤 다시 시도해주세요.',
     AuthProviderAlreadyLinkedException() => '이미 현재 계정에 연결되어 있습니다.',
+    AuthLastProviderException() => '로그인 방법이 하나만 남아 있습니다.\n해제하면 다시 로그인할 수 없습니다.',
+    AuthAccountExistsException() =>
+      '가입할 때 쓴 방법으로 로그인해주세요.\n로그인한 뒤 계정 화면에서 다른 로그인 방법을 연결할 수 있습니다.',
 
     // 3. 일반적인 자격 증명 에러
     AuthInvalidCredentialException() => '인증 정보가 만료되었습니다.\n다시 로그인해주세요.',
+    AuthUserMismatchException() => '지금 계정에 연결된 소셜 계정으로 인증해주세요.',
 
     // 4. 사용자 상태 에러
     AuthUserNotFoundException() => '가입된 정보가 없습니다.\n회원가입을 진행해주세요.',
@@ -72,9 +81,12 @@ sealed class AuthException extends AppException {
     AuthUserNotFoundException() ||
     AuthUserDisabledException() ||
     AuthEmailAlreadyInUseException() ||
+    AuthAccountExistsException() ||
     AuthRequiresRecentLoginException() ||
+    AuthUserMismatchException() ||
     AuthCredentialAlreadyInUseException() ||
     AuthProviderAlreadyLinkedException() ||
+    AuthLastProviderException() ||
     AuthNetworkException() ||
     AuthTooManyRequestsException() ||
     AuthMethodNotSupportedException() ||
@@ -201,16 +213,35 @@ class AuthEmailAlreadyInUseException extends AuthException {
 /// 자격 증명(Credential) 자체가 유효하지 않을 때 발생하는 예외
 ///
 /// 토큰이 만료되었거나, 변조되었거나, 인증 정보가 불일치할 때 발생합니다.
-/// Firebase Code: `invalid-credential`, `user-mismatch`, `no-such-provider` 등
+/// Firebase Code: `invalid-credential`, `no-such-provider` 등
 class AuthInvalidCredentialException extends AuthException {
   AuthInvalidCredentialException({required String message, String? code})
     : super(message, code: code);
 }
 
+/// 재인증할 때 현재 계정에 연결되지 않은 소셜 계정을 골랐을 때 발생하는 예외
+///
+/// 예: 기기에 Google 계정이 여럿이고, 연결한 것과 다른 계정을 고름.
+/// Firebase Code: `user-mismatch`
+class AuthUserMismatchException extends AuthException {
+  AuthUserMismatchException({required String message, String? code})
+    : super(message, code: code);
+}
+
+/// 같은 이메일로 다른 방법으로 가입한 계정이 있어 로그인이 거부될 때 발생하는 예외
+///
+/// Firebase는 Google 이메일을 `@gmail.com`일 때만 신뢰하므로, 학교·회사 메일을 쓰는
+/// Google 계정은 이메일이 같아도 자동으로 연동되지 않는다.
+/// Firebase Code: `account-exists-with-different-credential`
+class AuthAccountExistsException extends AuthException {
+  AuthAccountExistsException({required String message, String? code})
+    : super(message, code: code);
+}
+
 /// 연동하려는 소셜 계정이 이미 '다른' 사용자 계정에 연결되어 있을 때 발생하는 예외
 ///
-/// 예: 내 계정에 구글을 연동하려는데, 그 구글 계정이 이미 다른 사람 아이디로 가입되어 있음.
-/// Firebase Code: `credential-already-in-use`, `account-exists-with-different-credential`
+/// 예: 내 계정에 구글을 연동하려는데, 그 구글 계정으로 따로 가입한 계정이 있음.
+/// Firebase Code: `credential-already-in-use`
 class AuthCredentialAlreadyInUseException extends AuthException {
   AuthCredentialAlreadyInUseException({required String message, String? code})
     : super(message, code: code);
@@ -223,4 +254,12 @@ class AuthCredentialAlreadyInUseException extends AuthException {
 class AuthProviderAlreadyLinkedException extends AuthException {
   AuthProviderAlreadyLinkedException({required String message, String? code})
     : super(message, code: code);
+}
+
+/// 하나 남은 로그인 방법을 해제하려 할 때 발생하는 예외 (앱이 판단한다)
+///
+/// Firebase는 마지막 제공자의 해제도 막지 않아, 해제하면 다시 로그인할 수 없다.
+class AuthLastProviderException extends AuthException {
+  AuthLastProviderException({String message = 'Last linked provider'})
+    : super(message);
 }
