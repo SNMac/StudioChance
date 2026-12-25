@@ -62,6 +62,15 @@ timeout 15 sh -c "printf 'r' > $S/ios.fifo"   # 읽는 쪽이 죽어 있으면 F
 3. 판정: 앱 로그의 `Gemini 응답` 블록과 채워진 폼. `OCR 분석 실패`에 `App attestation failed`가 있으면 디버그 토큰 미등록이다
 4. 모달은 저장하지 않고 "취소"로 닫는다
 
+## PR에 스크린샷 넣기
+
+`gh` 2.108.0부터 있는 `--attach`로 올린다.
+
+1. 지금 본문을 받는다: `gh pr view <N> --json body --jq .body > pr.md`. 스크린샷 표의 칸에 `![설명](./a.png)`을 적는다
+2. `gh pr edit <N> --body-file pr.md --attach ./a.png`. 적어 둔 자리가 `https://github.com/user-attachments/assets/...` 주소로 바뀐다. 본문에 적지 않은 파일은 맨 끝에 붙는다
+3. 본문을 다시 받아 그 주소를 템플릿 형식 `<img src = "주소" width ="250">`으로 옮기고 `gh pr edit <N> --body-file pr.md`로 한 번 더 고친다
+4. PR에 올라간 스크린샷을 모두 받아 한 장씩 지금 화면과 비교한다. 문구와 구성이 전부 같으면 끝이다
+
 ## 정리
 
 - 넣은 이미지를 지운다
