@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 /// 앱에 직접 넣은 폰트의 라이선스 원문. 폰트를 추가하면 여기에도 추가한다
 const _fontLicenseAssets = {
   'Pretendard': 'assets/licenses/pretendard_ofl.txt',
-  'Roboto': 'assets/licenses/roboto_ofl.txt',
+  'GoogleSans': 'assets/licenses/googlesans_ofl.txt',
 };
 
 /// 폰트 라이선스를 오픈소스 라이선스 화면에 등록한다

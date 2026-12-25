@@ -97,7 +97,7 @@ class SignInScreen extends ConsumerWidget {
                       onPressed: onGoogleButtonTapped,
                       iconPath: 'assets/images/logos/google_logo.svg',
                       label: 'Google로 로그인',
-                      fontFamily: 'Roboto',
+                      fontFamily: 'GoogleSans',
                       backgroundColor: isDarkMode
                           ? googleSignInBackgroundDarkColor
                           : googleSignInBackgroundColor,

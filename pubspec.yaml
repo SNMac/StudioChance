@@ -130,9 +130,9 @@ flutter:
           weight: 500
         - asset: assets/fonts/Pretendard-Regular.otf
           weight: 400
-    - family: Roboto
+    - family: GoogleSans
       fonts:
-        - asset: assets/fonts/Roboto-Medium.ttf
+        - asset: assets/fonts/GoogleSans-Medium.ttf
           weight: 500
 
   #

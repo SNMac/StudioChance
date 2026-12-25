@@ -56,6 +56,8 @@ class SocialSignInButton extends StatelessWidget {
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
                 fontFamily: fontFamily,
+                // Google Sans에는 한글이 없다
+                fontFamilyFallback: const ['Pretendard'],
               ),
             ),
           ],
