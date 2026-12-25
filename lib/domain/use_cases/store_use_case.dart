@@ -4,6 +4,7 @@ import 'package:studio_chance/domain/entities/invite_info.dart';
 import 'package:studio_chance/domain/entities/invite_store_preview.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/domain/use_cases/use_case_helpers.dart';
+import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/domain/entities/store_membership.dart';
@@ -25,6 +26,10 @@ abstract interface class StoreUseCase {
 
   /// 점포 조회
   Future<Either<Exception, Store?>> getStore(String storeId);
+
+  /// 점포의 공간 목록 조회 — 예약 시트처럼 요금 계산에 공간만 필요할 때 쓴다.
+  /// [getStore]는 멤버의 사용자 문서까지 읽어 그만큼 늦다. 점포가 없으면 null
+  Future<Either<Exception, List<SpaceOption>?>> getSpaceOptions(String storeId);
 
   /// 점포 멤버 구성 조회 — 관리자 판정·멤버 수처럼 멤버가 한 명도 빠지면 안 되는 판단용.
   /// 없거나 삭제됐으면 null
@@ -206,6 +211,13 @@ class StoreUseCaseImpl implements StoreUseCase {
   @override
   Future<Either<Exception, Store?>> getStore(String storeId) {
     return _storeRepository.getStore(storeId);
+  }
+
+  @override
+  Future<Either<Exception, List<SpaceOption>?>> getSpaceOptions(
+    String storeId,
+  ) {
+    return _storeRepository.getSpaceOptions(storeId);
   }
 
   @override
