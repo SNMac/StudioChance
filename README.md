@@ -126,8 +126,9 @@ flowchart LR
 
 ```
 Firestore
-├── users/{uid}                                               ← 최상위 컬렉션
-│   └── storeById: { [storeId]: UserStoreInfo }               ← 내장 맵
+├── users/{uid}                                               ← 최상위 컬렉션 (로그인한 사용자가 서로 읽는 닉네임)
+│   ├── private/account                                        ← 서브컬렉션 (본인만 읽는 계정 정보)
+│   └── storeInfos/{storeId}                                   ← 서브컬렉션 (사용자별 점포 항목)
 ├── fcmInstallations/{fid}                                    ← 최상위 컬렉션 (알림을 받을 기기)
 └── stores/{storeId}                                          ← 최상위 컬렉션
     ├── memberById: { [uid]: StoreMemberInfo }                 ← 내장 맵 (승인된 멤버)
@@ -152,15 +153,17 @@ Firestore
 erDiagram
     USERS {
         string id PK "uid (doc ID)"
-        string email
-        string name
         string nickname "nullable"
+        timestamp deletedAt "nullable · 삭제된 계정"
+    }
+
+    USER_ACCOUNT {
+        string email
+        string name "소셜 계정 이름"
         array authProviders "List(String)"
         timestamp createdAt
         timestamp updatedAt
         timestamp lastLoginAt
-        timestamp deletedAt "nullable · soft delete"
-        timestamp expiresAt "nullable · deletedAt + 7일"
     }
 
     FCM_INSTALLATIONS {
@@ -170,10 +173,15 @@ erDiagram
     }
 
     USER_STORE_INFO {
-        string name "점포 표시 이름"
-        string role "UserRole enum"
+        string storeId PK "doc ID"
+        string name "점포 이름 캐시"
+        string alias "nullable · 점포 별명"
+        string role "UserRole enum · 표시용 캐시"
         string color "StoreColor enum"
         string memo
+        bool isPending "승인 대기"
+        timestamp deletedAt "nullable · 삭제 예정"
+        timestamp updatedAt
     }
 
     STORES {
@@ -266,8 +274,9 @@ erDiagram
 
     FCM_INSTALLATIONS }o--|| USERS : "uid 참조"
 
-    USERS ||--o{ USER_STORE_INFO : "storeById[storeId] 내장"
-    USER_STORE_INFO }o--|| STORES : "key = storeId 참조"
+    USERS ||--o| USER_ACCOUNT : "서브컬렉션 (private/account)"
+    USERS ||--o{ USER_STORE_INFO : "서브컬렉션 (storeInfos)"
+    USER_STORE_INFO }o--|| STORES : "doc ID = storeId 참조"
 
     STORES ||--o{ MEMBER_INFO : "memberById[uid] 내장"
     MEMBER_INFO }o--|| USERS : "key = uid 참조"

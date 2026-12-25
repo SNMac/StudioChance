@@ -42,6 +42,8 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 - `lib/presentation`: 화면별 폴더와 `providers/`(UI 상태). 온보딩·마이페이지가 공유하는 플로우와 공통 위젯은 `commons/`
 - `lib/router`: 화면 전환
 - 권한의 보안 경계는 Firestore Rules다. UseCase 검증은 더 나은 오류 메시지를 위한 것이다 (D2)
+- 사용자 정보는 읽을 수 있는 사람에 따라 나눠 저장한다 (ADR-0009). `users/{uid}`는 로그인한 사용자가 서로 읽으므로 닉네임과 삭제 시각만 두고, 개인정보는 `private/account`에, 점포별 값은 `storeInfos/{storeId}`에 둔다
+  - 본인은 `getUser`, 다른 사용자는 `getUserProfile`로 읽는다. 다른 사용자에게 `getUser`를 쓰면 Rules가 거부한다
 - 코드 주석의 `(D12)` 같은 번호는 ADR 도입 전 설계 결정이다 → `docs/adr/legacy-decisions.md`. 번호가 붙은 코드의 동작을 바꾸기 전에 그 항목을 읽는다
 
 ## 코드 생성
@@ -196,7 +198,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 - **TTL 정책**은 `firestore.indexes.json`의 `fieldOverrides`(`ttl: true`)에 있다. 만료 후 최대 24시간 안에 지워진다
   - `stores.expiresAt`: 점포 삭제 후 8일. 화면의 기한(`deletedAt` + `storeSoftDeleteDays`일)보다 하루 늦게 둬 TTL이 기한 전에 지우지 않게 한다 (ADR-0007)
   - `inviteLookupAttempts.expiresAt`: 시도 창이 끝나는 시각(`expiresAtOf`)
-- **`cascadeStoreDelete`** (`functions/src/stores/`): 점포 문서가 지워지면(TTL·영구 삭제·계정 삭제) `recursiveDelete`로 예약 등 서브컬렉션을 지우고, 멤버·승인 대기자의 `storeById` 항목을 지운다. TTL은 서브컬렉션을 지우지 않고, 점포 삭제는 멤버 항목을 남긴다
+- **`cascadeStoreDelete`** (`functions/src/stores/`): 점포 문서가 지워지면(TTL·영구 삭제·계정 삭제) `recursiveDelete`로 예약 등 서브컬렉션을 지우고, 멤버·승인 대기자의 점포 항목(`users/{uid}/storeInfos/{storeId}`)을 지운다. TTL은 서브컬렉션을 지우지 않고, 점포 삭제는 점포 항목을 남긴다
 - **`purgeDeletedUsers`** (`functions/src/users/`): 매주 월요일 04:30 KST. 삭제한 지 7일(`PURGE_GRACE_DAYS`)이 지났고 작성한 예약이 하나도 남지 않은 삭제된 계정의 문서와 남은 기기 등록을 지운다 (ADR-0005)
 - 지워지기 전까지 기한이 지난 점포가 남아 있으므로 `currentUserProvider`가 서버 시각으로 판정해 그 점포를 점포 목록에서 뺀다 (`User.withoutExpiredStores`). `getStore`는 삭제 예정 점포도 돌려주니 쓰는 쪽이 `Store.isScheduledForDeletion`을 본다
 - dev 동작 확인 절차: `docs/operations.md`
