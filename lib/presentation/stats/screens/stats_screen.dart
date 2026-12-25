@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation_stats.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/string_extension.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/providers/reservation_stats_provider.dart';
 import 'package:studio_chance/presentation/providers/stats_period_controller.dart';
@@ -24,6 +26,15 @@ class StatsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stats = ref.watch(reservationStatsProvider);
+
+    // 오프라인이면 탭에 들어왔을 때 한 번만 알린다. 이전 값도 저장된 예약으로 계산한
+    // 것이면 이미 알렸으므로, 오프라인에서 기간이나 점포를 바꿔도 다시 알리지 않는다
+    ref.listen(reservationStatsProvider, (previous, next) {
+      if (next.isLoading || next.hasError) return;
+      final wasFromCache = previous?.value?.isFromCache ?? false;
+      if (wasFromCache || !(next.value?.isFromCache ?? false)) return;
+      showAppToast(context, '인터넷에 연결할 수 없어 기기에 저장된 예약으로 계산했습니다.'.insertZwj());
+    });
 
     return Scaffold(
       backgroundColor: context.systemGroupedBackground,
