@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,13 +13,12 @@ import 'package:studio_chance/presentation/commons/nickname_input/screens/nickna
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_caption.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
-import 'package:studio_chance/presentation/commons/widgets/input_form/text_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_navigation_button.dart';
-import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/my_page/widgets/my_page_error_dialog.dart';
 import 'package:studio_chance/presentation/my_page/widgets/pending_member_badge.dart';
+import 'package:studio_chance/presentation/my_page/widgets/row_text_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/store_color_dot.dart';
 import 'package:studio_chance/presentation/providers/account_deletion_controller.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
@@ -30,43 +27,30 @@ import 'package:studio_chance/presentation/providers/invite_code_controller.dart
 import 'package:studio_chance/presentation/providers/my_store_settings_controller.dart';
 import 'package:studio_chance/presentation/providers/pending_member_controller.dart';
 import 'package:studio_chance/presentation/providers/sign_out_controller.dart';
+import 'package:studio_chance/presentation/providers/social_account_controller.dart';
 import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
 import 'package:studio_chance/presentation/providers/store_membership_controller.dart';
 import 'package:studio_chance/router/router_path.dart';
 
-/// 마이페이지 — 프로필, 내 점포, 로그아웃·계정 삭제.
+/// 마이페이지 — 프로필, 내 점포.
 ///
 /// 점포별 기능(점포 정보 수정·승인 대기·멤버 관리·나가기·삭제)은 점포 행을 탭해
-/// 여는 점포 상세 화면에 있다.
-class MyPageScreen extends ConsumerStatefulWidget {
+/// 여는 점포 상세 화면에, 닉네임 변경·소셜 로그인 연동·로그아웃·계정 삭제는 프로필을 탭해
+/// 여는 계정 화면에 있다.
+class MyPageScreen extends ConsumerWidget {
   const MyPageScreen({super.key});
 
   @override
-  ConsumerState<MyPageScreen> createState() => _MyPageScreenState();
-}
-
-class _MyPageScreenState extends ConsumerState<MyPageScreen> {
-  /// 계정 삭제 화면을 열기 전 막는 점포를 확인하는 중 (중복 탭 방지)
-  bool _isCheckingAccountDeletion = false;
-  bool _showLoadingOverlay = false;
-  Timer? _overlayTimer;
-
-  @override
-  void dispose() {
-    _overlayTimer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider).asData?.value;
 
-    // 마이페이지와 그 아래 화면(점포 상세·위임·내 설정·계정 삭제, 승인 대기 모달)의 실패를 여기서
+    // 마이페이지와 그 아래 화면(계정·계정 삭제·점포 상세·위임·내 설정, 승인 대기 모달)의 실패를 여기서
     // 한 번만 알린다. 마이페이지는 /my-page 아래 화면이 열려 있는 동안 그 뒤에서 계속
     // mounted 상태라, 아래 화면도 같은 컨트롤러를 들으면 다이얼로그가 두 번 뜬다.
     // 모달은 사용자가 먼저 닫아 버릴 수 있어 모달 쪽 리스너는 결과를 놓칠 수 있다.
     for (final provider in [
       signOutControllerProvider,
+      socialAccountControllerProvider,
       storeMembershipControllerProvider,
       myStoreSettingsControllerProvider,
       pendingMemberControllerProvider,
@@ -86,85 +70,59 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
       );
     });
 
-    return Stack(
-      children: [
-        Scaffold(
-          backgroundColor: context.systemGroupedBackground,
-          // 앱바를 두지 않는다 — 위치는 하단 탭바가 보여주고, 맨 위 프로필 카드가
-          // 머리글 역할을 한다 (홈 화면도 제목 없이 시작한다)
-          bottomNavigationBar: const HomeTabBar(),
-          body: SingleChildScrollView(
-            child: SafeAreaWithPadding(
-              padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 16,
-                vertical: 16,
+    return Scaffold(
+      backgroundColor: context.systemGroupedBackground,
+      // 앱바를 두지 않는다 — 위치는 하단 탭바가 보여주고, 맨 위 프로필 카드가
+      // 머리글 역할을 한다 (홈 화면도 제목 없이 시작한다)
+      bottomNavigationBar: const HomeTabBar(),
+      body: SingleChildScrollView(
+        child: SafeAreaWithPadding(
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 16,
+            vertical: 16,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 24,
+            children: [
+              _ProfileHeader(
+                user: user,
+                onPressed: () => context.push(SCRoute.account.fullPath),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 24,
+
+              GroupedFormContainer(
+                header: const GroupedFormCaption.header('내 점포'),
                 children: [
-                  _ProfileHeader(
-                    user: user,
-                    onPressed: () => SCRoute.nickname.pushChild(context),
-                  ),
-
-                  GroupedFormContainer(
-                    header: const GroupedFormCaption.header('내 점포'),
-                    children: [
-                      for (final info in user?.storeInfos ?? <UserStoreInfo>[])
-                        info.isPending
-                            ? _PendingStoreRow(
-                                info: info,
-                                onCancel: () => _confirmCancelJoinRequest(info),
-                              )
-                            : _StoreRow(
-                                info: info,
-                                onPressed: () =>
-                                    context.push(storeDetailLocation(info.id)),
-                              ),
-                      TitleNavigationButton(
-                        title: '점포 추가',
-                        onPressed: () => SCRoute.role.pushChild(context),
-                      ),
-                    ],
-                  ),
-
-                  GroupedFormContainer(
-                    children: [
-                      TextActionButton(
-                        title: '로그아웃',
-                        onPressed: () => showCustomAlertDialog(
-                          context: context,
-                          title: '로그아웃할까요?',
-                          confirmText: '로그아웃',
-                          isDestructive: true,
-                          onConfirmAfterPop: () {
-                            ref
-                                .read(signOutControllerProvider.notifier)
-                                .signOut();
-                          },
-                        ),
-                      ),
-                      TextActionButton(
-                        title: '계정 삭제',
-                        isDestructive: true,
-                        onPressed: _isCheckingAccountDeletion
-                            ? null
-                            : _openAccountDeletion,
-                      ),
-                    ],
+                  for (final info in user?.storeInfos ?? <UserStoreInfo>[])
+                    info.isPending
+                        ? _PendingStoreRow(
+                            info: info,
+                            onCancel: () =>
+                                _confirmCancelJoinRequest(context, ref, info),
+                          )
+                        : _StoreRow(
+                            info: info,
+                            onPressed: () =>
+                                context.push(storeDetailLocation(info.id)),
+                          ),
+                  TitleNavigationButton(
+                    title: '점포 추가',
+                    onPressed: () => SCRoute.role.pushChild(context),
                   ),
                 ],
               ),
-            ),
+            ],
           ),
         ),
-        LoadingOverlay(isLoading: _showLoadingOverlay),
-      ],
+      ),
     );
   }
 
-  void _confirmCancelJoinRequest(UserStoreInfo info) {
+  void _confirmCancelJoinRequest(
+    BuildContext context,
+    WidgetRef ref,
+    UserStoreInfo info,
+  ) {
     showCustomAlertDialog(
       context: context,
       title: '${info.displayName} 가입 신청을 취소할까요?',
@@ -177,39 +135,9 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
           .cancelJoinRequest(info.id),
     );
   }
-
-  /// 막는 점포를 확인하고 계정 삭제 화면을 연다. 막는 점포가 없으면 그 화면이
-  /// 계정 삭제 확인이 되고, 있으면 관리자 위임·점포 삭제로 안내한다
-  Future<void> _openAccountDeletion() async {
-    if (_isCheckingAccountDeletion) return;
-
-    setState(() => _isCheckingAccountDeletion = true);
-    _overlayTimer = Timer(const Duration(seconds: 1), () {
-      if (mounted) setState(() => _showLoadingOverlay = true);
-    });
-
-    List<StoreRef>? stores;
-    try {
-      stores = await ref
-          .read(accountDeletionControllerProvider.notifier)
-          .findStoresBlockingDeletion();
-    } finally {
-      _overlayTimer?.cancel();
-      _overlayTimer = null;
-      if (mounted) {
-        setState(() {
-          _isCheckingAccountDeletion = false;
-          _showLoadingOverlay = false;
-        });
-      }
-    }
-
-    if (stores == null || !mounted) return;
-    unawaited(context.push(SCRoute.accountDeletion.fullPath, extra: stores));
-  }
 }
 
-/// 닉네임(크게)과 이메일. 탭하면 닉네임을 바꾼다
+/// 닉네임(크게)과 이메일. 탭하면 계정 화면을 연다
 class _ProfileHeader extends StatelessWidget {
   const _ProfileHeader({required this.user, required this.onPressed});
 
@@ -336,18 +264,7 @@ class _PendingStoreRow extends StatelessWidget {
       isChangeable: true,
       prioritizeContent: true,
       showChevron: false,
-      trailing: CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: Size.zero,
-        onPressed: onCancel,
-        child: Text(
-          '신청 취소',
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: context.systemBlue,
-          ),
-        ),
-      ),
+      trailing: RowTextButton(label: '신청 취소', onPressed: onCancel),
     );
   }
 }

@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mocktail/mocktail.dart';
 
+import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/domain/use_cases/auth_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
@@ -20,11 +22,17 @@ import '../../helpers/mocks.dart';
 /// HomeTabBar가 GoRouterState를 읽고 다이얼로그 확인 버튼이 context.pop()을 쓰므로
 /// GoRouter가 필요하다. 점포 수정 화면은 무거워서 넘겨받은 점포만 보여주는 화면으로 바꾼다.
 class MyPageHarness {
-  MyPageHarness({required this._user, this._initialLocation = '/my-page'});
+  MyPageHarness({required this._user, this._initialLocation = '/my-page'}) {
+    when(() => authUseCase.getLinkedProviders())
+        .thenAnswer((_) => linkedProviders);
+  }
 
   final storeUseCase = MockStoreUseCase();
   final userUseCase = MockUserUseCase();
   final authUseCase = MockAuthUseCase();
+
+  /// 연동된 소셜 계정. 바꾸면 다음에 다시 읽을 때 반영된다
+  List<SocialProvider> linkedProviders = [SocialProvider.google];
 
   User _user;
   final String _initialLocation;
