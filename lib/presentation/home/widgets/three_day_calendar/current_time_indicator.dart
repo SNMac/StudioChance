@@ -65,7 +65,9 @@ class _CurrentTimeCapsuleState extends State<CurrentTimeCapsule> {
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     return Positioned(
       top: currentTimeTopPosition(widget.hourHeight),
-      right: currentTimeCapsuleRightInset, // 시간 열 오른쪽 끝에서 캡슐까지 여백
+      // 시간 열 오른쪽 끝에 붙인다. 선은 날짜 열 왼쪽 끝에서 시작하고 그 밖은 스크롤 영역에
+      // 잘리므로, 여백을 두면 캡슐과 선 사이가 벌어진다
+      right: 0,
       child: Container(
         width: currentTimeCapsuleWidth,
         height: currentTimeCapsuleHeight,
@@ -137,19 +139,16 @@ class _CurrentTimeLineState extends State<CurrentTimeLine> {
 
   @override
   Widget build(BuildContext context) {
-    // 선의 top = 캡슐 top + capsuleHeight/2 (캡슐 중앙 = 선 y좌표)
+    // 선의 세로 중심 = 캡슐의 세로 중심
     final top =
         currentTimeTopPosition(widget.hourHeight) +
-        currentTimeCapsuleHeight / 2;
+        (currentTimeCapsuleHeight - currentTimeLineThickness) / 2;
     final color = widget.isToday
         ? context.systemRed
         : context.systemRed.withValues(alpha: 0.3);
-    // left: -currentTimeCapsuleRightInset → 캡슐 오른쪽 끝과 선의 시작점을 맞춤
-    // TimeGrid Stack은 clipBehavior: Clip.none 설정 필요
-    // (수직 구분선 overlay가 위에 렌더링되어 시각적으로는 날짜 열 시작부터 보임)
     return Positioned(
       top: top,
-      left: -currentTimeCapsuleRightInset,
+      left: 0,
       right: 0,
       child: Container(height: currentTimeLineThickness, color: color),
     );

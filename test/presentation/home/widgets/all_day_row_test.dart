@@ -99,6 +99,20 @@ void main() {
       expect(find.text('+2건 더보기'), findsOneWidget);
     });
 
+    testWidgets('더보기 행을 탭하면 그날의 종일 예약 목록이 모두 열린다', (tester) async {
+      final events = [
+        for (int i = 1; i <= 4; i++)
+          _makeAllDayEvent(id: 'e$i', customerName: '고객$i', createdAtMinute: i),
+      ];
+
+      await _pumpAllDayCell(tester, events: events, isExpanded: true);
+      await tester.tap(find.text('+2건 더보기'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('고객3'), findsOneWidget);
+      expect(find.textContaining('고객4'), findsOneWidget);
+    });
+
     // allDayMaxStackCount 경계 — 여기서 더보기 행이 나오면 "+0건 더보기"가 된다.
     testWidgets('펼침 상태에서 3건이면 전부 표시되고 더보기 행이 없다', (tester) async {
       final events = [

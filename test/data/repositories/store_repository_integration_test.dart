@@ -1,5 +1,6 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/data/data_sources/store_data_source.dart';
 import 'package:studio_chance/data/data_sources/user_data_source.dart';
 import 'package:studio_chance/data/repositories/store_repository_impl.dart';
@@ -626,6 +627,75 @@ void main() {
           .where((m) => m.user.id == memberUid)
           .firstOrNull;
       expect(updatedMember?.role, UserRole.admin);
+    });
+  });
+
+  // =========================================================================
+  // getSpaceOptions (예약 시트의 공간 목록, #120)
+  // =========================================================================
+
+  group('getSpaceOptions', () {
+    late MockUserDataSource mockUserDataSource;
+    late StoreRepositoryImpl spaceRepository;
+
+    setUp(() {
+      mockUserDataSource = MockUserDataSource();
+      spaceRepository = StoreRepositoryImpl(
+        storeDataSource: storeDataSource,
+        userDataSource: mockUserDataSource,
+      );
+    });
+
+    Future<String> createStore() async {
+      final uid = FakeFirestoreHelper.generateId();
+      await _seedUserDoc(fakeFirestore, uid);
+      final adminUser = User(
+        id: uid,
+        name: '테스트 유저',
+        email: 'test@example.com',
+        nickname: null,
+        authProviders: [],
+        storeInfos: [],
+      );
+      return expectRight(
+        await repository.createStore(
+          store: _testStoreEntity(uid, adminUser),
+          color: StoreColor.blue,
+          memo: '',
+        ),
+      ).id;
+    }
+
+    test('getStore와 같은 공간 목록을 멤버의 사용자 문서를 읽지 않고 돌려준다', () async {
+      final storeId = await createStore();
+      final store = expectRight(await repository.getStore(storeId))!;
+
+      final spaces = expectRight(
+        await spaceRepository.getSpaceOptions(storeId),
+      );
+
+      expect(spaces, store.spaceOptions);
+      verifyZeroInteractions(mockUserDataSource);
+    });
+
+    test('spaceOptions가 없는 점포는 legacy_default 공간 하나로 채워진다', () async {
+      final storeId = await createStore();
+      await fakeFirestore.collection('stores').doc(storeId).update({
+        'spaceOptions': <Object>[],
+      });
+
+      final spaces = expectRight(
+        await spaceRepository.getSpaceOptions(storeId),
+      );
+
+      expect(spaces!.map((s) => s.id), ['legacy_default']);
+    });
+
+    test('점포가 없으면 null이다', () async {
+      expect(
+        expectRight(await spaceRepository.getSpaceOptions('missing')),
+        isNull,
+      );
     });
   });
 

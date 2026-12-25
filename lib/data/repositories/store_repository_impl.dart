@@ -108,6 +108,29 @@ class StoreRepositoryImpl implements StoreRepository {
   }
 
   @override
+  Future<Either<Exception, List<SpaceOption>?>> getSpaceOptions(
+    String storeId,
+  ) async {
+    try {
+      final storeModel = await _storeDataSource.getStore(storeId);
+      if (storeModel == null) {
+        return right(null);
+      }
+
+      return right(
+        _toStoreEntity(
+          storeModel,
+          memberInfos: const [],
+          waitingMemberInfos: const [],
+        ).spaceOptions,
+      );
+    } catch (e) {
+      _logger.e('getSpaceOptions 실패');
+      return left(toException(e));
+    }
+  }
+
+  @override
   Future<Either<Exception, StoreMembership?>> getMembership(
     String storeId,
   ) async {

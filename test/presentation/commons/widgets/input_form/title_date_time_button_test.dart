@@ -66,5 +66,95 @@ void main() {
         );
       });
     }
+
+    group('날짜 휠 생성 (#120)', () {
+      late StateSetter setParentState;
+      late bool isOpen;
+      late DateTime initialDateTime;
+
+      Future<void> pumpButton(WidgetTester tester) async {
+        isOpen = false;
+        initialDateTime = DateTime(2026, 7, 30, 10);
+        await tester.pumpWidget(
+          CupertinoApp(
+            home: StatefulBuilder(
+              builder: (context, setState) {
+                setParentState = setState;
+                return TitleDateTimeButton(
+                  title: '입실 일시',
+                  content: _dateTime,
+                  isOpen: isOpen,
+                  onPressed: () {},
+                  mode: CupertinoDatePickerMode.dateAndTime,
+                  initialDateTime: initialDateTime,
+                  onDateTimeChanged: (_) {},
+                );
+              },
+            ),
+          ),
+        );
+      }
+
+      final picker = find.byType(CupertinoDatePicker);
+
+      testWidgets('닫혀 있으면 휠을 만들지 않고 펼칠 때 만든다', (tester) async {
+        await pumpButton(tester);
+        expect(picker, findsNothing);
+
+        setParentState(() => isOpen = true);
+        await tester.pump();
+        expect(picker, findsOneWidget);
+
+        await tester.pumpAndSettle();
+        expect(picker, findsOneWidget);
+      });
+
+      testWidgets('접는 동안에는 휠이 남아 있다가 다 접히면 없어진다', (tester) async {
+        await pumpButton(tester);
+        setParentState(() => isOpen = true);
+        await tester.pumpAndSettle();
+
+        setParentState(() => isOpen = false);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(picker, findsOneWidget);
+
+        await tester.pumpAndSettle();
+        expect(picker, findsNothing);
+      });
+
+      testWidgets('접는 도중에 다시 펼쳐도 휠이 남아 있다', (tester) async {
+        await pumpButton(tester);
+        setParentState(() => isOpen = true);
+        await tester.pumpAndSettle();
+
+        setParentState(() => isOpen = false);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        setParentState(() => isOpen = true);
+        await tester.pumpAndSettle();
+
+        expect(picker, findsOneWidget);
+      });
+
+      testWidgets('닫혀 있는 동안 바뀐 값으로 휠이 열린다 (#60)', (tester) async {
+        await pumpButton(tester);
+        setParentState(() => isOpen = true);
+        await tester.pumpAndSettle();
+        setParentState(() => isOpen = false);
+        await tester.pumpAndSettle();
+
+        final changed = DateTime(2026, 8, 2, 15);
+        setParentState(() => initialDateTime = changed);
+        await tester.pump();
+        setParentState(() => isOpen = true);
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<CupertinoDatePicker>(picker).initialDateTime,
+          changed,
+        );
+      });
+    });
   });
 }

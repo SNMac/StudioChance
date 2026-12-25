@@ -497,37 +497,52 @@ void main() {
   group('allDayRowHeightFor', () {
     test('겹침이 없으면 펼침 여부와 무관하게 1칸이다', () {
       expect(
-        allDayRowHeightFor(maxCount: 0, isExpanded: true),
+        allDayRowHeightFor(dayCounts: [0, 0, 0], isExpanded: true),
         allDayRowHeight,
       );
       expect(
-        allDayRowHeightFor(maxCount: 1, isExpanded: true),
+        allDayRowHeightFor(dayCounts: [0, 1, 0], isExpanded: true),
         allDayRowHeight,
       );
     });
 
     test('접힘 상태는 겹침이 많아도 1칸이다', () {
       expect(
-        allDayRowHeightFor(maxCount: 5, isExpanded: false),
+        allDayRowHeightFor(dayCounts: [0, 5, 0], isExpanded: false),
         allDayRowHeight,
       );
     });
 
     test('펼침 상태는 겹침 수만큼 칸이 늘어난다', () {
       expect(
-        allDayRowHeightFor(maxCount: 2, isExpanded: true),
+        allDayRowHeightFor(dayCounts: [0, 2, 0], isExpanded: true),
         allDayRowHeight * 2,
       );
       expect(
-        allDayRowHeightFor(maxCount: 3, isExpanded: true),
+        allDayRowHeightFor(dayCounts: [0, 3, 0], isExpanded: true),
         allDayRowHeight * 3,
       );
     });
 
-    test('펼침 상태에서 최대 칸 수를 넘어도 높이는 더 늘어나지 않는다', () {
-      final capped = allDayRowHeight * allDayMaxStackCount;
-      expect(allDayRowHeightFor(maxCount: 4, isExpanded: true), capped);
-      expect(allDayRowHeightFor(maxCount: 20, isExpanded: true), capped);
+    test('최대 칸 수를 넘으면 마지막 칸은 더보기 행 높이이고 더 늘어나지 않는다', () {
+      final capped =
+          allDayRowHeight * (allDayMaxStackCount - 1) + allDayMoreRowHeight;
+      expect(
+        allDayRowHeightFor(dayCounts: [0, 4, 0], isExpanded: true),
+        capped,
+      );
+      expect(
+        allDayRowHeightFor(dayCounts: [0, 20, 0], isExpanded: true),
+        capped,
+      );
+    });
+
+    // 더 많은 날(4건)이 더 낮으므로 최대 건수로 계산하면 3건인 날의 마지막 예약이 잘린다
+    test('4건 이상인 날과 3건인 날이 함께 보이면 3건이 다 들어가는 높이다', () {
+      expect(
+        allDayRowHeightFor(dayCounts: [4, 3, 0], isExpanded: true),
+        allDayRowHeight * 3,
+      );
     });
   });
 

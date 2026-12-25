@@ -53,11 +53,13 @@ class HomeReservationActionsController
 
   /// 점포의 공간 옵션 목록 조회 (요금 자동 계산용).
   Future<List<SpaceOption>?> getStoreSpaceOptions(String storeId) async {
-    final result = await ref.read(storeUseCaseProvider).getStore(storeId);
+    final result = await ref
+        .read(storeUseCaseProvider)
+        .getSpaceOptions(storeId);
     return result.fold((e) {
       _logger.e('점포 공간 옵션 조회 실패', error: e);
       return null;
-    }, (store) => store?.spaceOptions);
+    }, (spaces) => spaces);
   }
 
   Future<bool> deleteReservation(Reservation reservation) async {

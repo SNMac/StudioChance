@@ -2,6 +2,7 @@ import 'package:fpdart/fpdart.dart';
 
 import 'package:studio_chance/domain/entities/invite_info.dart';
 import 'package:studio_chance/domain/entities/invite_store_preview.dart';
+import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/entities/store_membership.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
@@ -18,6 +19,10 @@ abstract interface class StoreRepository {
   /// 점포 조회
   /// - ID로 조회. 없으면 null 반환. 삭제 예정 점포도 돌려준다 ([Store.deletedAt])
   Future<Either<Exception, Store?>> getStore(String storeId);
+
+  /// 점포의 공간 목록 조회 (멤버의 사용자 문서는 읽지 않는다). 점포가 없으면 null.
+  /// 삭제 예정 점포의 공간도 돌려준다 ([getStore]와 같다)
+  Future<Either<Exception, List<SpaceOption>?>> getSpaceOptions(String storeId);
 
   /// 점포 멤버 구성 조회 (멤버의 사용자 문서는 읽지 않는다). 없거나 삭제 예정이면 null
   Future<Either<Exception, StoreMembership?>> getMembership(String storeId);

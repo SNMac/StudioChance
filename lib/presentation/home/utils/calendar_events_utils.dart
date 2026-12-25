@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/reservation_summary.dart';
@@ -162,13 +164,21 @@ List<ReservationDisplayData> sortAllDayEventsForDisplay(
 
 /// 종일 행의 높이를 계산한다.
 ///
-/// [maxCount]는 화면에 보이는 날짜 열들 중 가장 많은 종일 이벤트 수 —
-/// 열마다 높이가 다르면 행이 어긋나므로 최대값으로 통일한다.
+/// [dayCounts]는 화면에 보이는 날짜 열마다의 종일 이벤트 수 —
+/// 열마다 높이가 다르면 행이 어긋나므로 가장 큰 높이로 통일한다.
 ///
-/// 접혔거나 겹침이 없으면 1칸, 펼치면 [allDayMaxStackCount]칸까지만 늘어난다
-/// (그 이상은 마지막 칸이 "+N건 더보기"로 접히므로 높이가 더 커질 필요가 없다).
-double allDayRowHeightFor({required int maxCount, required bool isExpanded}) {
-  if (!isExpanded || maxCount <= 1) return allDayRowHeight;
-  final slots = maxCount > allDayMaxStackCount ? allDayMaxStackCount : maxCount;
-  return allDayRowHeight * slots;
+/// 접혔거나 겹침이 없으면 1칸, 펼치면 [allDayMaxStackCount]칸까지만 늘어난다.
+/// 그 이상인 날은 마지막 칸이 더 낮은 "+N건 더보기" 행([allDayMoreRowHeight])이 되므로,
+/// 건수가 가장 많은 날이 가장 높은 것은 아니다.
+double allDayRowHeightFor({
+  required Iterable<int> dayCounts,
+  required bool isExpanded,
+}) {
+  if (!isExpanded) return allDayRowHeight;
+  return dayCounts.fold(allDayRowHeight, (height, count) {
+    final needed = count > allDayMaxStackCount
+        ? allDayRowHeight * (allDayMaxStackCount - 1) + allDayMoreRowHeight
+        : allDayRowHeight * count;
+    return max(height, needed);
+  });
 }
