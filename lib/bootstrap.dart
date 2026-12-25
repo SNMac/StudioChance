@@ -7,6 +7,7 @@ import 'package:logger/logger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:studio_chance/common/utils/font_licenses.dart';
 import 'package:studio_chance/domain/use_cases/auth_use_case_provider.dart';
 import 'package:studio_chance/my_app.dart';
 
@@ -27,6 +28,7 @@ Future<void> bootstrap({
 
   await _setPreferredOrientations();
   await _checkFirstLaunchAndClearData();
+  registerFontLicenses();
 
   runApp(ProviderScope(child: const MyApp()));
 }

@@ -12,6 +12,8 @@
   - 해제는 **남는 계정으로 인증한 뒤에만** 한다. 지금 로그인에 쓴 계정도 해제할 수 있어, 확인하지 않으면 다음부터 로그인하지 못할 수 있다. Firebase는 마지막 하나의 해제도 막지 않으므로 `AuthUseCase.unlinkProvider`가 서버의 최신 상태로 막는다
   - 해제한 계정으로 다시 로그인하면 이메일이 다를 때는 새 계정이 생긴다. 이메일이 같으면 콘솔 설정상 같은 이메일의 계정을 둘 만들 수 없다. Google(`@gmail.com`)은 원래 계정에 자동으로 다시 연동되는 것을 dev에서 확인했다. Apple은 확인하지 않았고, 로그인이 거부될 수도 있다
   - 연동 상태는 `linkedProvidersProvider`(Firebase Auth의 `providerData`)로 본다. Firestore의 `authProviders`는 로그인할 때만 갱신된다
+- 하단 메뉴는 `AppInfoSection`이다. '리뷰 및 별점 주기'는 스토어 주소가 생길 때까지 준비 중이라고만 알린다 (#123)
+- 폰트를 추가하면 라이선스 원문을 `assets/licenses/`에 넣고 `registerFontLicenses`에 등록한다. Flutter는 패키지의 라이선스만 자동으로 모은다
 - 마이페이지 아래 화면(계정·계정 삭제·점포 상세·위임·내 설정·승인 대기 모달)은 실패를 스스로 알리지 않는다. 뒤에 깔린 `MyPageScreen`이 한 번만 알린다 — 아래 화면도 들으면 다이얼로그가 두 번 뜬다 (그 리스너 주석)
 - 승인 대기 멤버 관리는 `showPendingMemberModal(context, storeId)` 모달이며, 점포 상세의 '승인 대기' 행과 가입 신청 알림 딥링크 두 곳에서 같은 모달을 연다.
 - 점포 수정은 최상위 `/store-edit` 라우트(`pushStoreEdit`)다. 점포 상세의 '점포 정보 수정' 행과 예약 계산 내역 시트의 '요금 설정' 버튼이 `StoreEditLauncher` mixin으로 연다. 시트에서 열 때는 예약 모달을 닫지 않고 그 위에 쌓는다.

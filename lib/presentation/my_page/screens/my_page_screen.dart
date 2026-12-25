@@ -16,6 +16,7 @@ import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_fo
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_navigation_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
+import 'package:studio_chance/presentation/my_page/widgets/app_info_section.dart';
 import 'package:studio_chance/presentation/my_page/widgets/my_page_error_dialog.dart';
 import 'package:studio_chance/presentation/my_page/widgets/pending_member_badge.dart';
 import 'package:studio_chance/presentation/my_page/widgets/row_text_button.dart';
@@ -32,7 +33,7 @@ import 'package:studio_chance/presentation/providers/store_detail_provider.dart'
 import 'package:studio_chance/presentation/providers/store_membership_controller.dart';
 import 'package:studio_chance/router/router_path.dart';
 
-/// 마이페이지 — 프로필, 내 점포.
+/// 마이페이지 — 프로필, 내 점포, 문의·리뷰, 버전·라이선스.
 ///
 /// 점포별 기능(점포 정보 수정·승인 대기·멤버 관리·나가기·삭제)은 점포 행을 탭해
 /// 여는 점포 상세 화면에, 닉네임 변경·소셜 로그인 연동·로그아웃·계정 삭제는 프로필을 탭해
@@ -111,6 +112,8 @@ class MyPageScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+
+              const AppInfoSection(),
             ],
           ),
         ),

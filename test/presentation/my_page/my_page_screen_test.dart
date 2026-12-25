@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/common/enums/user_role.dart';
+import 'package:studio_chance/constants/app_constants.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 
 import '../../helpers/fake_entities.dart';
@@ -142,5 +144,79 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('소셜 로그인 연동'), findsOneWidget);
+  });
+
+  group('하단 메뉴', () {
+    const urlLauncher = MethodChannel('plugins.flutter.io/url_launcher');
+
+    /// 메일 앱이 열리는지([opens])를 정하고, 열려고 한 주소를 모은다
+    List<String> mockUrlLauncher(WidgetTester tester, {required bool opens}) {
+      final launched = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(urlLauncher, (call) async {
+        if (call.method != 'launch') return null;
+        launched.add((call.arguments as Map)['url'] as String);
+        return opens;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(urlLauncher, null));
+      return launched;
+    }
+
+    Future<void> tapRow(WidgetTester tester, String title) async {
+      await tester.pumpWidget(MyPageHarness(user: fakeUser).build());
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(title));
+      await tester.tap(find.text(title));
+    }
+
+    testWidgets('문의하기는 지원 주소로 메일 앱을 연다', (tester) async {
+      final launched = mockUrlLauncher(tester, opens: true);
+
+      await tapRow(tester, '문의하기');
+      await tester.pumpAndSettle();
+
+      expect(launched.single, startsWith('mailto:$supportEmail?'));
+      expect(find.text('메일 앱을 열 수 없습니다'), findsNothing);
+    });
+
+    testWidgets('메일 앱을 열 수 없으면 알리고 주소를 복사할 수 있다', (tester) async {
+      mockUrlLauncher(tester, opens: false);
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await tapRow(tester, '문의하기');
+      await tester.pumpAndSettle();
+      expect(find.text('메일 앱을 열 수 없습니다'), findsOneWidget);
+      await tester.tap(find.text('주소 복사'));
+      await tester.pumpAndSettle();
+
+      expect(copied, supportEmail);
+    });
+
+    testWidgets('리뷰 및 별점 주기는 출시 전이라 준비 중이라고 알린다', (tester) async {
+      await tapRow(tester, '리뷰 및 별점 주기');
+      // pumpAndSettle은 토스트가 사라질 때까지 기다린다
+      await tester.pump();
+
+      expect(find.text('준비 중입니다'), findsOneWidget);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('앱 버전을 보여주고, 오픈소스 라이선스를 탭하면 라이선스 화면을 연다', (tester) async {
+      await tapRow(tester, '오픈소스 라이선스');
+      expect(find.text('1.2.3'), findsOneWidget);
+      await tester.pumpAndSettle();
+
+      expect(find.text('테스트 앱'), findsOneWidget);
+    });
   });
 }
