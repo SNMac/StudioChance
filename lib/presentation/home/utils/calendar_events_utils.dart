@@ -22,7 +22,7 @@ List<Reservation> visibleReservationsOf(
 /// 반환: (ReservationDisplayData 목록, id → Reservation 맵, 날짜 → 종일 예약 수 맵)
 ///
 /// 세 번째 맵은 종일 행 높이 계산용이다. 날짜 키는 자정으로 정규화되며,
-/// [eventsForDate]의 종일 필터와 동일하게 시작일 기준으로 센다.
+/// [eventsForDate]의 종일 필터와 동일하게 예약이 걸친 날짜마다 센다.
 /// 이미 도는 변환 루프에 편승시켜 호출부가 날짜마다 다시 스캔하지 않도록 한다.
 (List<ReservationDisplayData>, Map<String, Reservation>, Map<DateTime, int>)
 buildEventsFromReservations(List<Reservation> reservations) {
@@ -48,8 +48,9 @@ buildEventsFromReservations(List<Reservation> reservations) {
   for (final s in summaries.values) {
     events.add(ReservationDisplayData(summary: s));
     if (!s.isAllDay) continue;
-    final date = DateTime(s.startTime.year, s.startTime.month, s.startTime.day);
-    allDayCountByDate[date] = (allDayCountByDate[date] ?? 0) + 1;
+    for (final date in _allDayDatesOf(s)) {
+      allDayCountByDate[date] = (allDayCountByDate[date] ?? 0) + 1;
+    }
   }
 
   final reservationsMap = {for (final r in reservations) r.id: r};
@@ -57,9 +58,20 @@ buildEventsFromReservations(List<Reservation> reservations) {
   return (events, reservationsMap, allDayCountByDate);
 }
 
+/// 종일 예약이 걸친 날짜들(자정). 종료 시각은 마지막 날의 다음 날 자정이므로 그날은 넣지 않는다.
+Iterable<DateTime> _allDayDatesOf(ReservationSummary summary) sync* {
+  final start = summary.startTime;
+  var date = DateTime(start.year, start.month, start.day);
+  do {
+    yield date;
+    date = DateTime(date.year, date.month, date.day + 1);
+  } while (date.isBefore(summary.endTime));
+}
+
 /// 특정 날짜에 표시할 이벤트를 필터링한다.
 ///
-/// - [allDay]=true: 해당 날짜의 종일 이벤트만 반환
+/// - [allDay]=true: 해당 날짜에 걸쳐있는 종일 이벤트만 반환. 시작일이 화면 밖일 수 있어
+///   이어지는 날에도 연속 셀이 아니라 예약자 정보가 보이는 일반 셀로 표시한다
 /// - [allDay]=false: 해당 날짜에 걸쳐있는 시간대 이벤트 반환 (자정 넘김 분할 포함)
 List<ReservationDisplayData> eventsForDate(
   List<ReservationDisplayData> allEvents,
@@ -74,10 +86,7 @@ List<ReservationDisplayData> eventsForDate(
     if (e.summary.isAllDay != allDay) continue;
 
     if (allDay) {
-      final s = e.summary.startTime;
-      if (s.year == date.year && s.month == date.month && s.day == date.day) {
-        result.add(e);
-      }
+      if (_allDayDatesOf(e.summary).contains(dateStart)) result.add(e);
       continue;
     }
 
