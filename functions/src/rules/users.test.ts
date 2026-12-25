@@ -268,7 +268,7 @@ test('승인 대기 명단 필드가 없는 점포에서도 관리자는 멤버�
   await env.withSecurityRulesDisabled(async (ctx) => {
     await updateDoc(doc(ctx.firestore(), 'stores/s1'), { waitingMemberById: deleteField() });
   });
-  await assertSucceeds(updateDoc(infoRef(dbOf('admin1'), 'staff1'), { role: 'VIEWER' }));
+  await assertSucceeds(updateDoc(infoRef(dbOf('admin1'), 'staff1'), { name: '새 이름' }));
 });
 
 // ─── 앱이 점포 문서와 한 트랜잭션으로 쓰는 경로 (StoreFirestoreDataSource) ───
@@ -328,6 +328,30 @@ test('가입 승인: 관리자가 역할을 쓰고 승인 대기 표시를 지�
         isPending: deleteField(),
         updatedAt: serverTimestamp(),
       });
+    }),
+  );
+});
+
+test('역할 변경: 관리자가 점포 문서와 점포 항목의 역할을 함께 바꾼다', async () => {
+  const db = dbOf('admin1');
+  await assertSucceeds(
+    runTransaction(db, async (tx) => {
+      tx.update(doc(db, 'stores/s1'), { 'memberById.staff1.role': 'VIEWER' });
+      tx.update(infoRef(db, 'staff1'), { role: 'VIEWER', updatedAt: serverTimestamp() });
+    }),
+  );
+});
+
+test('관리자는 점포 항목의 역할을 점포 문서와 다르게 바꾸지 못한다', async () => {
+  // 앱은 점포 항목의 역할로 점포 나가기와 계정 삭제를 막으므로, 관리자로 바꿀 수 있으면
+  // 멤버를 점포에 묶어 둘 수 있다
+  const db = dbOf('admin1');
+  await assertFails(updateDoc(infoRef(db, 'staff1'), { role: 'ADMIN' }));
+  await assertFails(updateDoc(infoRef(db, 'waiting1'), { role: 'ADMIN' }));
+  await assertFails(
+    runTransaction(db, async (tx) => {
+      tx.update(doc(db, 'stores/s1'), { 'memberById.staff1.role': 'VIEWER' });
+      tx.update(infoRef(db, 'staff1'), { role: 'ADMIN' });
     }),
   );
 });

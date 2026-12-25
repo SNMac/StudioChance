@@ -87,6 +87,15 @@ service cloud.firestore {
               && (!('updatedAt' in data) || data.updatedAt is timestamp);
         }
 
+        // 관리자가 역할을 바꾸면 함께 쓴 점포 문서의 역할과 같아야 한다. 앱이 점포 항목의 역할로
+        // 점포 나가기와 계정 삭제를 막으므로, 관리자로 바꿀 수 있으면 멤버를 묶어 둘 수 있다
+        function roleMatchesStore() {
+          let members =
+              getAfter(/databases/$(database)/documents/stores/$(storeId)).data.memberById;
+          return request.resource.data.role == resource.data.role
+              || (uid in members && members[uid].role == request.resource.data.role);
+        }
+
         allow read, delete: if isSelf();
         allow create, update: if isSelf() && isValidStoreInfo(request.resource.data);
 
@@ -94,7 +103,8 @@ service cloud.firestore {
         allow update: if isManagedByAdmin()
             && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(['name', 'role', 'isPending', 'deletedAt', 'updatedAt'])
-            && isValidStoreInfo(request.resource.data);
+            && isValidStoreInfo(request.resource.data)
+            && roleMatchesStore();
       }
     }
 
