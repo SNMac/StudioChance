@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:studio_chance/domain/entities/reservation_summary.dart';
@@ -219,20 +220,29 @@ class _StatusIcon extends StatelessWidget {
   final ReservationStatus status;
   final Color color;
 
-  static String _svgPath(ReservationStatus status) => switch (status) {
-    ReservationStatus.confirmed =>
-      'assets/images/icons/checkmark_circle_fill.svg',
-    ReservationStatus.pending => 'assets/images/icons/circle_dashed.svg',
-    ReservationStatus.canceled => 'assets/images/icons/circle_slash.svg',
-  };
+  static const double _size = 10.0;
+
+  /// CupertinoIcons의 원은 글리프 상자의 약 85%만 차지한다.
+  /// 상자를 꽉 채우는 점선 원과 지름을 맞추려고 그만큼 키워서 그린다.
+  static const double _glyphScale = 1 / 0.854;
 
   @override
-  Widget build(BuildContext context) {
-    return SvgPicture.asset(
-      _svgPath(status),
-      width: 10,
-      height: 10,
+  Widget build(BuildContext context) => switch (status) {
+    ReservationStatus.confirmed => _buildGlyph(
+      CupertinoIcons.checkmark_circle_fill,
+    ),
+    // CupertinoIcons에 점선 원이 없어 직접 그린 SVG를 쓴다.
+    ReservationStatus.pending => SvgPicture.asset(
+      'assets/images/icons/circle_dashed.svg',
+      width: _size,
+      height: _size,
       colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-    );
-  }
+    ),
+    ReservationStatus.canceled => _buildGlyph(CupertinoIcons.nosign),
+  };
+
+  Widget _buildGlyph(IconData icon) => Transform.scale(
+    scale: _glyphScale,
+    child: Icon(icon, size: _size, color: color),
+  );
 }
