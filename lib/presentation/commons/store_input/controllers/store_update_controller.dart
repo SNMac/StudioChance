@@ -97,7 +97,7 @@ class StoreUpdateController extends _$StoreUpdateController
           return false;
         },
         (_) {
-          // 점포명·색상·메모는 사용자 문서의 storeById에서 읽어 화면에 보여준다
+          // 점포명·색상·메모는 사용자의 점포 항목(storeInfos)에서 읽어 화면에 보여준다
           ref.invalidate(currentUserProvider);
           ref.invalidate(storeDetailProvider(_original.id));
           state = state.copyWith(status: const AsyncData(null));

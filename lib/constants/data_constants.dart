@@ -42,3 +42,9 @@ const int minutesPerDay = 24 * 60;
 /// 캘린더에서 볼 수 있는 첫 해와 마지막 해. 전체 기간 통계도 이 범위의 예약을 집계한다
 const int calendarMinYear = 2001;
 const int calendarMaxYear = 2100;
+
+/// 사용자가 속하거나 가입 신청한 점포 항목: `users/{uid}/storeInfos/{storeId}` (ADR-0009)
+/// - Functions의 `USER_STORE_INFOS_COLLECTION`·firestore.rules와 같아야 한다
+///   (계약 테스트 `functions/src/contract/shared_constants.test.ts`가 검사한다)
+/// - `stores`로 짓지 않는다. TTL 정책(`stores.expiresAt`)이 컬렉션 그룹 단위라 이 문서까지 범위에 든다
+const String userStoreInfosCollection = 'storeInfos';

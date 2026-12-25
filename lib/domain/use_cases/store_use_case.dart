@@ -299,14 +299,19 @@ class StoreUseCaseImpl implements StoreUseCase {
     required String storeId,
     required String targetUid,
   }) {
-    return _ensureNotAdmin(storeId: storeId, uid: targetUid)
-        .flatMap(
-          (_) => TaskEither(
-            () =>
-                _storeRepository.removeMember(storeId: storeId, uid: targetUid),
-          ),
-        )
-        .run();
+    return _ensureNotAdmin(storeId: storeId, uid: targetUid).flatMap((
+      membership,
+    ) {
+      // 화면을 연 뒤 스스로 나가거나 신청을 취소한 사람은 이미 빠져 있다. 그대로 지우면
+      // Rules가 남의 점포 항목 삭제로 보고 거부한다 (ADR-0009)
+      if (membership != null && !membership.includes(targetUid)) {
+        return TaskEither<Exception, void>.right(null);
+      }
+
+      return TaskEither(
+        () => _storeRepository.removeMember(storeId: storeId, uid: targetUid),
+      );
+    }).run();
   }
 
   @override
@@ -402,15 +407,16 @@ class StoreUseCaseImpl implements StoreUseCase {
         : TaskEither.right(null);
   }
 
-  /// [uid]가 점포의 관리자이면 실패한다. 관리자는 위임으로만 바뀐다 (ADR-0004)
-  TaskEither<Exception, void> _ensureNotAdmin({
+  /// [uid]가 점포의 관리자이면 실패하고, 아니면 확인한 멤버 구성을 돌려준다.
+  /// 관리자는 위임으로만 바뀐다 (ADR-0004)
+  TaskEither<Exception, StoreMembership?> _ensureNotAdmin({
     required String storeId,
     required String uid,
   }) {
     return TaskEither(() => _storeRepository.getMembership(storeId))
         .flatMap((membership) {
           if (membership?.roleOf(uid) != UserRole.admin) {
-            return TaskEither.right(null);
+            return TaskEither.right(membership);
           }
 
           return TaskEither.left(

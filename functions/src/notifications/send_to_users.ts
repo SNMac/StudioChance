@@ -5,14 +5,10 @@ import { logger } from 'firebase-functions/v2';
 import { deleteFcmInstallations, findFidsOf } from './fcm_installations.js';
 import { invalidFidsFrom } from './invalid_fids.js';
 
-/** 알림 문구에 쓸 사용자 표시 이름 (닉네임 → 이름 → '알 수 없는 사용자') */
+/** 알림 문구에 쓸 사용자 표시 이름. 닉네임은 가입 직후에 정하므로 점포에 속한 사람은 모두 있다 */
 export async function displayNameOf(uid: string): Promise<string> {
   const userDoc = await getFirestore().doc(`users/${uid}`).get();
-  return (
-    (userDoc.get('nickname') as string | undefined) ??
-    (userDoc.get('name') as string | undefined) ??
-    '알 수 없는 사용자'
-  );
+  return (userDoc.get('nickname') as string | null | undefined) ?? '알 수 없는 사용자';
 }
 
 /**

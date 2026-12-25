@@ -120,14 +120,3 @@ export function adminUidOf(memberById: unknown): string | null {
   const entry = Object.entries(members).find(([, member]) => member?.role === 'ADMIN');
   return entry?.[0] ?? null;
 }
-
-/**
- * 표시 이름. nickname을 우선하되 빈 문자열은 없는 것으로 본다.
- * nickname을 우선하는 것은 앱의 다른 멤버 표시 경로와 같은 규칙이다
- * (pending_member_modal, 가입 신청 푸시 알림).
- */
-export function displayNameOf(nickname: unknown, name: unknown): string {
-  const nick = typeof nickname === 'string' ? nickname : '';
-  const nm = typeof name === 'string' ? name : '';
-  return nick || nm;
-}

@@ -1,7 +1,5 @@
 import {
   type DocumentReference,
-  FieldPath,
-  FieldValue,
   type Firestore,
   getFirestore,
 } from 'firebase-admin/firestore';
@@ -16,8 +14,12 @@ import {
 } from '../notifications/membership_change.js';
 import { sendToUsers } from '../notifications/send_to_users.js';
 
-/** Firestore `NOT_FOUND` gRPC 코드 */
-const NOT_FOUND = 5;
+/**
+ * 사용자가 속하거나 가입 신청한 점포 항목: `users/{uid}/storeInfos/{storeId}` (ADR-0009).
+ * 앱의 `userStoreInfosCollection`·firestore.rules와 같아야 한다
+ * (계약 테스트 `contract/shared_constants.test.ts`가 검사한다).
+ */
+export const USER_STORE_INFOS_COLLECTION = 'storeInfos';
 
 /**
  * 지워진 점포 문서 아래의 서브컬렉션(예약 등)을 모두 지운다.
@@ -34,33 +36,19 @@ export async function deleteStoreSubcollections(
 }
 
 /**
- * 지워진 점포를 가리키는 사용자 문서의 `storeById.{storeId}` 항목을 지운다.
+ * 지워진 점포를 가리키는 멤버의 점포 항목 문서를 지운다.
  *
- * 점포 삭제는 멤버의 항목을 남겨 두고 삭제 예정으로만 표시한다 (ADR-0007). 점포 문서가
+ * 점포 삭제는 멤버의 점포 항목을 남겨 두고 삭제 예정으로만 표시한다 (ADR-0007). 점포 문서가
  * 실제로 지워지면 여기서 정리하지 않는 한 멤버 앱에 사라진 점포가 남는다.
- * 사용자 문서가 없으면(삭제된 계정이 정리된 경우) 건너뛴다.
+ * 문서가 없으면(이미 나갔거나 삭제된 계정이 정리된 경우) 아무 일도 하지 않는다.
  */
-export async function clearStoreEntries(
+export async function clearStoreInfos(
   db: Firestore,
   storeId: string,
   uids: string[],
 ): Promise<void> {
   await Promise.all(
-    uids.map(async (uid) => {
-      try {
-        await db
-          .doc(`users/${uid}`)
-          .update(
-            new FieldPath('storeById', storeId),
-            FieldValue.delete(),
-            'updatedAt',
-            FieldValue.serverTimestamp(),
-          );
-      } catch (error) {
-        if ((error as { code?: unknown }).code === NOT_FOUND) return;
-        throw error;
-      }
-    }),
+    uids.map((uid) => db.doc(`users/${uid}/${USER_STORE_INFOS_COLLECTION}/${storeId}`).delete()),
   );
 }
 
@@ -84,12 +72,12 @@ export const cascadeStoreDelete = onDocumentDeleted(
     const db = getFirestore();
 
     await deleteStoreSubcollections(db, db.doc(`stores/${storeId}`));
-    await clearStoreEntries(
+    await clearStoreInfos(
       db,
       storeId,
       uniqueUids(removed.memberById ?? {}, removed.waitingMemberById ?? {}),
     );
-    logger.info('삭제된 점포의 서브컬렉션·멤버 항목 정리 완료', { storeId });
+    logger.info('삭제된 점포의 서브컬렉션·멤버 점포 항목 정리 완료', { storeId });
 
     const storeName = removed.name ?? '점포';
     for (const change of classifyStoreRemoval(removed, new Date())) {

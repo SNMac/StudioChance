@@ -145,6 +145,7 @@ class StoreRepositoryImpl implements StoreRepository {
           roleByUid: storeModel.memberById.map(
             (uid, info) => MapEntry(uid, info.role),
           ),
+          applicantUids: storeModel.waitingMemberById.keys.toSet(),
         ),
       );
     } catch (e) {
@@ -409,13 +410,14 @@ class StoreRepositoryImpl implements StoreRepository {
         ),
       ).toEditableJson();
 
-  /// 멤버 한 명의 사용자 문서. 문서가 깨져 읽지 못하면 그 멤버만 건너뛴다(null).
+  /// 멤버 한 명의 사용자 문서. 삭제된 계정이거나 문서가 깨져 읽지 못하면 그 멤버만 건너뛴다(null).
   ///
   /// 한 명의 문서 때문에 점포 조회 전체가 실패하면 공간·요금·승인 대기 화면이 모두 막힌다.
   /// 네트워크 오류는 모든 멤버에 똑같이 걸리므로 멤버가 조용히 사라져 보이지 않도록 그대로 던진다.
   Future<UserModel?> _getMemberUserOrSkip(String uid) async {
     try {
-      return await _userDataSource.getUser(uid);
+      final profile = await _userDataSource.getUserProfile(uid);
+      return profile == null || profile.isDeleted ? null : profile;
     } on UserNetworkException {
       rethrow;
     } catch (e) {

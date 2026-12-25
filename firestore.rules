@@ -8,31 +8,94 @@ service cloud.firestore {
     }
 
     // ─── users 컬렉션 ─────────────────────────────────────────────────────
-    // 경로: users/{uid}
+    // 경로: users/{uid} = { nickname, deletedAt? }
     //
-    // 읽기: 인증된 모든 사용자 허용
-    //   → 점포 멤버 정보 조회 시 다른 멤버의 user 문서를 읽어야 하므로 완화
-    // 쓰기: 자신의 문서만 허용
-    //   → 계정 삭제(markAccountDeleted), 닉네임 수정 등 본인 작업만 가능
+    // 로그인한 사용자가 서로 읽는 유일한 사용자 정보다. 개인정보는 아래 두 하위 경로에 둔다 (ADR-0009)
     //
-    // TODO: 점포 공유 멤버만 서로의 문서를 읽도록 규칙 강화 검토
+    // 읽기: uid를 아는 로그인 사용자가 한 건씩 읽는 것만 허용. 목록 조회는 막는다
+    //   → 멤버와 예약 작성자(점포를 나간 사람 포함)의 이름을 uid로 읽는다
+    // 생성/수정: 본인만, 허용한 필드만 담을 수 있다
+    //   → 이메일 같은 값이 앱 버그로 이 문서에 다시 들어오는 것을 막는다
+    // 삭제: 금지. 계정을 삭제해도 닉네임을 남기고, 정리는 purgeDeletedUsers(Admin SDK)가 한다 (ADR-0005)
+    //
+    // 아래 글자 수 제한은 거대한 문서를 막는 용도라 앱의 입력 제한보다 넉넉하다
     match /users/{uid} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == uid;
+      function isSelf() {
+        return request.auth != null && request.auth.uid == uid;
+      }
 
-      // 점포 멤버 관리(승인/역할변경/추방/점포삭제) 시 관리자가 대상 멤버 문서의
-      // storeById 캐시를 갱신/삭제해야 하므로 완화.
-      // - storeById/updatedAt 외 필드(email, name, deletedAt 등)는 여전히 본인만 쓸 수 있음
-      // - storeById는 role/color/name의 "캐시"일 뿐이며, 실제 점포 접근 권한 판정은 항상
-      //   stores/{storeId}.memberById를 직접 조회하여 이뤄지므로(위 reservations 규칙 참고)
-      //   이 필드를 위변조해도 곧바로 권한 상승으로 이어지지 않음
-      // TODO: Firestore Rules는 Map diff에서 바뀐 키(어느 storeId인지)를 프로그래밍적으로
-      //   추출할 수 없어 "그 storeId의 ADMIN인지"까지는 검증하지 못한다 — 정밀 검증이
-      //   필요해지면 클라이언트가 대상 storeId를 별도 스칼라 필드로 함께 써서 Rules가
-      //   직접 대조하도록 리팩터링 검토 (approveMember/updateMemberRole/removeMember/
-      //   softDeleteStore에서 사용)
-      allow update: if request.auth != null
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['storeById', 'updatedAt']);
+      function isText(value, maxSize) {
+        return value is string && value.size() <= maxSize;
+      }
+
+      function isValidProfile(data) {
+        return data.keys().hasOnly(['nickname', 'deletedAt'])
+            && 'nickname' in data
+            && (data.nickname == null || isText(data.nickname, 200))
+            && (!('deletedAt' in data) || data.deletedAt is timestamp);
+      }
+
+      allow get: if request.auth != null;
+      allow create, update: if isSelf() && isValidProfile(request.resource.data);
+
+      // 경로: users/{uid}/private/account
+      // 이메일·소셜 계정 이름·로그인 수단. 본인만 읽고 쓴다
+      match /private/account {
+        function isValidAccount(data) {
+          return data.keys().hasOnly(
+                  ['email', 'name', 'authProviders', 'createdAt', 'updatedAt', 'lastLoginAt'])
+              && isText(data.email, 1000)
+              && isText(data.name, 1000)
+              && data.authProviders is list
+              && data.authProviders.size() <= 20;
+        }
+
+        allow read, delete: if isSelf();
+        allow create, update: if isSelf() && isValidAccount(request.resource.data);
+      }
+
+      // 경로: users/{uid}/storeInfos/{storeId}
+      // 내가 속하거나 가입 신청한 점포의 이름·역할·색상·메모·별명.
+      // 화면 표시용 캐시다. 실제 접근 권한은 항상 stores/{storeId}.memberById로 판정하므로
+      // 본인이 역할을 고쳐 써도 권한이 생기지 않는다
+      //
+      // 본인: 모두 허용
+      // 그 점포의 관리자: 멤버·승인 대기자의 문서를 읽고, 점포와 함께 바뀌는 필드만 고치고, 지울 수 있다
+      //   → 승인·역할 변경·위임·추방·점포 이름 변경·삭제·복구가 점포 문서와 한 트랜잭션으로 쓴다
+      //   → 생성은 막는다. 허용하면 남의 점포 목록에 유령 점포를 넣을 수 있다
+      match /storeInfos/{storeId} {
+        // 트랜잭션 전 점포 문서로 판정한다. 추방·위임·영구 삭제는 쓰고 나면 대상이나 관리자가
+        // 이미 바뀌어 있다. 읽기에서는 문서가 없을 수도 있어 resource를 보지 않는다
+        function isManagedByAdmin() {
+          let store = get(/databases/$(database)/documents/stores/$(storeId)).data;
+          return request.auth != null
+              && request.auth.uid in store.memberById
+              && store.memberById[request.auth.uid].role == 'ADMIN'
+              && (uid in store.memberById || uid in store.get('waitingMemberById', {}));
+        }
+
+        function isValidStoreInfo(data) {
+          return data.keys().hasOnly(
+                  ['name', 'role', 'color', 'memo', 'alias', 'isPending', 'deletedAt', 'updatedAt'])
+              && isText(data.name, 1000)
+              && data.role in ['ADMIN', 'STAFF', 'VIEWER']
+              && isText(data.color, 20)
+              && isText(data.memo, 10000)
+              && (!('alias' in data) || isText(data.alias, 1000))
+              && (!('isPending' in data) || data.isPending is bool)
+              && (!('deletedAt' in data) || data.deletedAt is timestamp)
+              && (!('updatedAt' in data) || data.updatedAt is timestamp);
+        }
+
+        allow read, delete: if isSelf();
+        allow create, update: if isSelf() && isValidStoreInfo(request.resource.data);
+
+        allow get, delete: if isManagedByAdmin();
+        allow update: if isManagedByAdmin()
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['name', 'role', 'isPending', 'deletedAt', 'updatedAt'])
+            && isValidStoreInfo(request.resource.data);
+      }
     }
 
     // ─── fcmInstallations 컬렉션 (푸시 알림을 받을 기기) ─────────────────────
@@ -102,9 +165,8 @@ service cloud.firestore {
             && 'memberById' in request.resource.data
             && request.auth.uid in request.resource.data.memberById
             && request.resource.data.memberById[request.auth.uid].role == 'ADMIN'
-            // 생성자 외의 멤버를 끼워넣지 못하게 한다. 타인을 멤버로 넣은 뒤
-            // users의 storeById 완화 규칙으로 캐시를 밀어넣으면 피해자 앱에
-            // 유령 점포가 뜬다. 앱은 생성 시 항상 생성자 1명만 쓴다.
+            // 생성자 외의 멤버를 끼워넣지 못하게 한다. 멤버는 신청과 승인을 거쳐서만
+            // 들어온다. 앱은 생성 시 항상 생성자 1명만 쓴다.
             && request.resource.data.memberById.keys().hasOnly([request.auth.uid]);
       }
 

@@ -2,6 +2,7 @@ import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/common/enums/user_role.dart';
+import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
 import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
 
@@ -38,6 +39,10 @@ class PendingMemberController extends _$PendingMemberController {
       (e) {
         _logger.e('멤버 승인 실패', error: e);
         state = AsyncError(e, stackTrace);
+        // 화면의 명단이 낡았을 때도 거부된다 (이미 나가거나 신청을 취소한 사람)
+        if (e is StorePermissionDeniedException) {
+          ref.invalidate(storeDetailProvider(storeId));
+        }
       },
       (_) {
         state = const AsyncData(null);
@@ -59,6 +64,10 @@ class PendingMemberController extends _$PendingMemberController {
       (e) {
         _logger.e('가입 신청 거절 실패', error: e);
         state = AsyncError(e, stackTrace);
+        // 화면의 명단이 낡았을 때도 거부된다 (이미 나가거나 신청을 취소한 사람)
+        if (e is StorePermissionDeniedException) {
+          ref.invalidate(storeDetailProvider(storeId));
+        }
       },
       (_) {
         state = const AsyncData(null);

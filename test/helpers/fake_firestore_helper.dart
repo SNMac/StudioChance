@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 
 /// DataSource 계층 테스트용 [FakeFirebaseFirestore] 헬퍼
 ///
@@ -56,6 +57,50 @@ class FakeFirestoreHelper {
     final suffix = _random.nextInt(99999).toString().padLeft(5, '0');
     return '${ms}_$suffix';
   }
+}
+
+/// 나눠 저장된 사용자 정보(ADR-0009)를 테스트에서 읽고 쓰는 도우미
+extension FakeUserDocuments on FakeFirebaseFirestore {
+  DocumentReference<Map<String, dynamic>> accountRef(String uid) =>
+      collection('users').doc(uid).collection('private').doc('account');
+
+  DocumentReference<Map<String, dynamic>> storeInfoRef(
+    String uid,
+    String storeId,
+  ) =>
+      collection('users')
+          .doc(uid)
+          .collection(userStoreInfosCollection)
+          .doc(storeId);
+
+  /// 점포에 속하지 않은 사용자
+  Future<void> seedUser(String uid) async {
+    await collection('users').doc(uid).set({'nickname': '닉네임'});
+    await accountRef(uid).set({
+      'email': 'test@example.com',
+      'name': '테스트 유저',
+      'authProviders': <String>[],
+    });
+  }
+
+  /// [uid]가 [storeId] 점포에 속하도록 점포 항목을 넣는다. [overrides]로 일부 값을 바꾼다
+  Future<void> seedStoreInfo(
+    String uid,
+    String storeId, [
+    Map<String, dynamic> overrides = const {},
+  ]) => storeInfoRef(uid, storeId).set({
+    'name': '테스트 점포',
+    'role': 'STAFF',
+    'color': 'RED',
+    'memo': '',
+    ...overrides,
+  });
+
+  /// [uid]의 [storeId] 점포 항목. 없으면 null
+  Future<Map<String, dynamic>?> readStoreInfo(
+    String uid,
+    String storeId,
+  ) async => (await storeInfoRef(uid, storeId).get()).data();
 }
 
 /// 오프라인 기기처럼 동작하는 [FakeFirebaseFirestore]

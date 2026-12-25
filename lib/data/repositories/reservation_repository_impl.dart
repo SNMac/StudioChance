@@ -7,6 +7,7 @@ import 'package:studio_chance/data/data_sources/reservation_data_source.dart';
 import 'package:studio_chance/data/data_sources/user_data_source.dart';
 import 'package:studio_chance/data/models/reservation_model.dart';
 import 'package:studio_chance/data/models/user_model.dart';
+import 'package:studio_chance/data/models/user_store_info_model.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/domain/entities/store_summary.dart';
@@ -89,12 +90,12 @@ class ReservationRepositoryImpl implements ReservationRepository {
 
       if (models.isEmpty) return right([]);
 
-      // 현재 사용자 정보 조회 (StoreSummary name/color 포함)
-      final currentUserModel = await _userDataSource.getUser(currentUid);
+      // 현재 사용자의 점포 항목 조회 (StoreSummary name/color)
+      final storeInfo = await _userDataSource.getStoreInfo(currentUid, storeId);
 
       final storeSummary = _buildStoreSummary(
         storeId: storeId,
-        currentUserModel: currentUserModel,
+        storeInfo: storeInfo,
       );
 
       final writerById = await _getWritersById(models);
@@ -123,18 +124,21 @@ class ReservationRepositoryImpl implements ReservationRepository {
     required DateTime start,
     required DateTime end,
   }) {
-    // currentUser는 구독 도중 거의 변경되지 않으므로 스트림 최초 이벤트에서만 조회하고 캐싱한다.
-    UserModel? cachedCurrentUserModel;
+    // 점포 항목은 구독 도중 거의 변경되지 않으므로 스트림 최초 이벤트에서만 조회하고 캐싱한다.
+    UserStoreInfoModel? cachedStoreInfo;
 
     return _reservationDataSource
         .watchReservationsByDateRange(storeId, start, end)
         .asyncMap((models) async {
           if (models.isEmpty) return <Reservation>[];
 
-          cachedCurrentUserModel ??= await _userDataSource.getUser(currentUid);
+          cachedStoreInfo ??= await _userDataSource.getStoreInfo(
+            currentUid,
+            storeId,
+          );
           final storeSummary = _buildStoreSummary(
             storeId: storeId,
-            currentUserModel: cachedCurrentUserModel,
+            storeInfo: cachedStoreInfo,
           );
 
           final writerById = await _getWritersById(models);
@@ -257,13 +261,13 @@ class ReservationRepositoryImpl implements ReservationRepository {
     required String storeId,
     required String currentUid,
   }) async {
-    final currentUserModelFuture = _userDataSource.getUser(currentUid);
+    final storeInfoFuture = _userDataSource.getStoreInfo(currentUid, storeId);
     final writerUserModelFuture = _getWriter(model.writerId);
-    final currentUserModel = await currentUserModelFuture;
+    final storeInfo = await storeInfoFuture;
     final writerUserModel = await writerUserModelFuture;
 
     return model.toEntity(
-      _buildStoreSummary(storeId: storeId, currentUserModel: currentUserModel),
+      _buildStoreSummary(storeId: storeId, storeInfo: storeInfo),
       _buildWriter(
         writerUserModel: writerUserModel,
         writerRole: model.writerRole,
@@ -272,24 +276,23 @@ class ReservationRepositoryImpl implements ReservationRepository {
   }
 
   /// StoreSummary 구성
-  /// - 현재 사용자의 storeById에서 name/color 조회, 없으면 폴백
+  /// - 현재 사용자의 점포 항목에서 name/color 조회, 없으면 폴백
   StoreSummary _buildStoreSummary({
     required String storeId,
-    required UserModel? currentUserModel,
+    required UserStoreInfoModel? storeInfo,
   }) {
-    final userStoreInfo = currentUserModel?.storeById[storeId];
     return StoreSummary(
       id: storeId,
-      name: userStoreInfo?.name ?? '',
-      alias: userStoreInfo?.alias,
-      color: userStoreInfo?.color ?? StoreColor.red,
+      name: storeInfo?.name ?? '',
+      alias: storeInfo?.alias,
+      color: storeInfo?.color ?? StoreColor.red,
     );
   }
 
   /// 예약 작성자. 계정을 삭제한 작성자도 예약은 남으므로 삭제된 계정으로 채운다 (ADR-0005)
   /// - 문서 자체가 없어도 실패하거나 예약을 건너뛰지 않는다
   Future<UserModel> _getWriter(String uid) async {
-    return await _userDataSource.getUserIncludingDeleted(uid) ??
+    return await _userDataSource.getUserProfile(uid) ??
         UserModel.deleted(id: uid);
   }
 

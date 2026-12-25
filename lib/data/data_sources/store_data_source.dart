@@ -30,8 +30,8 @@ abstract interface class StoreDataSource {
   /// - [isUnchanged]: 트랜잭션에서 읽은 저장 직전 문서가 수정 폼을 연 시점과 같은지 판정한다.
   ///   false면 다른 관리자가 먼저 저장한 것이므로 [StoreUpdateConflictException]을 던지고
   ///   쓰지 않는다 (D13). 비교 규칙은 legacy fallback을 아는 Repository가 정한다.
-  /// - `data`에 `name`이 포함되면 저장 시점의 멤버+대기 멤버 중 사용자 문서에 그 점포
-  ///   항목이 있는 사람의 `storeById.{storeId}.name` 캐시를 함께 동기화한다.
+  /// - `data`에 `name`이 포함되면 저장 시점의 멤버+대기 멤버 중 `storeInfos/{storeId}` 문서가
+  ///   있는 사람의 `name` 캐시를 함께 동기화한다.
   ///   멤버마다 붙이는 점포 별명(`alias`)은 건드리지 않는다.
   Future<void> updateStore(
     String storeId,
@@ -40,20 +40,20 @@ abstract interface class StoreDataSource {
   });
 
   /// 점포 삭제 — 삭제 예정 점포로 만든다 (ADR-0007)
-  /// - 멤버의 `storeById.{storeId}` 항목은 남기고 `deletedAt`만 표시한다. 그래야 멤버
+  /// - 멤버의 `storeInfos/{storeId}` 문서는 남기고 `deletedAt`만 표시한다. 그래야 멤버
   ///   화면에 남은 기간이 보이고, 복구할 때 점포 색상·점포 메모가 그대로 돌아온다
-  /// - 승인 대기 중인 신청은 이때 정리한다 (대기 명단과 신청자의 `storeById` 항목)
+  /// - 승인 대기 중인 신청은 이때 정리한다 (대기 명단과 신청자의 `storeInfos` 문서)
   /// - 이미 삭제 예정이면 아무것도 쓰지 않는다
   /// - `expiresAt`이 지나면 TTL이 점포 문서를 지우고, Functions의 `cascadeStoreDelete`가
-  ///   예약과 멤버의 점포 항목을 지운다
+  ///   예약과 멤버의 `storeInfos` 문서를 지운다
   Future<void> softDeleteStore(String storeId);
 
-  /// 점포 복구 — 삭제 예정 표시를 점포 문서와 멤버의 `storeById` 항목에서 지운다.
+  /// 점포 복구 — 삭제 예정 표시를 점포 문서와 멤버의 `storeInfos` 문서에서 지운다.
   /// 삭제 예정이 아니면 아무것도 쓰지 않는다
   Future<void> restoreStore(String storeId);
 
-  /// 영구 삭제 — 점포 문서와 멤버·승인 대기자의 `storeById.{storeId}` 항목을 함께 지운다.
-  /// 예약은 Functions의 `cascadeStoreDelete`가 지운다. 그 함수도 항목을 지우지만 트리거라
+  /// 영구 삭제 — 점포 문서와 멤버·승인 대기자의 `storeInfos/{storeId}` 문서를 함께 지운다.
+  /// 예약은 Functions의 `cascadeStoreDelete`가 지운다. 그 함수도 이 문서를 지우지만 트리거라
   /// 늦게 돌아, 여기서 지우지 않으면 바로 다시 읽은 점포 목록에 지운 점포가 남는다
   Future<void> permanentlyDeleteStore(String storeId);
 
@@ -84,7 +84,7 @@ abstract interface class StoreDataSource {
   );
 
   /// 가입 승인 (waitingMemberById → memberById 이동)
-  /// - 승인된 역할을 users/{uid}.storeById.{storeId}.role에도 동기화하고,
+  /// - 승인된 역할을 users/{uid}/storeInfos/{storeId}.role에도 동기화하고,
   ///   승인 대기 표시(isPending)를 지운다.
   Future<void> approveMember(
     String storeId,
@@ -160,16 +160,14 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
   ) async {
     try {
       final docRef = _firestore.collection('stores').doc();
-      final userRef = _firestore.collection('users').doc(uid);
-
       final json = store.toJson();
       json['createdAt'] = FieldValue.serverTimestamp();
       json['updatedAt'] = FieldValue.serverTimestamp();
 
       await writeToServer(_firestore, (tx) {
         tx.set(docRef, json);
-        tx.update(userRef, {
-          'storeById.${docRef.id}': creatorInfo.toJson(),
+        tx.set(_storeInfoRef(uid, docRef.id), {
+          ...creatorInfo.toJson(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
       });
@@ -225,7 +223,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         // 폼을 연 뒤 들어온 가입 신청까지 반영되도록 저장 시점의 멤버 목록을 쓴다
         final cacheTargets = newName == null
             ? const <String>{}
-            : await _uidsWithStoreEntry(transaction, storeId, {
+            : await _uidsWithStoreInfo(transaction, storeId, {
                 ...current.memberById.keys,
                 ...current.waitingMemberById.keys,
               });
@@ -235,8 +233,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           'updatedAt': FieldValue.serverTimestamp(),
         });
         for (final uid in cacheTargets) {
-          transaction.update(_userRef(uid), {
-            'storeById.$storeId.name': newName,
+          transaction.update(_storeInfoRef(uid, storeId), {
+            'name': newName,
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
@@ -256,9 +254,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           'updatedAt': FieldValue.serverTimestamp(),
         });
 
-        final userRef = _firestore.collection('users').doc(uid);
-        tx.update(userRef, {
-          'storeById.$storeId.role': role,
+        tx.update(_storeInfoRef(uid, storeId), {
+          'role': role,
           'updatedAt': FieldValue.serverTimestamp(),
         });
       });
@@ -299,7 +296,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         }
 
         // 트랜잭션은 모든 읽기가 쓰기보다 먼저여야 하므로 역할 캐시 대상부터 읽는다
-        final cacheTargets = await _uidsWithStoreEntry(transaction, storeId, [
+        final cacheTargets = await _uidsWithStoreInfo(transaction, storeId, [
           fromUid,
           toUid,
         ]);
@@ -311,14 +308,14 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           'updatedAt': FieldValue.serverTimestamp(),
         });
         if (cacheTargets.contains(fromUid)) {
-          transaction.update(_userRef(fromUid), {
-            'storeById.$storeId.role': previousRole,
+          transaction.update(_storeInfoRef(fromUid, storeId), {
+            'role': previousRole,
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
         if (cacheTargets.contains(toUid)) {
-          transaction.update(_userRef(toUid), {
-            'storeById.$storeId.role': UserRole.admin.jsonValue,
+          transaction.update(_storeInfoRef(toUid, storeId), {
+            'role': UserRole.admin.jsonValue,
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
@@ -339,11 +336,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           'updatedAt': FieldValue.serverTimestamp(),
         });
 
-        final userRef = _firestore.collection('users').doc(uid);
-        tx.update(userRef, {
-          'storeById.$storeId': FieldValue.delete(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
+        tx.delete(_storeInfoRef(uid, storeId));
       });
     } catch (e) {
       throw handleFirestoreError(e);
@@ -359,16 +352,13 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
   ) async {
     try {
       await writeToServer(_firestore, (tx) {
-        final storeRef = _storeDocRef(storeId);
-        final userRef = _firestore.collection('users').doc(uid);
-
-        tx.update(storeRef, {
+        tx.update(_storeDocRef(storeId), {
           'waitingMemberById.$uid': memberInfo.toJson(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
 
-        tx.update(userRef, {
-          'storeById.$storeId': userStoreInfo.toJson(),
+        tx.set(_storeInfoRef(uid, storeId), {
+          ...userStoreInfo.toJson(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
       });
@@ -393,10 +383,10 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           'updatedAt': FieldValue.serverTimestamp(),
         });
 
-        tx.update(_firestore.collection('users').doc(uid), {
-          'storeById.$storeId.role': roleJson,
+        tx.update(_storeInfoRef(uid, storeId), {
+          'role': roleJson,
           // 이제 멤버이므로 승인 대기 표시를 지운다 (없으면 승인된 점포로 읽힌다)
-          'storeById.$storeId.isPending': FieldValue.delete(),
+          'isPending': FieldValue.delete(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
       });
@@ -419,13 +409,13 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         json['id'] = snapshot.id;
         final current = StoreModel.fromJson(json);
 
-        // 트랜잭션은 모든 읽기가 쓰기보다 먼저여야 하므로 사용자 문서부터 읽는다
-        final memberUids = await _uidsWithStoreEntry(
+        // 트랜잭션은 모든 읽기가 쓰기보다 먼저여야 하므로 멤버의 점포 항목부터 읽는다
+        final memberUids = await _uidsWithStoreInfo(
           transaction,
           storeId,
           current.memberById.keys,
         );
-        final applicantUids = await _uidsWithStoreEntry(
+        final applicantUids = await _uidsWithStoreInfo(
           transaction,
           storeId,
           current.waitingMemberById.keys,
@@ -456,16 +446,13 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
             'waitingMemberById.$uid': FieldValue.delete(),
         });
         for (final uid in memberUids) {
-          transaction.update(_userRef(uid), {
-            'storeById.$storeId.deletedAt': FieldValue.serverTimestamp(),
+          transaction.update(_storeInfoRef(uid, storeId), {
+            'deletedAt': FieldValue.serverTimestamp(),
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
         for (final uid in applicantUids) {
-          transaction.update(_userRef(uid), {
-            'storeById.$storeId': FieldValue.delete(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
+          transaction.delete(_storeInfoRef(uid, storeId));
         }
       });
     } catch (e) {
@@ -488,7 +475,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         final current = StoreModel.fromJson(json);
 
         // 삭제 예정 중에 나간 멤버는 memberById에 없으므로 돌아오지 않는다
-        final memberUids = await _uidsWithStoreEntry(
+        final memberUids = await _uidsWithStoreInfo(
           transaction,
           storeId,
           current.memberById.keys,
@@ -500,8 +487,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           'updatedAt': FieldValue.serverTimestamp(),
         });
         for (final uid in memberUids) {
-          transaction.update(_userRef(uid), {
-            'storeById.$storeId.deletedAt': FieldValue.delete(),
+          transaction.update(_storeInfoRef(uid, storeId), {
+            'deletedAt': FieldValue.delete(),
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
@@ -522,17 +509,14 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         json['id'] = snapshot.id;
         final current = StoreModel.fromJson(json);
 
-        final uids = await _uidsWithStoreEntry(transaction, storeId, {
+        final uids = await _uidsWithStoreInfo(transaction, storeId, {
           ...current.memberById.keys,
           ...current.waitingMemberById.keys,
         });
 
         transaction.delete(storeRef);
         for (final uid in uids) {
-          transaction.update(_userRef(uid), {
-            'storeById.$storeId': FieldValue.delete(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
+          transaction.delete(_storeInfoRef(uid, storeId));
         }
       });
     } catch (e) {
@@ -540,28 +524,39 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
     }
   }
 
-  DocumentReference<Map<String, dynamic>> _userRef(String uid) =>
-      _firestore.collection('users').doc(uid);
+  /// [uid]가 가진 [storeId] 점포 항목. 점포 문서와 같은 트랜잭션에서 쓴다.
+  /// Rules는 본인과, 쓰기 전 점포 문서의 관리자에게만 허용한다 (ADR-0009)
+  DocumentReference<Map<String, dynamic>> _storeInfoRef(
+    String uid,
+    String storeId,
+  ) => _firestore
+      .collection('users')
+      .doc(uid)
+      .collection(userStoreInfosCollection)
+      .doc(storeId);
 
-  /// [uids] 중 사용자 문서에 [storeId] 점포 항목이 있는 사람.
+  /// [uids] 중 [storeId] 점포 항목 문서가 있는 사람.
   ///
-  /// 항목이 없는 사람에게 `storeById.{storeId}.필드` 점 경로로 쓰면 role 없는 항목이
-  /// 생겨 그 사용자를 읽는 점포 조회가 전부 파싱에 실패하므로 미리 거른다 (D13 참고).
+  /// 문서가 없는 사람이 한 명이라도 있으면 `update`가 실패해 트랜잭션 전체가 막힌다.
+  /// 멤버 한 명의 어긋난 데이터가 점포 수정·삭제를 막지 않도록 미리 거른다.
   /// 트랜잭션은 모든 읽기가 쓰기보다 먼저여야 하므로 쓰기 전에 부른다
-  Future<Set<String>> _uidsWithStoreEntry(
+  Future<Set<String>> _uidsWithStoreInfo(
     Transaction transaction,
     String storeId,
     Iterable<String> uids,
   ) async {
-    final withEntry = <String>{};
+    final withInfo = <String>{};
     for (final uid in uids) {
-      final userSnapshot = await transaction.get(_userRef(uid));
-      final storeById = userSnapshot.data()?['storeById'];
-      if (storeById is Map && storeById.containsKey(storeId)) {
-        withEntry.add(uid);
+      try {
+        final snapshot = await transaction.get(_storeInfoRef(uid, storeId));
+        if (snapshot.exists) withInfo.add(uid);
+      } on FirebaseException catch (e) {
+        // 점포 문서를 읽은 뒤 나가거나 신청을 취소한 사람은 Rules가 읽기를 거부한다.
+        // 건너뛰면 커밋이 점포 문서가 바뀐 것을 알아채 트랜잭션을 처음부터 다시 돌린다
+        if (e.code != 'permission-denied') rethrow;
       }
     }
-    return withEntry;
+    return withInfo;
   }
 
   @override

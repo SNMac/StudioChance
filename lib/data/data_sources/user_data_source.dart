@@ -2,24 +2,33 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/data/data_sources/firestore_data_source_base.dart';
 import 'package:studio_chance/data/models/user_model.dart';
+import 'package:studio_chance/data/models/user_store_info_model.dart';
 
 part 'user_data_source.g.dart';
 
+/// 사용자 정보는 읽을 수 있는 사람에 따라 세 곳에 나눠 저장한다 (ADR-0009)
+/// - `users/{uid}`: 닉네임과 삭제 여부. 로그인한 사용자가 서로 읽는다
+/// - `users/{uid}/private/account`: 이메일·이름·로그인 수단. 본인만 읽는다
+/// - `users/{uid}/storeInfos/{storeId}`: 내 점포 항목. 본인과 그 점포의 관리자만 읽는다
 abstract interface class UserDataSource {
-  /// `uid`에 해당하는 사용자 조회
+  /// 본인 정보 조회. 다른 사용자는 Rules가 거부하므로 [getUserProfile]을 쓴다
   /// - 삭제된 계정(`deletedAt` 존재)은 null. 같은 uid로 다시 로그인하면 새 사용자로 시작한다 (ADR-0005)
   Future<UserModel?> getUser(String uid);
 
-  /// 삭제된 계정까지 포함한 사용자 조회 (예약 작성자처럼 다른 사람 이름 표시용)
-  /// - 삭제된 계정은 닉네임만 담긴 [UserModel.deleted]로 반환한다
-  Future<UserModel?> getUserIncludingDeleted(String uid);
+  /// 다른 사용자의 이름 표시용 조회 (멤버, 예약 작성자)
+  /// - 닉네임만 담긴 [UserModel.profile]로 반환한다. 삭제된 계정도 `isDeleted`로 구분해 반환한다
+  Future<UserModel?> getUserProfile(String uid);
+
+  /// 본인의 점포 항목 하나. 속하지 않은 점포면 null
+  Future<UserStoreInfoModel?> getStoreInfo(String uid, String storeId);
 
   /// 사용자 생성
   Future<void> createUser(UserModel userModel);
 
-  /// 일반 필드 업데이트 (`storeById` 수정 불가)
+  /// 다른 사람에게도 보이는 정보 수정 (닉네임)
   Future<void> updateUser(String uid, Map<String, dynamic> data);
 
   /// 로그인 시점 정보 갱신 (`lastLoginAt`, `authProviders`)
@@ -39,7 +48,8 @@ abstract interface class UserDataSource {
   /// 기기 등록 삭제
   Future<void> deleteFcmInstallation(String fid);
 
-  /// 계정 삭제: 사용자 문서를 `{nickname, deletedAt}`만 남도록 덮어쓰고 모든 기기 등록을 지운다
+  /// 계정 삭제: 사용자 문서를 `{nickname, deletedAt}`만 남도록 덮어쓰고 본인 전용 정보·점포 항목과
+  /// 모든 기기 등록을 지운다
   /// - 문서를 지우지 않는 이유: 남은 예약의 작성자와 멤버 변동 알림 문구가 닉네임을 읽는다 (ADR-0005)
   Future<void> markAccountDeleted(String uid, {required String nickname});
 }
@@ -89,6 +99,12 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
     return _firestore.collection('users').doc(uid);
   }
 
+  DocumentReference<Map<String, dynamic>> _accountDocRef(String uid) =>
+      _userDocRef(uid).collection('private').doc('account');
+
+  CollectionReference<Map<String, dynamic>> _storeInfosRef(String uid) =>
+      _userDocRef(uid).collection(userStoreInfosCollection);
+
   /// 알림을 받을 기기 목록. 문서 ID가 FID(Firebase Installation ID)다 (ADR-0008).
   /// 이름은 Functions의 `FCM_INSTALLATIONS_COLLECTION`과 같아야 한다
   /// (계약 테스트 `functions/src/contract/shared_constants.test.ts`가 검사한다).
@@ -97,26 +113,61 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
 
   @override
   Future<UserModel?> getUser(String uid) async {
-    final user = await getUserIncludingDeleted(uid);
-    return user == null || user.isDeleted ? null : user;
+    try {
+      final docsFuture = Future.wait([
+        _userDocRef(uid).get(),
+        _accountDocRef(uid).get(),
+      ]);
+      // 위 조회가 먼저 실패하면 이 결과는 기다리지 않는다. 그때 처리되지 않은 오류로 남지 않게 한다
+      final storeInfosFuture = _storeInfosRef(uid).get()..ignore();
+
+      final [profileDoc, accountDoc] = await docsFuture;
+      final profile = profileDoc.data();
+      if (profile == null || profile['deletedAt'] != null) return null;
+      // 두 문서는 함께 만들어지지만 따로 읽으므로, 그 사이에 가입하면 한쪽만 보인다
+      final account =
+          accountDoc.data() ?? (await _accountDocRef(uid).get()).data();
+      final storeInfos = await storeInfosFuture;
+      // 쿼리는 문서와 달리 서버에 닿지 못해도 실패하지 않고 기기에 있는 것만 돌려준다.
+      // 그대로 쓰면 점포가 없는 사용자로 보이고, 계정 삭제가 점포 정리를 건너뛴다
+      if (storeInfos.docs.isEmpty &&
+          storeInfos.metadata.isFromCache &&
+          !profileDoc.metadata.isFromCache) {
+        throw UserNetworkException(message: '점포 목록을 서버에서 받지 못했습니다: $uid');
+      }
+
+      return UserModel.fromJson({
+        ...?account,
+        ...profile,
+        'id': uid,
+        'storeById': {for (final doc in storeInfos.docs) doc.id: doc.data()},
+      });
+    } catch (e) {
+      throw handleFirestoreError(e);
+    }
   }
 
   @override
-  Future<UserModel?> getUserIncludingDeleted(String uid) async {
+  Future<UserModel?> getUserProfile(String uid) async {
     try {
-      final docSnapshot = await _userDocRef(uid).get();
-      final data = docSnapshot.data();
-      if (!docSnapshot.exists || data == null) return null;
+      final data = (await _userDocRef(uid).get()).data();
+      if (data == null) return null;
 
-      if (data['deletedAt'] != null) {
-        return UserModel.deleted(
-          id: docSnapshot.id,
-          nickname: data['nickname'] as String?,
-        );
-      }
+      return UserModel.profile(
+        id: uid,
+        nickname: data['nickname'] as String?,
+        isDeleted: data['deletedAt'] != null,
+      );
+    } catch (e) {
+      throw handleFirestoreError(e);
+    }
+  }
 
-      data['id'] = docSnapshot.id;
-      return UserModel.fromJson(data);
+  @override
+  Future<UserStoreInfoModel?> getStoreInfo(String uid, String storeId) async {
+    try {
+      final data = (await _storeInfosRef(uid).doc(storeId).get()).data();
+      return data == null ? null : UserStoreInfoModel.fromJson(data);
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -125,12 +176,15 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
   @override
   Future<void> createUser(UserModel userModel) async {
     try {
-      final json = userModel.toJson();
-      json['createdAt'] = FieldValue.serverTimestamp();
-      json['updatedAt'] = FieldValue.serverTimestamp();
-      json['lastLoginAt'] = FieldValue.serverTimestamp();
-
-      await _userDocRef(userModel.id).set(json);
+      await writeToServer(_firestore, (tx) {
+        tx.set(_userDocRef(userModel.id), userModel.toProfileJson());
+        tx.set(_accountDocRef(userModel.id), {
+          ...userModel.toAccountJson(),
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+          'lastLoginAt': FieldValue.serverTimestamp(),
+        });
+      });
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -139,12 +193,9 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
   @override
   Future<void> updateUser(String uid, Map<String, dynamic> data) async {
     try {
-      final updates = Map<String, dynamic>.from(data);
-      updates['updatedAt'] = FieldValue.serverTimestamp();
-
       await writeToServer(
         _firestore,
-        (tx) => tx.update(_userDocRef(uid), updates),
+        (tx) => tx.update(_userDocRef(uid), data),
       );
     } catch (e) {
       throw handleFirestoreError(e);
@@ -157,7 +208,7 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
     required List<String> authProviders,
   }) async {
     try {
-      await _userDocRef(uid).update({
+      await _accountDocRef(uid).update({
         'authProviders': authProviders,
         'lastLoginAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
@@ -174,16 +225,13 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
     Map<String, dynamic> data,
   ) async {
     try {
-      final Map<String, dynamic> updates = {};
-      data.forEach((key, value) {
-        updates['storeById.$storeId.$key'] = value ?? FieldValue.delete();
-      });
-
-      updates['updatedAt'] = FieldValue.serverTimestamp();
-
       await writeToServer(
         _firestore,
-        (tx) => tx.update(_userDocRef(uid), updates),
+        (tx) => tx.update(_storeInfosRef(uid).doc(storeId), {
+          for (final MapEntry(:key, :value) in data.entries)
+            key: value ?? FieldValue.delete(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }),
       );
     } catch (e) {
       throw handleFirestoreError(e);
@@ -220,13 +268,18 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
       final installations = await _fcmInstallations
           .where('uid', isEqualTo: uid)
           .get();
+      final storeInfos = await _storeInfosRef(uid).get();
 
       await writeToServer(_firestore, (tx) {
-        // SetOptions 없이 덮어써서 이메일·이름·로그인 수단·storeById를 모두 지운다
         tx.set(_userDocRef(uid), {
           'nickname': nickname,
           'deletedAt': FieldValue.serverTimestamp(),
         });
+        tx.delete(_accountDocRef(uid));
+        // 점포는 이미 정리했지만, 남은 항목이 있으면 같은 uid로 다시 시작할 때 되살아난다
+        for (final storeInfo in storeInfos.docs) {
+          tx.delete(storeInfo.reference);
+        }
         for (final installation in installations.docs) {
           tx.delete(installation.reference);
         }

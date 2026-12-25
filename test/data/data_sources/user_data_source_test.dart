@@ -1,7 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/data/data_sources/user_data_source.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/models/user_store_info_model.dart';
@@ -20,6 +23,16 @@ UserModel _testUser({String? id}) => UserModel(
   authProviders: <String>[],
   storeById: <String, UserStoreInfoModel>{},
 );
+
+class _MockFirestore extends Mock implements FirebaseFirestore {}
+
+// ignore: subtype_of_sealed_class
+class _MockCollection extends Mock
+    implements CollectionReference<Map<String, dynamic>> {}
+
+// ignore: subtype_of_sealed_class
+class _MockDocument extends Mock
+    implements DocumentReference<Map<String, dynamic>> {}
 
 /// 등록된 기기의 FID → 소유자 uid
 Future<Map<String, dynamic>> _readInstallationOwners(
@@ -43,16 +56,21 @@ void main() {
   // =========================================================================
 
   group('createUser', () {
-    test('사용자 문서를 생성한다', () async {
+    // 서로 읽는 문서에 다른 값이 섞이면 Rules가 가입을 거부한다 (ADR-0009)
+    test('서로 읽는 문서에는 닉네임만, 본인 전용 문서에는 개인정보를 저장한다', () async {
       final user = _testUser();
 
       await dataSource.createUser(user);
 
-      final doc = await fakeFirestore.collection('users').doc(user.id).get();
-      expect(doc.exists, true);
-      expect(doc.data()?['email'], user.email);
-      expect(doc.data()?['name'], user.name);
-      expect(doc.data()?['nickname'], user.nickname);
+      final profile = await fakeFirestore
+          .collection('users')
+          .doc(user.id)
+          .get();
+      expect(profile.data(), {'nickname': user.nickname});
+      final account = (await fakeFirestore.accountRef(user.id).get()).data();
+      expect(account?['email'], user.email);
+      expect(account?['name'], user.name);
+      expect(account?['authProviders'], user.authProviders);
     });
   });
 
@@ -73,6 +91,61 @@ void main() {
       expect(result.nickname, user.nickname);
     });
 
+    test('속한 점포의 정보를 점포별로 담는다', () async {
+      final user = _testUser();
+      await dataSource.createUser(user);
+      await fakeFirestore.seedStoreInfo(user.id, 'store-1', {'memo': '메모'});
+      await fakeFirestore.seedStoreInfo(user.id, 'store-2', {'role': 'ADMIN'});
+
+      final result = await dataSource.getUser(user.id);
+
+      expect(result?.storeById.keys, unorderedEquals(['store-1', 'store-2']));
+      expect(result?.storeById['store-1']?.memo, '메모');
+      expect(result?.storeById['store-2']?.role, UserRole.admin);
+    });
+
+    // 가입 중에는 두 문서를 읽는 사이에 계정이 만들어질 수 있다
+    test('닉네임 문서만 먼저 보이면 본인 전용 정보를 다시 읽는다', () async {
+      final uid = FakeFirestoreHelper.generateId();
+      await fakeFirestore.collection('users').doc(uid).set({'nickname': null});
+
+      final result = dataSource.getUser(uid);
+      await fakeFirestore.accountRef(uid).set({
+        'email': 'test@example.com',
+        'name': '테스트 유저',
+        'authProviders': <String>[],
+      });
+
+      expect((await result)?.email, 'test@example.com');
+    });
+
+    test('점포 목록만 서버에서 받지 못하면 점포가 없는 사용자로 보지 않고 실패한다', () async {
+      final uid = FakeFirestoreHelper.generateId();
+      await fakeFirestore.seedUser(uid);
+      final userRef = fakeFirestore.collection('users').doc(uid);
+      // 쿼리는 문서와 달리 서버에 닿지 못해도 실패하지 않고 기기에 있는 것만 돌려준다
+      final cachedStoreInfos = await userRef
+          .collection(userStoreInfosCollection)
+          .get(const GetOptions(source: Source.cache));
+      final firestore = _MockFirestore();
+      final users = _MockCollection();
+      final user = _MockDocument();
+      final storeInfos = _MockCollection();
+      when(() => firestore.collection('users')).thenReturn(users);
+      when(() => users.doc(uid)).thenReturn(user);
+      when(user.get).thenAnswer((_) => userRef.get());
+      when(() => user.collection('private'))
+          .thenReturn(userRef.collection('private'));
+      when(() => user.collection(userStoreInfosCollection))
+          .thenReturn(storeInfos);
+      when(storeInfos.get).thenAnswer((_) async => cachedStoreInfos);
+
+      await expectLater(
+        UserFirestoreDataSource(firestore).getUser(uid),
+        throwsA(isA<UserNetworkException>()),
+      );
+    });
+
     test('존재하지 않는 UID로 조회하면 null을 반환한다', () async {
       final result = await dataSource.getUser('nonexistent-uid');
 
@@ -82,8 +155,7 @@ void main() {
     test('deletedAt이 있는 사용자(삭제된 계정)는 null을 반환한다', () async {
       final user = _testUser();
       await fakeFirestore.collection('users').doc(user.id).set({
-        'email': user.email,
-        'name': user.name,
+        'nickname': user.nickname,
         'deletedAt': Timestamp.now(),
       });
 
@@ -97,7 +169,7 @@ void main() {
   // =========================================================================
 
   group('updateUser', () {
-    test('일반 필드를 업데이트한다', () async {
+    test('닉네임만 바꾸고 나머지 정보는 유지한다', () async {
       final user = _testUser();
       await dataSource.createUser(user);
 
@@ -105,7 +177,6 @@ void main() {
 
       final updated = await dataSource.getUser(user.id);
       expect(updated?.nickname, '새닉네임');
-      // update가 set(덮어쓰기)으로 바뀌면 지정하지 않은 필드가 사라진다
       expect(updated?.email, user.email);
       expect(updated?.name, user.name);
     });
@@ -125,6 +196,17 @@ void main() {
       final doc = await fakeFirestore.collection('users').doc(user.id).get();
       expect(doc.data()?.keys.toSet(), {'nickname', 'deletedAt'});
       expect(doc.data()?['nickname'], '닉네임');
+    });
+
+    test('본인 전용 정보와 점포 항목을 모두 지운다', () async {
+      final user = _testUser();
+      await dataSource.createUser(user);
+      await fakeFirestore.seedStoreInfo(user.id, 'store-1');
+
+      await dataSource.markAccountDeleted(user.id, nickname: '닉네임');
+
+      expect((await fakeFirestore.accountRef(user.id).get()).exists, isFalse);
+      expect(await fakeFirestore.readStoreInfo(user.id, 'store-1'), isNull);
     });
 
     test('본인의 모든 기기 등록을 지우고 다른 사용자의 기기는 남긴다', () async {
@@ -167,18 +249,19 @@ void main() {
   });
 
   // =========================================================================
-  // getUserIncludingDeleted
+  // getUserProfile
   // =========================================================================
 
-  group('getUserIncludingDeleted', () {
-    test('일반 사용자는 그대로 반환한다', () async {
+  group('getUserProfile', () {
+    // 다른 사용자의 본인 전용 문서는 Rules가 거부하므로 읽으려 하면 안 된다
+    test('다른 사람도 읽을 수 있는 닉네임만 담아 반환한다', () async {
       final user = _testUser();
       await dataSource.createUser(user);
+      await fakeFirestore.seedStoreInfo(user.id, 'store-1');
 
-      final result = await dataSource.getUserIncludingDeleted(user.id);
+      final result = await dataSource.getUserProfile(user.id);
 
-      expect(result?.email, user.email);
-      expect(result?.isDeleted, false);
+      expect(result, UserModel.profile(id: user.id, nickname: user.nickname));
     });
 
     test('삭제된 계정은 닉네임만 담아 반환한다', () async {
@@ -186,7 +269,7 @@ void main() {
       await dataSource.createUser(user);
       await dataSource.markAccountDeleted(user.id, nickname: '닉네임');
 
-      final result = await dataSource.getUserIncludingDeleted(user.id);
+      final result = await dataSource.getUserProfile(user.id);
 
       expect(result?.id, user.id);
       expect(result?.nickname, '닉네임');
@@ -194,11 +277,26 @@ void main() {
     });
 
     test('문서가 없으면 null을 반환한다', () async {
-      final result = await dataSource.getUserIncludingDeleted(
-        'nonexistent-uid',
-      );
+      expect(await dataSource.getUserProfile('nonexistent-uid'), isNull);
+    });
+  });
 
-      expect(result, isNull);
+  // =========================================================================
+  // getStoreInfo
+  // =========================================================================
+
+  group('getStoreInfo', () {
+    test('그 점포의 정보를 반환한다', () async {
+      await fakeFirestore.seedStoreInfo('user-1', 'store-1', {'alias': '본점'});
+
+      final result = await dataSource.getStoreInfo('user-1', 'store-1');
+
+      expect(result?.name, '테스트 점포');
+      expect(result?.alias, '본점');
+    });
+
+    test('속하지 않은 점포면 null을 반환한다', () async {
+      expect(await dataSource.getStoreInfo('user-1', 'store-1'), isNull);
     });
   });
 
@@ -209,21 +307,16 @@ void main() {
   group('recordLogin', () {
     test('authProviders를 갱신하고 lastLoginAt을 기록한다', () async {
       final user = _testUser();
-      await fakeFirestore.collection('users').doc(user.id).set({
-        'email': user.email,
-        'name': user.name,
-        'authProviders': <String>['google.com'],
-        'storeById': <String, dynamic>{},
-      });
+      await dataSource.createUser(user);
 
       await dataSource.recordLogin(
         user.id,
         authProviders: ['google.com', 'apple.com'],
       );
 
-      final doc = await fakeFirestore.collection('users').doc(user.id).get();
-      expect(doc.data()?['authProviders'], ['google.com', 'apple.com']);
-      expect(doc.data()?['lastLoginAt'], isNotNull);
+      final account = (await fakeFirestore.accountRef(user.id).get()).data();
+      expect(account?['authProviders'], ['google.com', 'apple.com']);
+      expect(account?['lastLoginAt'], isNotNull);
     });
   });
 
@@ -233,61 +326,28 @@ void main() {
 
   group('updateStoreInfo', () {
     test('지정한 키만 갱신하고 같은 점포의 나머지 정보는 유지한다', () async {
-      final user = _testUser();
-      await fakeFirestore.collection('users').doc(user.id).set({
-        'email': user.email,
-        'name': user.name,
-        'authProviders': <String>[],
-        'storeById': <String, dynamic>{
-          'store-1': <String, dynamic>{
-            'name': '테스트 점포',
-            'role': 'ADMIN',
-            'color': 'RED',
-            'memo': '',
-          },
-        },
-      });
+      await fakeFirestore.seedStoreInfo('user-1', 'store-1');
 
-      await dataSource.updateStoreInfo(user.id, 'store-1', {
+      await dataSource.updateStoreInfo('user-1', 'store-1', {
         'color': 'BLUE',
         'memo': '새 메모',
       });
 
-      final doc = await fakeFirestore.collection('users').doc(user.id).get();
-      final storeInfo =
-          (doc.data()?['storeById'] as Map<String, dynamic>)['store-1']
-              as Map<String, dynamic>;
-      expect(storeInfo['color'], 'BLUE');
-      expect(storeInfo['memo'], '새 메모');
-      expect(storeInfo['name'], '테스트 점포');
-      expect(storeInfo['role'], 'ADMIN');
+      final info = await fakeFirestore.readStoreInfo('user-1', 'store-1');
+      expect(info?['color'], 'BLUE');
+      expect(info?['memo'], '새 메모');
+      expect(info?['name'], '테스트 점포');
+      expect(info?['role'], 'STAFF');
     });
 
     test('값이 null인 키는 필드를 지운다', () async {
-      final user = _testUser();
-      await fakeFirestore.collection('users').doc(user.id).set({
-        'email': user.email,
-        'name': user.name,
-        'authProviders': <String>[],
-        'storeById': <String, dynamic>{
-          'store-1': <String, dynamic>{
-            'name': '테스트 점포',
-            'alias': '본점',
-            'role': 'ADMIN',
-            'color': 'RED',
-            'memo': '',
-          },
-        },
-      });
+      await fakeFirestore.seedStoreInfo('user-1', 'store-1', {'alias': '본점'});
 
-      await dataSource.updateStoreInfo(user.id, 'store-1', {'alias': null});
+      await dataSource.updateStoreInfo('user-1', 'store-1', {'alias': null});
 
-      final doc = await fakeFirestore.collection('users').doc(user.id).get();
-      final storeInfo =
-          (doc.data()?['storeById'] as Map<String, dynamic>)['store-1']
-              as Map<String, dynamic>;
-      expect(storeInfo.containsKey('alias'), isFalse);
-      expect(storeInfo['name'], '테스트 점포');
+      final info = await fakeFirestore.readStoreInfo('user-1', 'store-1');
+      expect(info?.containsKey('alias'), isFalse);
+      expect(info?['name'], '테스트 점포');
     });
   });
 
@@ -340,10 +400,12 @@ void main() {
       offlineFirestore = OfflineFakeFirestore();
       dataSource = UserFirestoreDataSource(offlineFirestore);
       await dataSource.createUser(user);
+      await offlineFirestore.seedStoreInfo(user.id, 'store-1');
       await dataSource.saveFcmInstallation('fid-1', uid: user.id);
     });
 
     final writes = <String, Future<void> Function()>{
+      '사용자 생성': () => dataSource.createUser(_testUser(id: 'user-2')),
       '닉네임 수정': () => dataSource.updateUser(user.id, {'nickname': '새 닉네임'}),
       '내 점포 설정 수정': () =>
           dataSource.updateStoreInfo(user.id, 'store-1', {'memo': '메모'}),
