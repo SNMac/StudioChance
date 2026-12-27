@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/constants/data_constants.dart';
@@ -389,6 +390,153 @@ void main() {
   });
 
   // =========================================================================
+  // watchAccount
+  // =========================================================================
+
+  // 동의와 상관없는 변경에도 오므로 같은 값이 이어질 수 있다
+  group('watchAccount', () {
+    test('다른 기기에서 바꾼 동의가 온다', () async {
+      const type = ConsentType.usageData;
+      final user = _testUser();
+      await dataSource.createUser(user);
+      final agreed = dataSource
+          .watchAccount(user.id)
+          .map((account) => account?.toEntity().hasAgreedTo(type));
+
+      final expectation = expectLater(
+        agreed,
+        emitsInOrder([false, emitsThrough(true), emitsThrough(false)]),
+      );
+      await pumpEventQueue();
+      await dataSource.saveConsent(user.id, type, isAgreed: true);
+      await pumpEventQueue();
+      await dataSource.saveConsent(user.id, type, isAgreed: false);
+
+      await expectation;
+    });
+
+    test('사용 데이터를 모으는 기기들의 앱 설치 ID가 온다', () async {
+      final user = _testUser();
+      await dataSource.createUser(user);
+      final instanceIds = dataSource
+          .watchAccount(user.id)
+          .map((account) => account?.analyticsInstanceIds);
+
+      final expectation = expectLater(
+        instanceIds,
+        emitsInOrder([
+          isEmpty,
+          emitsThrough(['phone']),
+        ]),
+      );
+      await pumpEventQueue();
+      await dataSource.addAnalyticsInstance(user.id, 'phone');
+
+      await expectation;
+    });
+
+    test('계정이 삭제되면 null이 온다', () async {
+      final user = _testUser();
+      await dataSource.createUser(user);
+
+      final expectation = expectLater(
+        dataSource.watchAccount(user.id),
+        emitsInOrder([isNotNull, emitsThrough(isNull)]),
+      );
+      await pumpEventQueue();
+      await dataSource.markAccountDeleted(user.id, nickname: '닉네임');
+
+      await expectation;
+    });
+  });
+
+  // =========================================================================
+  // saveConsent
+  // =========================================================================
+
+  group('saveConsent', () {
+    late String uid;
+
+    setUp(() async {
+      uid = FakeFirestoreHelper.generateId();
+      await dataSource.createUser(_testUser(id: uid));
+    });
+
+    Future<Set<ConsentType>> readAgreed() async {
+      final user = (await dataSource.getUser(uid))!.toEntity();
+      return ConsentType.values.where(user.hasAgreedTo).toSet();
+    }
+
+    Future<Object?> readInstanceIds() async =>
+        (await fakeFirestore.accountRef(uid).get())
+            .data()?['analyticsInstanceIds'];
+
+    test('가입한 직후에는 아무것도 동의하지 않은 상태다', () async {
+      expect(await readAgreed(), isEmpty);
+    });
+
+    for (final type in ConsentType.values) {
+      test('${type.name}: 동의하면 그 동의만 남고 철회하면 사라진다', () async {
+        await dataSource.saveConsent(uid, type, isAgreed: true);
+        expect(await readAgreed(), {type});
+
+        await dataSource.saveConsent(uid, type, isAgreed: false);
+        expect(await readAgreed(), isEmpty);
+      });
+    }
+
+    // Rules가 받는 모양이다 (firestore.rules의 isValidConsent)
+    test('안내문 버전과 동의 시각을 본인 전용 문서에 저장한다', () async {
+      await dataSource.saveConsent(uid, ConsentType.screenshot, isAgreed: true);
+
+      final account = (await fakeFirestore.accountRef(uid).get()).data();
+      expect(account?['screenshotConsent'], {
+        'version': isA<int>(),
+        'agreedAt': isA<Timestamp>(),
+      });
+    });
+
+    // 앱 설치 ID가 사라진 것을 보고 Functions가 Analytics 데이터를 지운다
+    test('사용 데이터 수집 동의를 철회하면 모든 기기의 앱 설치 ID도 지운다', () async {
+      await dataSource.saveConsent(uid, ConsentType.usageData, isAgreed: true);
+      await dataSource.addAnalyticsInstance(uid, 'phone');
+      await dataSource.addAnalyticsInstance(uid, 'tablet');
+
+      await dataSource.saveConsent(uid, ConsentType.usageData, isAgreed: false);
+
+      expect(await readInstanceIds(), isNull);
+    });
+
+    test('스크린샷 전송 동의를 철회해도 앱 설치 ID는 남는다', () async {
+      await dataSource.saveConsent(uid, ConsentType.usageData, isAgreed: true);
+      await dataSource.addAnalyticsInstance(uid, 'phone');
+
+      await dataSource.saveConsent(
+        uid,
+        ConsentType.screenshot,
+        isAgreed: false,
+      );
+
+      expect(await readInstanceIds(), ['phone']);
+    });
+
+    test('같은 기기의 앱 설치 ID를 다시 남겨도 하나만 있다', () async {
+      await dataSource.addAnalyticsInstance(uid, 'phone');
+      await dataSource.addAnalyticsInstance(uid, 'phone');
+
+      expect(await readInstanceIds(), ['phone']);
+    });
+
+    test('다시 로그인해도 동의가 남아 있다', () async {
+      await dataSource.saveConsent(uid, ConsentType.usageData, isAgreed: true);
+
+      await dataSource.recordLogin(uid, authProviders: ['apple.com']);
+
+      expect(await readAgreed(), {ConsentType.usageData});
+    });
+  });
+
+  // =========================================================================
   // 오프라인
   // =========================================================================
 
@@ -410,6 +558,16 @@ void main() {
       '내 점포 설정 수정': () =>
           dataSource.updateStoreInfo(user.id, 'store-1', {'memo': '메모'}),
       '계정 삭제': () => dataSource.markAccountDeleted(user.id, nickname: '닉네임'),
+      '동의': () => dataSource.saveConsent(
+        user.id,
+        ConsentType.screenshot,
+        isAgreed: true,
+      ),
+      '동의 철회': () => dataSource.saveConsent(
+        user.id,
+        ConsentType.usageData,
+        isAgreed: false,
+      ),
     };
     for (final MapEntry(key: name, value: write) in writes.entries) {
       test(name, () async {

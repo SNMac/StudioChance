@@ -3,9 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:studio_chance/common/exceptions/app_exception.dart';
+import 'package:studio_chance/common/exceptions/auth_exceptions.dart';
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/support_email.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
+import 'package:studio_chance/presentation/commons/widgets/error_dialog.dart';
 import 'package:studio_chance/presentation/sign_in/controllers/sign_in_controller.dart';
 import 'package:studio_chance/presentation/sign_in/widgets/social_sign_in_button.dart';
 
@@ -23,12 +27,22 @@ class SignInScreen extends ConsumerWidget {
     final isDarkMode =
         MediaQuery.of(context).platformBrightness == Brightness.dark;
 
-    void showErrorDialog(String title, String content) => showCustomAlertDialog(
-      context: context,
-      title: title,
-      content: content,
-      showCancel: false,
-    );
+    // 로그인하지 못하면 마이페이지의 '문의하기'를 쓸 수 없고 실패가 Crashlytics에도 남지 않아,
+    // 오류 코드가 담긴 메일을 여기서 보내게 한다
+    void showSignInError(Object error) {
+      if (error is AuthNetworkException || error is UserNetworkException) {
+        showErrorDialog(context, error);
+        return;
+      }
+      showCustomAlertDialog(
+        context: context,
+        title: error is AppException ? error.title : '에러가 발생했습니다',
+        content: error is AppException ? error.content : '개발자에게 문의해 주세요.',
+        cancelText: '닫기',
+        confirmText: '문의하기',
+        onConfirmAfterPop: () => openSupportEmail(context, ref, error: error),
+      );
+    }
 
     void onGoogleButtonTapped() {
       ref.read(signInControllerProvider.notifier).signInWithGoogle();
@@ -38,21 +52,8 @@ class SignInScreen extends ConsumerWidget {
       ref.read(signInControllerProvider.notifier).signInWithApple();
     }
 
-    ref.listen(signInControllerProvider, (previous, next) {
-      next.when(
-        data: (_) {},
-        error: (error, stackTrace) {
-          if (error is AppException) {
-            showErrorDialog(error.title, error.content);
-          } else {
-            showErrorDialog(
-              '에러가 발생했습니다',
-              '개발자에게 문의해 주세요.\n(${error.toString()})',
-            );
-          }
-        },
-        loading: () {},
-      );
+    ref.listen(signInControllerProvider, (_, next) {
+      next.whenOrNull(error: (error, _) => showSignInError(error));
     });
 
     return Scaffold(

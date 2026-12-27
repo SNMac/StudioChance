@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
+import 'package:studio_chance/domain/entities/user.dart';
 
 import '../../helpers/fake_entities.dart';
 
@@ -42,6 +44,30 @@ void main() {
     // 다시 그린다 (storeInfos처럼 같은 사용자 객체면 같은 값이어야 한다)
     test('같은 사용자에게서 꺼낸 멤버 점포 목록은 서로 같다', () {
       expect(applicant.memberStoreInfos == applicant.memberStoreInfos, isTrue);
+    });
+  });
+
+  group('동의', () {
+    const type = ConsentType.screenshot;
+
+    test('기록이 없으면 동의하지 않은 것으로 본다', () {
+      expect(fakeUser.hasAgreedTo(type), isFalse);
+    });
+
+    test('지금 안내문에 동의했을 때만 동의한 것으로 본다', () {
+      User agreedTo(int version) =>
+          fakeUser.copyWith(agreedNoticeVersions: {type: version});
+
+      expect(agreedTo(type.noticeVersion).hasAgreedTo(type), isTrue);
+      expect(agreedTo(type.noticeVersion - 1).hasAgreedTo(type), isFalse);
+    });
+
+    test('다른 동의는 서로 영향을 주지 않는다', () {
+      final user = fakeUser.copyWith(
+        agreedNoticeVersions: {type: type.noticeVersion},
+      );
+
+      expect(user.hasAgreedTo(ConsentType.usageData), isFalse);
     });
   });
 

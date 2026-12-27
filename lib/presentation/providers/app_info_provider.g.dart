@@ -52,6 +52,50 @@ final class PackageInfoProvider
 
 String _$packageInfoHash() => r'854bbb0e381edfdddbd736229351d6cc918a2ad1';
 
+/// 이 기기의 FID(Firebase Installation ID). 구하지 못하면 null
+///
+/// 충돌 기록에도 같은 값을 붙이므로(`bootstrap.dart`), 문의한 사용자의 기록을 찾을 때 쓴다
+
+@ProviderFor(installationId)
+final installationIdProvider = InstallationIdProvider._();
+
+/// 이 기기의 FID(Firebase Installation ID). 구하지 못하면 null
+///
+/// 충돌 기록에도 같은 값을 붙이므로(`bootstrap.dart`), 문의한 사용자의 기록을 찾을 때 쓴다
+
+final class InstallationIdProvider
+    extends $FunctionalProvider<AsyncValue<String?>, String?, FutureOr<String?>>
+    with $FutureModifier<String?>, $FutureProvider<String?> {
+  /// 이 기기의 FID(Firebase Installation ID). 구하지 못하면 null
+  ///
+  /// 충돌 기록에도 같은 값을 붙이므로(`bootstrap.dart`), 문의한 사용자의 기록을 찾을 때 쓴다
+  InstallationIdProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'installationIdProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$installationIdHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<String?> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<String?> create(Ref ref) {
+    return installationId(ref);
+  }
+}
+
+String _$installationIdHash() => r'c4bc2ffe5d46d259b44c83ad17b59cbbd9710601';
+
 /// 문의 메일에 채우는 기기 정보
 
 @ProviderFor(deviceSummary)

@@ -19,6 +19,7 @@ import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart'
 import 'package:studio_chance/presentation/commons/widgets/store_deletion_notice.dart';
 import 'package:studio_chance/presentation/commons/extensions/store_deletion_formatter.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
+import 'package:studio_chance/presentation/providers/consent_controller.dart';
 import 'package:studio_chance/presentation/providers/server_clock_offset_provider.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
@@ -28,6 +29,7 @@ import 'package:studio_chance/presentation/commons/extensions/price_formatter.da
 import 'package:studio_chance/presentation/commons/extensions/time_formatter.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar.dart';
+import 'package:studio_chance/presentation/home/widgets/screenshot_consent_dialog.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/holiday_price_note.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/price_breakdown_sheet.dart';
 import 'package:studio_chance/presentation/providers/holiday_calendar_controller.dart';
@@ -790,6 +792,9 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       holidayCalendarControllerProvider.select((s) => s.calendar),
       (_, _) => _recalculatePrice(),
     );
+    final isSavingConsent = ref.watch(
+      consentControllerProvider.select((s) => s.isLoading),
+    );
     ref.listen(reservationOcrControllerProvider, (_, next) {
       next.whenOrNull(
         data: (result) {
@@ -946,7 +951,9 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
                   ),
                 ],
               ),
-              LoadingOverlay(isLoading: showStoreEditOverlay || _isSaving),
+              LoadingOverlay(
+                isLoading: showStoreEditOverlay || _isSaving || isSavingConsent,
+              ),
             ],
           ),
         ),
@@ -1018,6 +1025,8 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
   // ── 편집 본문 ─────────────────────────────────────────────────────────────
 
   Future<void> _handleOcrButtonTap() async {
+    if (!await ensureScreenshotConsent(context, ref) || !mounted) return;
+
     final bytes = await ref
         .read(reservationOcrControllerProvider.notifier)
         .pickForPreview();

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { ANALYTICS_INSTANCE_IDS_FIELD } from '../analytics/delete_analytics_data.js';
 import { INVITE_CODE_AVAILABLE_MIN } from '../invite/invite_code.js';
 import { FCM_INSTALLATIONS_COLLECTION } from '../notifications/fcm_installations.js';
 import { JOIN_REQUEST_TYPE } from '../notifications/join_request_payload.js';
@@ -107,6 +108,22 @@ test('사용자의 점포 항목 컬렉션 이름이 Functions·앱·Rules에서
     read('firestore.rules').includes(`match /${USER_STORE_INFOS_COLLECTION}/{storeId} {`),
     'firestore.rules에 점포 항목 규칙이 없다',
   );
+});
+
+test('앱 설치 ID 목록 필드 이름이 Functions·앱·Rules에서 같다', () => {
+  const dartField = capture(
+    read('lib/data/data_sources/user_data_source.dart'),
+    /const String _analyticsInstanceIdsField = '(\w+)';/,
+    '_analyticsInstanceIdsField',
+  );
+  const rulesField = capture(
+    read('firestore.rules'),
+    /function isValidInstanceIds\(data\) \{\s*return !\('(\w+)' in data\)/,
+    'firestore.rules의 앱 설치 ID 목록 규칙',
+  );
+
+  assert.equal(dartField, ANALYTICS_INSTANCE_IDS_FIELD);
+  assert.equal(rulesField, ANALYTICS_INSTANCE_IDS_FIELD);
 });
 
 test('초대 코드 유효 시간이 Functions와 앱에서 같다', () => {

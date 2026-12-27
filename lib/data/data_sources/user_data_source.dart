@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/data/data_sources/firestore_data_source_base.dart';
+import 'package:studio_chance/data/models/consent_model.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/models/user_store_info_model.dart';
 
@@ -11,7 +13,7 @@ part 'user_data_source.g.dart';
 
 /// 사용자 정보는 읽을 수 있는 사람에 따라 세 곳에 나눠 저장한다 (ADR-0009)
 /// - `users/{uid}`: 닉네임과 삭제 여부. 로그인한 사용자가 서로 읽는다
-/// - `users/{uid}/private/account`: 이메일·이름·로그인 수단. 본인만 읽는다
+/// - `users/{uid}/private/account`: 이메일·이름·로그인 수단·동의 기록. 본인만 읽는다
 /// - `users/{uid}/storeInfos/{storeId}`: 내 점포 항목. 본인과 그 점포의 관리자만 읽는다
 abstract interface class UserDataSource {
   /// 본인 정보 조회. 다른 사용자는 Rules가 거부하므로 [getUserProfile]을 쓴다
@@ -34,6 +36,21 @@ abstract interface class UserDataSource {
   /// 로그인 시점 정보 갱신 (`lastLoginAt`, `authProviders`)
   Future<void> recordLogin(String uid, {required List<String> authProviders});
 
+  /// 동의를 저장하거나([isAgreed]가 true) 철회해 기록을 지운다 (ADR-0010)
+  /// - 사용 데이터 수집 동의를 철회하면 모든 기기의 앱 설치 ID도 함께 지운다
+  Future<void> saveConsent(
+    String uid,
+    ConsentType type, {
+    required bool isAgreed,
+  });
+
+  /// 사용 데이터를 모으는 이 기기의 앱 설치 ID를 계정 문서에 남긴다. 이미 있으면 그대로 둔다
+  Future<void> addAnalyticsInstance(String uid, String instanceId);
+
+  /// 본인 전용 정보(계정 문서)를 지켜본다. 서버에서 받은 것만 오고, 문서가 없으면 null이다.
+  /// 닉네임과 점포는 담기지 않는다
+  Stream<UserModel?> watchAccount(String uid);
+
   /// 점포 정보 업데이트 — 값이 null인 필드는 지운다
   Future<void> updateStoreInfo(
     String uid,
@@ -53,6 +70,11 @@ abstract interface class UserDataSource {
   /// - 문서를 지우지 않는 이유: 남은 예약의 작성자와 멤버 변동 알림 문구가 닉네임을 읽는다 (ADR-0005)
   Future<void> markAccountDeleted(String uid, {required String nickname});
 }
+
+/// 사용 데이터를 모으는 기기들의 앱 설치 ID 목록. Functions가 이 목록에서 사라진 ID의 데이터를
+/// 지우므로 Functions의 `ANALYTICS_INSTANCE_IDS_FIELD`·firestore.rules와 같아야 한다
+/// (계약 테스트 `functions/src/contract/shared_constants.test.ts`가 검사한다).
+const String _analyticsInstanceIdsField = 'analyticsInstanceIds';
 
 class UserFirestoreDataSource extends FirestoreDataSourceBase
     implements UserDataSource {
@@ -217,6 +239,64 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
       throw handleFirestoreError(e);
     }
   }
+
+  @override
+  Future<void> saveConsent(
+    String uid,
+    ConsentType type, {
+    required bool isAgreed,
+  }) async {
+    final field = switch (type) {
+      ConsentType.screenshot => 'screenshotConsent',
+      ConsentType.usageData => 'usageDataConsent',
+    };
+    try {
+      await writeToServer(
+        _firestore,
+        (tx) => tx.update(_accountDocRef(uid), {
+          field: isAgreed
+              ? ConsentModel.agreedNow(version: type.noticeVersion)
+              : FieldValue.delete(),
+          if (type == ConsentType.usageData && !isAgreed)
+            _analyticsInstanceIdsField: FieldValue.delete(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }),
+      );
+    } catch (e) {
+      throw handleFirestoreError(e);
+    }
+  }
+
+  @override
+  Future<void> addAnalyticsInstance(String uid, String instanceId) async {
+    try {
+      await writeToServer(
+        _firestore,
+        (tx) => tx.update(_accountDocRef(uid), {
+          _analyticsInstanceIdsField: FieldValue.arrayUnion([instanceId]),
+        }),
+      );
+    } catch (e) {
+      throw handleFirestoreError(e);
+    }
+  }
+
+  @override
+  Stream<UserModel?> watchAccount(String uid) => _accountDocRef(uid)
+      .snapshots()
+      .where((doc) => !doc.metadata.isFromCache)
+      .map((doc) {
+        final account = doc.data();
+        return account == null
+            ? null
+            : UserModel.fromJson({...account, 'id': uid});
+      })
+      .handleError((Object e, StackTrace stackTrace) {
+        Error.throwWithStackTrace(
+          handleFirestoreError(e, stackTrace),
+          stackTrace,
+        );
+      });
 
   @override
   Future<void> updateStoreInfo(

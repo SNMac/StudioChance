@@ -203,10 +203,16 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 - 지워지기 전까지 기한이 지난 점포가 남아 있으므로 `currentUserProvider`가 서버 시각으로 판정해 그 점포를 점포 목록에서 뺀다 (`User.withoutExpiredStores`). `getStore`는 삭제 예정 점포도 돌려주니 쓰는 쪽이 `Store.isScheduledForDeletion`을 본다
 - dev 동작 확인 절차: `docs/operations.md`
 
+## 사용 데이터 수집
+
+- 동의·수집·삭제 설계: `docs/adr/0010`. Analytics 수집은 `ConsentUseCase`의 `startUsageDataCollection`·`stopUsageDataCollection`으로만 켜고 끈다. 직접 켜면 앱 설치 ID가 계정에 남지 않아 철회해도 데이터를 지울 수 없다
+- **`deleteAnalyticsData`** (`functions/src/analytics/`): 계정 문서의 `analyticsInstanceIds`에서 사라진 앱 설치 ID마다 Google Analytics에 삭제를 요청한다. 배포 전 준비: `docs/operations.md`
+
 ## Firestore Rules / Functions 배포 순서
 
 `firebase deploy --only functions` → `--only firestore:indexes` → `--only firestore:rules` → 앱 배포.
 - Rules보다 Functions가 먼저여야 한다. 반대로 하면 Rules만 조여진 구간에서 초대 코드 조회와 발급이 실패한다
+- 사용 데이터 수집 동의도 같다. `deleteAnalyticsData`가 없는 동안 철회한 계정의 Analytics 데이터는 지워지지 않는다
 - TTL(`firestore:indexes`)보다 `cascadeStoreDelete`가 먼저여야 한다. 반대로 하면 그 사이 지워진 점포의 예약이 고아가 된다
 
 ## Presentation → Domain 접근 규칙

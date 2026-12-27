@@ -44,7 +44,32 @@
   dev 콘솔이나 오류 링크로 만든 인덱스는 `firebase firestore:indexes -P dev`로 내보내 이 파일에 반영한다.
   파일에 없는 인덱스가 프로젝트에 있으면 배포가 지울지 묻는다 — 콘솔에서 만든 것이면 먼저 이 파일에 옮긴다
 - **배포 전 Secret 설정**(dev·prod 각각, 최초 1회): `firebase functions:secrets:set DATA_GO_KR_SERVICE_KEY -P dev`
+- **Google Analytics 속성 번호**: `functions/.env.<프로젝트 ID>`의 `GA_PROPERTY_ID`. 비밀 값이 아니라 저장소에 둔다. Firebase 콘솔 → 프로젝트 설정 → 통합 → Google Analytics에서 볼 수 있다
+- **`deleteAnalyticsData` 배포 전 준비**(dev·prod 각각, 최초 1회): 아래 "Analytics 데이터 삭제"
 - **`syncHolidays` 첫 배포 직후 1회 수동 실행**: 스케줄 첫 실행이 다음 날 새벽이므로 Cloud Scheduler 콘솔에서 `syncHolidays` 작업을 "강제 실행"한다
+
+## Analytics 데이터 삭제
+
+사용 데이터 수집 동의를 철회하거나 계정을 삭제하면 `deleteAnalyticsData`가 Google Analytics에 데이터 삭제를 요청한다 (ADR-0010).
+
+준비 (dev·prod 각각, 최초 1회):
+
+1. Google Analytics Admin API를 켠다: `gcloud services enable analyticsadmin.googleapis.com --project studio-chance`
+2. Google Analytics → 관리 → 속성 액세스 관리에서 함수의 실행 계정을 **편집자**로 추가한다.
+   실행 계정은 `<프로젝트 번호>-compute@developer.gserviceaccount.com`이다 (dev는 `908483688842`)
+
+- 함수가 재시도(`retry: true`)를 켜서 처음 배포할 때 CLI가 `--force`를 요구한다. 재시도해도 결과가 같은 함수라 붙여도 된다
+- **확인**: 개인정보 설정에서 사용 데이터 수집을 켰다가 끄고 `firebase functions:log --only deleteAnalyticsData -P dev`에 `Analytics 데이터 삭제 요청 완료`가 남는지 본다.
+  `403`이면 위 준비가 빠진 것이다
+- **요청이 계속 실패하면** 24시간쯤 재시도하다 멈추고, 지우지 못한 앱 설치 ID는 오류 로그의 `appInstanceId`에만 남는다. 원인을 고친 뒤 그 ID로 직접 요청한다
+  ([submitUserDeletion](https://developers.google.com/analytics/devguides/config/admin/v1/rest/v1alpha/properties/submitUserDeletion)의 "Try it!")
+
+## 문의한 사용자의 충돌 기록 찾기
+
+문의 메일의 '기기 ID'는 FID이고, 앱이 켜질 때 Crashlytics에 커스텀 키 `fid`와 사용자 ID로 붙인다.
+
+- Firebase 콘솔 → Crashlytics에서 커스텀 키 `fid`가 메일의 값과 같은 이슈를 검색한다. 이슈 안에서는 이벤트를 같은 키로 거른다
+- 앱을 다시 설치하면 FID가 바뀌므로 그 전의 기록은 나오지 않는다
 
 ## 출시 빌드 확인
 

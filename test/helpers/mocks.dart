@@ -20,6 +20,7 @@ import 'package:studio_chance/domain/repository_interfaces/server_clock_reposito
 import 'package:studio_chance/domain/repository_interfaces/store_repository.dart';
 import 'package:studio_chance/domain/repository_interfaces/user_repository.dart';
 import 'package:studio_chance/domain/use_cases/auth_use_case.dart';
+import 'package:studio_chance/domain/use_cases/consent_use_case.dart';
 import 'package:studio_chance/domain/use_cases/holiday_use_case.dart';
 import 'package:studio_chance/domain/use_cases/reservation_use_case.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case.dart';
@@ -76,6 +77,8 @@ class MockUserRepository extends Mock implements UserRepository {}
 // ─── UseCase ─────────────────────────────────────────────────────────────────
 
 class MockAuthUseCase extends Mock implements AuthUseCase {}
+
+class MockConsentUseCase extends Mock implements ConsentUseCase {}
 
 class MockHolidayUseCase extends Mock implements HolidayUseCase {}
 

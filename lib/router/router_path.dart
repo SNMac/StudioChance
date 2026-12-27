@@ -21,10 +21,12 @@ enum SCRoute {
   storeMemo,
   delegateAdmin,
   accountDeletion,
+  privacySettings,
 
   // ---------------------------------------------------------------------------
   // 온보딩 전용
   // ---------------------------------------------------------------------------
+  onboardingConsent,
   onboardingNickname,
 
   // ---------------------------------------------------------------------------
@@ -75,7 +77,11 @@ enum SCRoute {
         return 'delegate';
       case SCRoute.accountDeletion:
         return 'account-deletion';
+      case SCRoute.privacySettings:
+        return 'privacy-settings';
 
+      case SCRoute.onboardingConsent:
+        return 'consent';
       case SCRoute.onboardingNickname:
         return 'nickname';
 
@@ -128,6 +134,8 @@ enum SCRoute {
       case SCRoute.storeEdit:
         return '/store-edit';
 
+      case SCRoute.onboardingConsent:
+        return '/onboarding/consent';
       case SCRoute.onboardingNickname:
         return '/onboarding/nickname';
 
@@ -135,6 +143,8 @@ enum SCRoute {
         return '/my-page/account';
       case SCRoute.accountDeletion:
         return '/my-page/account/account-deletion';
+      case SCRoute.privacySettings:
+        return '/my-page/privacy-settings';
 
       default:
         throw UnsupportedError(

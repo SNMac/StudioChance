@@ -81,6 +81,9 @@
 	</array>
 	<key>FirebaseMessagingInstallationIdEnabled</key>
 	<true/>
+	<!-- 사용 데이터 수집(Analytics)은 동의한 계정에서만 앱이 켠다 (ADR-0010). Android는 AndroidManifest.xml에 같은 설정이 있다 -->
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>예약 스크린샷을 불러오려면 사진 라이브러리 접근 권한이 필요합니다.</string>
 </dict>

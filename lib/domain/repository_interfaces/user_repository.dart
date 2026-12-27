@@ -1,7 +1,9 @@
 import 'package:fpdart/fpdart.dart';
 
+import 'package:studio_chance/domain/entities/account_consent.dart';
 import 'package:studio_chance/domain/entities/auth_info.dart';
 import 'package:studio_chance/domain/entities/user.dart';
+import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 
 abstract interface class UserRepository {
@@ -17,6 +19,24 @@ abstract interface class UserRepository {
     required String uid,
     String? nickname,
   });
+
+  /// 동의를 저장하거나([isAgreed]가 true) 철회한다. 오프라인이면 실패한다 (ADR-0010)
+  Future<Either<Exception, void>> saveConsent({
+    required String uid,
+    required ConsentType type,
+    required bool isAgreed,
+  });
+
+  /// 사용 데이터를 모으는 이 기기의 앱 설치 ID를 계정에 남긴다. 동의를 철회하거나 계정을
+  /// 삭제하면 이 ID로 모은 데이터를 지운다. 동의하지 않은 계정이거나 오프라인이면 실패한다
+  Future<Either<Exception, void>> addAnalyticsInstance({
+    required String uid,
+    required String instanceId,
+  });
+
+  /// 계정에 저장된 동의를 지켜본다. 다른 기기에서 바꾼 것도 온다.
+  /// 계정이 삭제되면 null이 온다
+  Stream<AccountConsent?> watchAccountConsent(String uid);
 
   /// 사용자의 점포 정보 수정 — 넘긴 값만 바꾼다
   Future<Either<Exception, void>> updateStoreInfo({

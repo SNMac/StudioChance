@@ -1,7 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
-import 'package:studio_chance/domain/use_cases/auth_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/user_use_case_provider.dart';
 
 part 'onboarding_nickname_controller.g.dart';
@@ -10,11 +9,6 @@ part 'onboarding_nickname_controller.g.dart';
 class OnboardingNicknameController extends _$OnboardingNicknameController {
   @override
   FutureOr<void> build() {}
-
-  Future<void> cancelOnboarding() async {
-    final authUseCase = ref.read(authUseCaseProvider);
-    await authUseCase.signOut();
-  }
 
   /// 닉네임을 원격 DB에 저장
   Future<void> saveNicknameToRemote(String nickname) async {

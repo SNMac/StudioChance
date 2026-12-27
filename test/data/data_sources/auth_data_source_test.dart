@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/exceptions/auth_exceptions.dart';
@@ -92,6 +93,26 @@ void main() {
         );
       },
     );
+
+    // 문의 메일에 원본 코드가 남아야 설정 오류를 알아볼 수 있다. 오류 변환은 Google과 Apple이 함께 쓴다
+    test('Google 로그인 오류는 원본 코드를 남긴다', () async {
+      when(() => user.linkWithProvider(any())).thenThrow(
+        const GoogleSignInException(
+          code: GoogleSignInExceptionCode.providerConfigurationError,
+        ),
+      );
+
+      await expectLater(
+        dataSource.linkProvider(SocialProvider.apple),
+        throwsA(
+          isA<AuthUnknownException>().having(
+            (e) => e.code,
+            'code',
+            'providerConfigurationError',
+          ),
+        ),
+      );
+    });
 
     test('로그인 창을 닫으면 플랫폼과 관계없이 취소로 본다', () async {
       expect(await linkErrorOf('canceled'), isA<AuthCancelledException>());

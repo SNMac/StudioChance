@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'package:studio_chance/common/enums/consent_type.dart';
+import 'package:studio_chance/data/models/consent_model.dart';
 import 'package:studio_chance/data/models/user_store_info_model.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 
@@ -17,6 +19,9 @@ abstract class UserModel with _$UserModel {
     String? nickname,
     @Default([]) List<String> authProviders,
     @Default({}) Map<String, UserStoreInfoModel> storeById,
+    ConsentModel? screenshotConsent,
+    ConsentModel? usageDataConsent,
+    @Default([]) List<String> analyticsInstanceIds,
 
     /// 문서의 `deletedAt`에서 정해지므로 JSON으로 읽고 쓰지 않는다 ([UserModel.deleted])
     @JsonKey(includeFromJson: false, includeToJson: false)
@@ -49,6 +54,7 @@ abstract class UserModel with _$UserModel {
   Map<String, dynamic> toProfileJson() => {'nickname': nickname};
 
   /// 본인만 읽는 `users/{uid}/private/account` 문서 (ADR-0009)
+  /// - 동의는 가입한 뒤에 따로 저장하므로 넣지 않는다
   Map<String, dynamic> toAccountJson() => {
     'email': email,
     'name': name,
@@ -81,6 +87,13 @@ abstract class UserModel with _$UserModel {
           .map((entry) => entry.value.toEntity(storeId: entry.key))
           .toList(),
       isDeleted: isDeleted,
+      agreedNoticeVersions: {
+        for (final type in ConsentType.values)
+          type: ?switch (type) {
+            ConsentType.screenshot => screenshotConsent,
+            ConsentType.usageData => usageDataConsent,
+          }?.version,
+      },
     );
   }
 }
