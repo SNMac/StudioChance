@@ -25,6 +25,7 @@ enum SCRoute {
   // ---------------------------------------------------------------------------
   // 온보딩 전용
   // ---------------------------------------------------------------------------
+  onboardingConsent,
   onboardingNickname,
 
   // ---------------------------------------------------------------------------
@@ -76,6 +77,8 @@ enum SCRoute {
       case SCRoute.accountDeletion:
         return 'account-deletion';
 
+      case SCRoute.onboardingConsent:
+        return 'consent';
       case SCRoute.onboardingNickname:
         return 'nickname';
 
@@ -128,6 +131,8 @@ enum SCRoute {
       case SCRoute.storeEdit:
         return '/store-edit';
 
+      case SCRoute.onboardingConsent:
+        return '/onboarding/consent';
       case SCRoute.onboardingNickname:
         return '/onboarding/nickname';
 

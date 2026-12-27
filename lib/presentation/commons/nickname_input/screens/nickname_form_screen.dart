@@ -1,14 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/nickname_input/controllers/nickname_form_controller.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
-import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_back_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/body_text_field.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
@@ -27,21 +25,12 @@ class NicknameFormScreen extends ConsumerStatefulWidget {
   /// 완료 버튼 눌렀을 때 실행될 콜백 (입력된 닉네임을 전달)
   final Future<void> Function(String nickname) onComplete;
 
-  /// 뒤로가기 제스처 허용 여부 (온보딩: false, 수정: true)
-  final bool enableBackGesture;
-
-  /// 뒤로가기 버튼/제스처 발생 시 실행될 커스텀 로직
-  /// null이면 기본 pop 수행
-  final VoidCallback? onBackPress;
-
   const NicknameFormScreen({
     super.key,
     this.initialNickname,
     this.title = '닉네임 변경',
     this.submitLabel = '완료',
     required this.onComplete,
-    this.enableBackGesture = true,
-    this.onBackPress,
   });
 
   @override
@@ -66,14 +55,6 @@ class _NicknameFormScreenState extends ConsumerState<NicknameFormScreen> {
     super.dispose();
   }
 
-  void _handleBack() {
-    if (widget.onBackPress != null) {
-      widget.onBackPress!();
-    } else {
-      context.pop();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -92,77 +73,68 @@ class _NicknameFormScreenState extends ConsumerState<NicknameFormScreen> {
       }
     }
 
-    return PopScope(
-      canPop: widget.enableBackGesture,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        _handleBack();
-      },
-
-      child: Scaffold(
-        appBar: CustomAppBar(
-          title: widget.title,
-          leading: AppBarNaviBackButton(onPressed: _handleBack),
-          actions: [
-            AppBarActionButton(
-              label: widget.submitLabel,
-              onPressed: state.isValid
-                  ? () => widget.onComplete(state.nickname)
-                  : null,
-            ),
-          ],
-        ),
-        body: SafeAreaWithPadding(
-          child: Column(
-            children: [
-              GroupedFormContainer(
-                header: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('사용하실 닉네임을 입력해 주세요', style: textTheme.titleLarge),
-                    const SizedBox(height: 12),
-                  ],
-                ),
-
-                footer: Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: horizontalPadding,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 4),
-                      Text(
-                        '$maxNicknameCharCount자 이내 한글·영문·숫자 사용가능\n띄어쓰기, 특수문자 사용 불가',
-                        style: textTheme.labelLarge?.copyWith(
-                          color: descriptionColor(),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
+    return Scaffold(
+      appBar: CustomAppBar(
+        title: widget.title,
+        actions: [
+          AppBarActionButton(
+            label: widget.submitLabel,
+            onPressed: state.isValid
+                ? () => widget.onComplete(state.nickname)
+                : null,
+          ),
+        ],
+      ),
+      body: SafeAreaWithPadding(
+        child: Column(
+          children: [
+            GroupedFormContainer(
+              header: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  BodyTextField(
-                    controller: _nicknameController,
-                    maxLines: 1,
-                    autofocus: true,
-                    showClearButton: true,
-                    placeholder: '닉네임',
-                    onChanged: notifier.onNicknameChanged,
-                    inputFormatters: [
-                      LengthLimitingTextInputFormatter(10),
-                      FilteringTextInputFormatter.allow(
-                        RegExp(r'[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ]'),
-                      ),
-                    ],
-                  ),
+                  Text('사용하실 닉네임을 입력해 주세요', style: textTheme.titleLarge),
+                  const SizedBox(height: 12),
                 ],
               ),
 
-              const Spacer(),
-            ],
-          ),
+              footer: Padding(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: horizontalPadding,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 4),
+                    Text(
+                      '$maxNicknameCharCount자 이내 한글·영문·숫자 사용가능\n띄어쓰기, 특수문자 사용 불가',
+                      style: textTheme.labelLarge?.copyWith(
+                        color: descriptionColor(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              children: [
+                BodyTextField(
+                  controller: _nicknameController,
+                  maxLines: 1,
+                  autofocus: true,
+                  showClearButton: true,
+                  placeholder: '닉네임',
+                  onChanged: notifier.onNicknameChanged,
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(10),
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ]'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+
+            const Spacer(),
+          ],
         ),
       ),
     );

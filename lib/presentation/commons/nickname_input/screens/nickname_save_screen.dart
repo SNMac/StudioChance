@@ -16,8 +16,6 @@ class NicknameSaveScreen extends ConsumerWidget {
     required this.title,
     this.submitLabel = '완료',
     this.initialNickname,
-    this.enableBackGesture = true,
-    this.onBackPress,
     required this.onError,
     required this.onSaved,
   });
@@ -25,8 +23,6 @@ class NicknameSaveScreen extends ConsumerWidget {
   final String title;
   final String submitLabel;
   final String? initialNickname;
-  final bool enableBackGesture;
-  final VoidCallback? onBackPress;
 
   /// 저장에 실패했을 때 사용자에게 알린다
   final void Function(Object error) onError;
@@ -45,8 +41,6 @@ class NicknameSaveScreen extends ConsumerWidget {
       title: title,
       submitLabel: submitLabel,
       initialNickname: initialNickname,
-      enableBackGesture: enableBackGesture,
-      onBackPress: onBackPress,
       onComplete: (nickname) async {
         await ref
             .read(onboardingNicknameControllerProvider.notifier)

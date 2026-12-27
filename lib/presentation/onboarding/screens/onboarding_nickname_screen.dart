@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:studio_chance/common/exceptions/app_exception.dart';
 import 'package:studio_chance/presentation/commons/nickname_input/screens/nickname_save_screen.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
-import 'package:studio_chance/presentation/onboarding/controllers/onboarding_nickname_controller.dart';
 import 'package:studio_chance/router/router_path.dart';
 
 class OnboardingNicknameScreen extends ConsumerWidget {
@@ -31,24 +30,9 @@ class OnboardingNicknameScreen extends ConsumerWidget {
       }
     }
 
-    void showLogoutDialog() => showCustomAlertDialog(
-      context: context,
-      title: '로그인 화면으로 돌아갈까요?',
-      onConfirmBeforePop: () async {
-        await ref
-            .read(onboardingNicknameControllerProvider.notifier)
-            .cancelOnboarding();
-        if (context.mounted && context.canPop()) {
-          context.pop();
-        }
-      },
-    );
-
     return NicknameSaveScreen(
       title: '닉네임 설정',
       submitLabel: '다음',
-      enableBackGesture: false,
-      onBackPress: () => showLogoutDialog(),
       onError: showSaveError,
       onSaved: () {
         if (context.mounted) {

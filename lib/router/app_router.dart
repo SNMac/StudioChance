@@ -29,6 +29,7 @@ import 'package:studio_chance/presentation/my_page/screens/my_store_color_screen
 import 'package:studio_chance/presentation/my_page/screens/store_alias_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/store_detail_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/store_memo_screen.dart';
+import 'package:studio_chance/presentation/onboarding/screens/onboarding_consent_screen.dart';
 import 'package:studio_chance/presentation/onboarding/screens/onboarding_nickname_screen.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/sign_in/screens/sign_in_screen.dart';
@@ -294,19 +295,23 @@ GoRouter goRouter(Ref ref) {
         path: '/onboarding',
         redirect: (context, state) {
           if (state.fullPath == '/onboarding') {
-            return '/onboarding/nickname';
+            return SCRoute.onboardingConsent.fullPath;
           }
           return null;
         },
         routes: [
+          // 사용 데이터 수집 동의 — 온보딩 시작점
+          GoRoute(
+            path: SCRoute.onboardingConsent.path,
+            name: SCRoute.onboardingConsent.name,
+            pageBuilder: (context, state) =>
+                _fadePage(state: state, child: const OnboardingConsentScreen()),
+          ),
           // 닉네임 설정
           GoRoute(
             path: SCRoute.onboardingNickname.path,
             name: SCRoute.onboardingNickname.name,
-            pageBuilder: (context, state) => _fadePage(
-              state: state,
-              child: const OnboardingNicknameScreen(),
-            ),
+            builder: (context, state) => const OnboardingNicknameScreen(),
           ),
           // 역할 선택 → 하위 라우트
           GoRoute(
@@ -348,7 +353,7 @@ GoRouter goRouter(Ref ref) {
       // [Case 3] 온보딩 필요 (로그인 O, 닉네임 X)
       if (status == AppStatus.onboarding) {
         // 이미 온보딩 중이면 유지, 아니면 온보딩 시작점으로 이동
-        return isOnboarding ? null : SCRoute.onboardingNickname.fullPath;
+        return isOnboarding ? null : SCRoute.onboardingConsent.fullPath;
       }
 
       // [Case 4] 인증 완료 (로그인 O, 닉네임 O)
