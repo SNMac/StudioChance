@@ -37,7 +37,7 @@ class FlutterLocalNotificationDataSource
   }) async {
     try {
       const androidSettings = AndroidInitializationSettings(
-        '@mipmap/ic_launcher',
+        notificationIconName,
       );
 
       // 권한 요청은 firebase_messaging의 requestPermission()이 담당하므로

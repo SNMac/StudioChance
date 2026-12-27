@@ -37,6 +37,9 @@ extension ContextColors on BuildContext {
   Color get separator =>
       CupertinoDynamicColor.resolve(CupertinoColors.separator, this);
 
+  Color get inactiveGray =>
+      CupertinoDynamicColor.resolve(CupertinoColors.inactiveGray, this);
+
   Color get placeholderText =>
       CupertinoDynamicColor.resolve(CupertinoColors.placeholderText, this);
 

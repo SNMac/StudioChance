@@ -6,6 +6,7 @@ import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/exceptions/app_exception.dart';
 import 'package:studio_chance/common/exceptions/auth_exceptions.dart';
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
+import 'package:studio_chance/constants/app_constants.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/social_provider_font.dart';
@@ -70,9 +71,13 @@ class SignInScreen extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: 16,
               children: [
-                const SizedBox(width: 180, height: 180, child: Placeholder()),
+                SvgPicture.asset(
+                  'assets/images/logos/app_icon.svg',
+                  width: 120,
+                  height: 120,
+                ),
                 Text(
-                  'Studio Chance',
+                  appName,
                   textAlign: TextAlign.center,
                   style: textTheme.headlineLarge,
                 ),

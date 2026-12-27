@@ -46,6 +46,8 @@ class TitleSwitchButton extends StatelessWidget {
                       onChanged!(val);
                     },
               padding: const EdgeInsetsDirectional.all(0),
+              // iOS에서도 초록 대신 강조색을 쓴다
+              applyCupertinoTheme: true,
             ),
           ],
         ),

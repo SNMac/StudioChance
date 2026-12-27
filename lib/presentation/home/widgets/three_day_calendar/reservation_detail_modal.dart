@@ -1282,7 +1282,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
           TitleNavigationButton(
             title: '예약 공간',
             content: '다시 불러오기',
-            contentColor: context.systemBlue,
+            contentColor: Theme.of(context).colorScheme.primary,
             showChevron: false,
             onPressed: _reloadSpaceOptions,
           ),

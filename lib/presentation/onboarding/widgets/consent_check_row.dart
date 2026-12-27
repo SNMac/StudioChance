@@ -40,7 +40,7 @@ class ConsentCheckRow extends StatelessWidget {
                         : CupertinoIcons.circle,
                     size: 24,
                     color: isChecked
-                        ? context.systemBlue
+                        ? Theme.of(context).colorScheme.primary
                         : context.tertiaryLabel,
                   ),
                   Expanded(

@@ -14,7 +14,7 @@ enum ReservationPlatform {
   String get displayName => switch (this) {
     ReservationPlatform.naver => '네이버 예약',
     ReservationPlatform.spaceCloud => '스페이스클라우드',
-    ReservationPlatform.yanolja => '야놀자',
+    ReservationPlatform.yanolja => 'NOL(야놀자)',
     ReservationPlatform.other => '기타',
   };
 

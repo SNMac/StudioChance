@@ -52,7 +52,7 @@ class DeleteCopyAddButtonRow extends StatelessWidget {
                 child: Text(
                   '복사',
                   style: textTheme.titleMedium?.copyWith(
-                    color: context.systemBlue,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ),
@@ -65,7 +65,7 @@ class DeleteCopyAddButtonRow extends StatelessWidget {
                 child: Text(
                   '추가',
                   style: textTheme.titleMedium?.copyWith(
-                    color: context.systemBlue,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ),

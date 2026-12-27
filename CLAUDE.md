@@ -123,6 +123,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 ## 폰트 및 디자인
 - 기본 폰트: Pretendard (400, 500, 600, 700)
 - Material 3 디자인 시스템 사용
+- 누를 수 있거나 선택된 것과 통계의 기간별 막대그래프에는 강조색 `Theme.of(context).colorScheme.primary`를 쓰고, 그 위의 글자와 아이콘은 `onPrimary`를 쓴다. 홈·통계 상단 바의 버튼은 `context.label`을 쓴다. `context.systemBlue`는 토요일 날짜에만 쓴다
 
 ## 성능 규칙
 - `ref.watch(provider)` → 필요한 필드만 `select` 사용 (`ref.watch(provider.select((s) => s.field))`)

@@ -10,3 +10,5 @@
 
 #include "GoogleConfig-prod.xcconfig"
 #include "Flutter/Release.xcconfig"
+
+APP_DISPLAY_NAME = SpaceManager

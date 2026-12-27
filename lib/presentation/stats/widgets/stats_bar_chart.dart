@@ -72,6 +72,7 @@ class _StatsBarChartState extends State<StatsBarChart> {
     final values = [for (final bar in bars) _valueOf(bar)];
     final maxValue = values.reduce(max);
     final currentStart = widget.period.barStartOf(widget.now);
+    final barColor = Theme.of(context).colorScheme.primary;
 
     final labelStyle = Theme.of(context).textTheme.labelSmall!.copyWith(
       height: 1.2,
@@ -154,8 +155,8 @@ class _StatsBarChartState extends State<StatsBarChart> {
                           toY: lengths[_slotOf(bar)] ?? 0,
                           width: barWidth,
                           color: bar.start == currentStart
-                              ? context.systemBlue
-                              : context.systemBlue.withValues(alpha: 0.4),
+                              ? barColor
+                              : barColor.withValues(alpha: 0.4),
                           borderRadius: BorderRadius.vertical(
                             top: Radius.circular(min(4, barWidth / 3)),
                           ),

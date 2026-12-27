@@ -1,17 +1,12 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/presentation/commons/extensions/phone_formatter.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_update_controller.dart';
-import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
-import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
-import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
+import 'package:studio_chance/presentation/home/widgets/notice_scaffold.dart';
 import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
 
 class ConfirmationNoticeScreen extends ConsumerWidget {
@@ -23,75 +18,31 @@ class ConfirmationNoticeScreen extends ConsumerWidget {
     this.previewStoreToEdit,
   });
 
+  static const _title = '확정 안내문';
+
   final Reservation? reservation;
   final Store? previewStoreToEdit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final textTheme = Theme.of(context).textTheme;
-
     if (reservation == null) {
       final formState = previewStoreToEdit != null
           ? ref.watch(storeUpdateControllerProvider(previewStoreToEdit!))
           : ref.watch(storeCreationControllerProvider);
-      return _buildScaffold(context, textTheme, _buildPreviewText(formState));
+      return NoticeScaffold(title: _title, text: _buildPreviewText(formState));
     }
 
     final storeAsync = ref.watch(
       storeDetailProvider(reservation!.storeSummary.id),
     );
 
-    return storeAsync.when(
-      loading: () => const Scaffold(
-        appBar: CustomAppBar(title: '확정 안내문'),
-        body: Center(child: CircularProgressIndicator.adaptive()),
-      ),
-      error: (_, _) => _buildContent(context, textTheme, null),
-      data: (store) => _buildContent(context, textTheme, store),
-    );
-  }
-
-  Scaffold _buildScaffold(
-    BuildContext context,
-    TextTheme textTheme,
-    String text,
-  ) {
-    return Scaffold(
-      appBar: CustomAppBar(
-        title: '확정 안내문',
-        actions: [
-          IconButton(
-            icon: Icon(CupertinoIcons.share, color: context.systemBlue),
-            onPressed: () => SharePlus.instance.share(ShareParams(text: text)),
-          ),
-          IconButton(
-            icon: Icon(CupertinoIcons.doc_on_doc, color: context.systemBlue),
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: text));
-              showAppToast(context, '복사했습니다');
-            },
-          ),
-        ],
-      ),
-      body: _buildBody(context, textTheme, text),
-    );
-  }
-
-  Widget _buildContent(
-    BuildContext context,
-    TextTheme textTheme,
-    Store? store,
-  ) {
-    return _buildScaffold(context, textTheme, _buildText(store));
-  }
-
-  Widget _buildBody(BuildContext context, TextTheme textTheme, String text) {
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(16, 32, 16, 32 + bottomInset),
-      child: SelectableText(
-        text,
-        style: textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.normal),
+    // 점포를 읽지 못해도 예약 정보만으로 안내문을 보여 준다
+    return NoticeScaffold(
+      title: _title,
+      text: storeAsync.when(
+        loading: () => null,
+        error: (_, _) => _buildText(null),
+        data: (store) => _buildText(store),
       ),
     );
   }

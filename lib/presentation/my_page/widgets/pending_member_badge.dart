@@ -11,8 +11,6 @@ class PendingMemberBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 앱 강조색은 my_app.dart의 ColorScheme 한 곳에서만 정의된다.
-    // systemBlue를 직접 쓰면 강조색을 바꿀 때 여기만 남는다.
     final colorScheme = Theme.of(context).colorScheme;
 
     // 숫자를 담는 고정 크기 chrome이라 높이를 고정한다. textTheme을 쓰면

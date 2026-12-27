@@ -11,4 +11,4 @@
 #include "GoogleConfig-prod.xcconfig"
 #include "Flutter/Release.xcconfig"
 
-APP_DISPLAY_NAME = Studio Chance
+APP_DISPLAY_NAME = SpaceManager

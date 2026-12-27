@@ -57,9 +57,9 @@ class HomeTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final double bottomPadding = MediaQuery.of(context).padding.bottom;
     // 비선택 아이콘/텍스트 색상
-    const Color inactiveColor = Color(0xFF999999);
+    final Color inactiveColor = context.inactiveGray;
     // 선택된 아이콘/텍스트 색상
-    final Color activeColor = context.systemBlue;
+    final Color activeColor = Theme.of(context).colorScheme.primary;
     final int selectedIndex = _selectedIndexOf(context);
 
     return Container(
