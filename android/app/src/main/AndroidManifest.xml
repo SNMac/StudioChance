@@ -36,6 +36,10 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="sc_default" />
+        <!-- FCM SDK가 표시하는 알림의 아이콘. 앱이 직접 표시하는 알림은 Flutter의 notificationIconName을 쓴다 -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
         <!-- 기기를 registration token이 아닌 FID로 등록한다 (ADR-0008).
              끄면 FirebaseMessaging.register()가 실패한다. iOS는 Info.plist에 같은 설정이 있다. -->
         <meta-data

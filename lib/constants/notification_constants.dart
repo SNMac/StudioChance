@@ -5,6 +5,10 @@
 /// `functions/src/contract/shared_constants.test.ts`가 검사한다).
 const String notificationChannelId = 'sc_default';
 
+/// Android 알림 아이콘. 상태 표시줄은 모양만 쓰므로 단색 drawable이어야 한다.
+/// AndroidManifest의 `default_notification_icon`과 같은 리소스다
+const String notificationIconName = 'ic_notification';
+
 /// 알림 채널 이름 (기기 설정 화면에 노출)
 const String notificationChannelName = '일반 알림';
 
