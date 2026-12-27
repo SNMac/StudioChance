@@ -406,6 +406,10 @@ void main() {
       return ConsentType.values.where(user.hasAgreedTo).toSet();
     }
 
+    Future<Object?> readInstanceIds() async =>
+        (await fakeFirestore.accountRef(uid).get())
+            .data()?['analyticsInstanceIds'];
+
     test('가입한 직후에는 아무것도 동의하지 않은 상태다', () async {
       expect(await readAgreed(), isEmpty);
     });
@@ -429,6 +433,37 @@ void main() {
         'version': isA<int>(),
         'agreedAt': isA<Timestamp>(),
       });
+    });
+
+    // 앱 설치 ID가 사라진 것을 보고 Functions가 Analytics 데이터를 지운다
+    test('사용 데이터 수집 동의를 철회하면 모든 기기의 앱 설치 ID도 지운다', () async {
+      await dataSource.saveConsent(uid, ConsentType.usageData, isAgreed: true);
+      await dataSource.addAnalyticsInstance(uid, 'phone');
+      await dataSource.addAnalyticsInstance(uid, 'tablet');
+
+      await dataSource.saveConsent(uid, ConsentType.usageData, isAgreed: false);
+
+      expect(await readInstanceIds(), isNull);
+    });
+
+    test('스크린샷 전송 동의를 철회해도 앱 설치 ID는 남는다', () async {
+      await dataSource.saveConsent(uid, ConsentType.usageData, isAgreed: true);
+      await dataSource.addAnalyticsInstance(uid, 'phone');
+
+      await dataSource.saveConsent(
+        uid,
+        ConsentType.screenshot,
+        isAgreed: false,
+      );
+
+      expect(await readInstanceIds(), ['phone']);
+    });
+
+    test('같은 기기의 앱 설치 ID를 다시 남겨도 하나만 있다', () async {
+      await dataSource.addAnalyticsInstance(uid, 'phone');
+      await dataSource.addAnalyticsInstance(uid, 'phone');
+
+      expect(await readInstanceIds(), ['phone']);
     });
 
     test('다시 로그인해도 동의가 남아 있다', () async {

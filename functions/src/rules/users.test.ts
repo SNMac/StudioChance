@@ -6,6 +6,7 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  arrayUnion,
   collection,
   deleteDoc,
   deleteField,
@@ -208,6 +209,54 @@ for (const field of ['screenshotConsent', 'usageDataConsent']) {
     );
   });
 }
+
+// 동의를 철회했을 때 지울 Analytics 데이터를 찾는 앱 설치 ID 목록 (ADR-0010)
+const androidInstanceId = '0123456789abcdef'.repeat(2);
+const iosInstanceId = '0123456789ABCDEF'.repeat(2);
+
+test('본인은 동의한 동안 기기마다 앱 설치 ID를 남기고, 철회하며 동의와 함께 지울 수 있다', async () => {
+  const ref = doc(dbOf('staff1'), 'users/staff1/private/account');
+  const usageDataConsent = { version: 1, agreedAt: serverTimestamp() };
+  await assertSucceeds(updateDoc(ref, { usageDataConsent }));
+  await assertSucceeds(updateDoc(ref, { analyticsInstanceIds: arrayUnion(androidInstanceId) }));
+  await assertSucceeds(updateDoc(ref, { analyticsInstanceIds: arrayUnion(iosInstanceId) }));
+  await assertSucceeds(updateDoc(ref, { lastLoginAt: serverTimestamp() }));
+  await assertSucceeds(
+    updateDoc(ref, { usageDataConsent: deleteField(), analyticsInstanceIds: deleteField() }),
+  );
+});
+
+test('동의 없이 앱 설치 ID를 남기거나, 앱 설치 ID를 둔 채 동의만 지우지 못한다', async () => {
+  const ref = doc(dbOf('staff1'), 'users/staff1/private/account');
+  const usageDataConsent = { version: 1, agreedAt: serverTimestamp() };
+  await assertFails(updateDoc(ref, { analyticsInstanceIds: arrayUnion(androidInstanceId) }));
+
+  await assertSucceeds(
+    updateDoc(ref, { usageDataConsent, analyticsInstanceIds: [androidInstanceId] }),
+  );
+  await assertFails(updateDoc(ref, { usageDataConsent: deleteField() }));
+});
+
+test('앱 설치 ID 목록에 형식이 다른 값이나 너무 많은 값을 넣지 못한다', async () => {
+  const ref = doc(dbOf('staff1'), 'users/staff1/private/account');
+  const usageDataConsent = { version: 1, agreedAt: serverTimestamp() };
+  await assertSucceeds(updateDoc(ref, { usageDataConsent }));
+  const manyIds = (count: number) =>
+    Array.from({ length: count }, (_, i) => i.toString(16).padStart(32, '0'));
+
+  await assertSucceeds(updateDoc(ref, { analyticsInstanceIds: manyIds(100) }));
+  await assertFails(updateDoc(ref, { analyticsInstanceIds: manyIds(101) }));
+  for (const invalid of [
+    androidInstanceId,
+    [],
+    ['짧은 값'],
+    [1],
+    [androidInstanceId, `${androidInstanceId}0`],
+    [androidInstanceId, null],
+  ]) {
+    await assertFails(updateDoc(ref, { analyticsInstanceIds: invalid }));
+  }
+});
 
 // ─── users/{uid}/storeInfos/{storeId}: 본인 ──────────────────────────────
 

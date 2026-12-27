@@ -16,7 +16,7 @@ class UsageDataCollectionController extends _$UsageDataCollectionController {
     try {
       // uid도 함께 본다. 가입 중에 한 동의는 여기 사용자 정보에 아직 없어서, 동의 여부만 보면
       // 그 상태로 로그아웃했을 때 바뀐 것이 없다고 보고 수집을 끄지 않는다
-      final (uid: _, :isAgreed) = await ref.watch(
+      final (:uid, :isAgreed) = await ref.watch(
         currentUserProvider.selectAsync(
           (user) => (
             uid: user?.id,
@@ -24,9 +24,10 @@ class UsageDataCollectionController extends _$UsageDataCollectionController {
           ),
         ),
       );
-      await ref
-          .read(consentUseCaseProvider)
-          .setUsageDataCollection(isEnabled: isAgreed);
+      final consentUseCase = ref.read(consentUseCaseProvider);
+      await (uid != null && isAgreed
+          ? consentUseCase.startUsageDataCollection(uid)
+          : consentUseCase.stopUsageDataCollection());
     } catch (e) {
       // 누구인지 모르므로 지난 설정을 그대로 둔다. 로그아웃했다면 그때 이미 껐다
       Logger().w('사용자 정보를 읽지 못해 사용 데이터 수집을 그대로 둠', error: e);

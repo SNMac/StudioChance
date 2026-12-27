@@ -37,11 +37,15 @@ abstract interface class UserDataSource {
   Future<void> recordLogin(String uid, {required List<String> authProviders});
 
   /// 동의를 저장하거나([isAgreed]가 true) 철회해 기록을 지운다 (ADR-0010)
+  /// - 사용 데이터 수집 동의를 철회하면 모든 기기의 앱 설치 ID도 함께 지운다
   Future<void> saveConsent(
     String uid,
     ConsentType type, {
     required bool isAgreed,
   });
+
+  /// 사용 데이터를 모으는 이 기기의 앱 설치 ID를 계정 문서에 남긴다. 이미 있으면 그대로 둔다
+  Future<void> addAnalyticsInstance(String uid, String instanceId);
 
   /// 점포 정보 업데이트 — 값이 null인 필드는 지운다
   Future<void> updateStoreInfo(
@@ -62,6 +66,11 @@ abstract interface class UserDataSource {
   /// - 문서를 지우지 않는 이유: 남은 예약의 작성자와 멤버 변동 알림 문구가 닉네임을 읽는다 (ADR-0005)
   Future<void> markAccountDeleted(String uid, {required String nickname});
 }
+
+/// 사용 데이터를 모으는 기기들의 앱 설치 ID 목록. Functions가 이 목록에서 사라진 ID의 데이터를
+/// 지우므로 Functions의 `ANALYTICS_INSTANCE_IDS_FIELD`·firestore.rules와 같아야 한다
+/// (계약 테스트 `functions/src/contract/shared_constants.test.ts`가 검사한다).
+const String _analyticsInstanceIdsField = 'analyticsInstanceIds';
 
 class UserFirestoreDataSource extends FirestoreDataSourceBase
     implements UserDataSource {
@@ -244,7 +253,23 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
           field: isAgreed
               ? ConsentModel.agreedNow(version: type.noticeVersion)
               : FieldValue.delete(),
+          if (type == ConsentType.usageData && !isAgreed)
+            _analyticsInstanceIdsField: FieldValue.delete(),
           'updatedAt': FieldValue.serverTimestamp(),
+        }),
+      );
+    } catch (e) {
+      throw handleFirestoreError(e);
+    }
+  }
+
+  @override
+  Future<void> addAnalyticsInstance(String uid, String instanceId) async {
+    try {
+      await writeToServer(
+        _firestore,
+        (tx) => tx.update(_accountDocRef(uid), {
+          _analyticsInstanceIdsField: FieldValue.arrayUnion([instanceId]),
         }),
       );
     } catch (e) {

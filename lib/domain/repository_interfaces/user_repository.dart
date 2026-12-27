@@ -26,6 +26,13 @@ abstract interface class UserRepository {
     required bool isAgreed,
   });
 
+  /// 사용 데이터를 모으는 이 기기의 앱 설치 ID를 계정에 남긴다. 동의를 철회하거나 계정을
+  /// 삭제하면 이 ID로 모은 데이터를 지운다. 동의하지 않은 계정이거나 오프라인이면 실패한다
+  Future<Either<Exception, void>> addAnalyticsInstance({
+    required String uid,
+    required String instanceId,
+  });
+
   /// 사용자의 점포 정보 수정 — 넘긴 값만 바꾼다
   Future<Either<Exception, void>> updateStoreInfo({
     required String uid,

@@ -41,7 +41,7 @@ final class UsageDataCollectionControllerProvider
 }
 
 String _$usageDataCollectionControllerHash() =>
-    r'e77e3784b3801fd650f40c001e6a08c869a066a2';
+    r'97bfccceeb934c2c44b8b6a7f6da83d6c21673a0';
 
 /// 이 기기의 사용 데이터 수집을 로그인한 계정의 동의에 맞춘다 (ADR-0010).
 /// 로그아웃하면 끈다. `MyApp`이 앱 생명주기 동안 유지한다

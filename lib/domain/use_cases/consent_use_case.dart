@@ -13,17 +13,26 @@ abstract interface class ConsentUseCase {
     required bool isAgreed,
   });
 
-  /// 이 기기의 사용 데이터 수집을 켜거나 끈다
-  Future<Either<Exception, void>> setUsageDataCollection({
-    required bool isEnabled,
-  });
+  /// 이 기기의 사용 데이터 수집을 켠다. 동의한 계정([uid])에만 쓴다
+  ///
+  /// 앱 설치 ID를 계정에 먼저 남긴다. 남기지 못하면 나중에 데이터를 찾아 지울 수 없으므로
+  /// 켜지 않고 실패한다. 이미 켜져 있었다면 그때 남긴 ID가 있으므로 그대로 둔다
+  Future<Either<Exception, void>> startUsageDataCollection(String uid);
+
+  /// 이 기기의 사용 데이터 수집을 끄고 기기에 남은 기록을 지운다
+  Future<Either<Exception, void>> stopUsageDataCollection();
 }
 
 class ConsentUseCaseImpl implements ConsentUseCase {
   final UserRepository _userRepository;
   final AnalyticsRepository _analyticsRepository;
 
-  const ConsentUseCaseImpl({
+  /// 수집을 켜고 끈 요청의 번호. 켜기는 앱 설치 ID를 저장하는 응답을 기다리므로, 그 사이 로그아웃이나
+  /// 철회로 끈 것을 늦게 끝난 켜기가 되돌리지 않도록 마지막 요청만 적용한다
+  int _lastCollectionRequest = 0;
+  Future<void> _lastStop = Future.value();
+
+  ConsentUseCaseImpl({
     required this._userRepository,
     required this._analyticsRepository,
   });
@@ -42,13 +51,44 @@ class ConsentUseCaseImpl implements ConsentUseCase {
 
       // 동의는 이미 저장했으므로 수집을 바꾸지 못해도 실패로 알리지 않는다.
       // 다음에 사용자 정보를 읽을 때 저장된 동의에 맞춰 다시 적용한다
-      return TaskEither(() => setUsageDataCollection(isEnabled: isAgreed))
-          .orElse((_) => TaskEither.right(null));
+      return TaskEither(
+        () => isAgreed
+            ? startUsageDataCollection(uid)
+            : stopUsageDataCollection(),
+      ).orElse((_) => TaskEither.right(null));
     }).run();
   }
 
   @override
-  Future<Either<Exception, void>> setUsageDataCollection({
-    required bool isEnabled,
-  }) => _analyticsRepository.setCollectionEnabled(isEnabled);
+  Future<Either<Exception, void>> startUsageDataCollection(String uid) async {
+    final request = ++_lastCollectionRequest;
+    // 끄면 앱 설치 ID가 바뀌므로 다 끈 뒤의 ID를 남긴다
+    await _lastStop;
+
+    return TaskEither(() => _analyticsRepository.getInstanceId())
+        .flatMap(
+          (instanceId) => TaskEither(
+            () => _userRepository.addAnalyticsInstance(
+              uid: uid,
+              instanceId: instanceId,
+            ),
+          ),
+        )
+        .flatMap(
+          (_) => request == _lastCollectionRequest
+              ? TaskEither(
+                  () => _analyticsRepository.setCollectionEnabled(true),
+                )
+              : TaskEither<Exception, void>.right(null),
+        )
+        .run();
+  }
+
+  @override
+  Future<Either<Exception, void>> stopUsageDataCollection() {
+    _lastCollectionRequest++;
+    final stopping = _analyticsRepository.setCollectionEnabled(false);
+    _lastStop = stopping;
+    return stopping;
+  }
 }

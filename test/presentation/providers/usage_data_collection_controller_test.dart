@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -33,6 +35,12 @@ void main() {
     loadUser = user;
     analytics = FakeAnalyticsRepository(isCollecting: wasCollecting);
     userRepository = MockUserRepository();
+    when(
+      () => userRepository.addAnalyticsInstance(
+        uid: any(named: 'uid'),
+        instanceId: any(named: 'instanceId'),
+      ),
+    ).thenAnswer((_) async => right(null));
     container = ProviderContainer(
       retry: (_, _) => null,
       overrides: [
@@ -73,6 +81,25 @@ void main() {
     expect(analytics.isCollecting, isTrue);
 
     await changeUser(() async => null);
+    expect(analytics.isCollecting, isFalse);
+  });
+
+  // 켜기는 앱 설치 ID를 저장하는 응답을 기다린다. 그 사이 로그아웃하면 끄기가 먼저 끝난다
+  test('수집을 켜는 도중 로그아웃하면 늦게 끝나도 켜지 않는다', () async {
+    await startApp(user: () async => null, wasCollecting: false);
+    final saving = Completer<Either<Exception, void>>();
+    when(
+      () => userRepository.addAnalyticsInstance(
+        uid: any(named: 'uid'),
+        instanceId: any(named: 'instanceId'),
+      ),
+    ).thenAnswer((_) => saving.future);
+    await changeUser(() async => agreedUser);
+
+    await changeUser(() async => null);
+    saving.complete(right(null));
+    await pumpEventQueue();
+
     expect(analytics.isCollecting, isFalse);
   });
 

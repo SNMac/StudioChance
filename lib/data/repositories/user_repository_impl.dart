@@ -115,6 +115,20 @@ class UserRepositoryImpl implements UserRepository {
   }
 
   @override
+  Future<Either<Exception, void>> addAnalyticsInstance({
+    required String uid,
+    required String instanceId,
+  }) async {
+    try {
+      await _userDataSource.addAnalyticsInstance(uid, instanceId);
+      return right(null);
+    } catch (e) {
+      _logger.e('앱 설치 ID 저장 실패\nuid: $uid');
+      return left(toException(e));
+    }
+  }
+
+  @override
   Future<Either<Exception, void>> updateStoreInfo({
     required String uid,
     required String storeId,
