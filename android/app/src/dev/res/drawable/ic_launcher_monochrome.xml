@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="552"
+    android:viewportHeight="552">
+    <!-- 한 가지 색으로 칠해지므로 그림을 띠 위에서 끊고, 글자는 띠에서 뚫는다 -->
+    <group
+        android:translateX="92"
+        android:translateY="92">
+        <group>
+            <clip-path android:pathData="M-92 -92H460V266H-92Z" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M65 118 Q65 83 100 83 H119 V63 A16 16 0 0 1 151 63 V83 H217 V63 A16 16 0 0 1 249 63 V83 H268 Q303 83 303 118 V270 Q303 305 268 305 H261 V160 Q261 128.3 232.3 142.6 L207.5 155 H134 Q129 155 129 160 V300 Q129 305 124 305 H100 Q65 305 65 270Z" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M172 194 Q172 189 177 187 L239 156 Q246 153 246 160 V300 Q246 304 242 306 L179 337 Q172 340 172 333Z M209 241 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0Z" />
+        </group>
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M-92 282H460V460H-92Z M127 303H141Q159 303 159 322Q159 341 141 341H127ZM137 312V332H141Q149 332 149 322Q149 312 141 312ZM171 303H196V312H181V317.5H194V326.5H181V332H196V341H171ZM203 303H214L222 328L230 303H241L227.5 341H216.5Z" />
+    </group>
+</vector>
