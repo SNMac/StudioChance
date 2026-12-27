@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/data/data_sources/auth_data_source.dart';
+import 'package:studio_chance/data/data_sources/gemini_data_source.dart';
 import 'package:studio_chance/data/data_sources/local_notification_data_source.dart';
 import 'package:studio_chance/data/data_sources/notification_data_source.dart';
 import 'package:studio_chance/data/data_sources/reservation_data_source.dart';
@@ -35,6 +36,8 @@ import 'package:studio_chance/domain/use_cases/user_use_case.dart';
 // ─── Data Source ─────────────────────────────────────────────────────────────
 
 class MockAuthDataSource extends Mock implements AuthDataSource {}
+
+class MockGeminiDataSource extends Mock implements GeminiDataSource {}
 
 class MockLocalNotificationDataSource extends Mock
     implements LocalNotificationDataSource {}
