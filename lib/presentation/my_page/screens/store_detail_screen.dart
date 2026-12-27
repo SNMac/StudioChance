@@ -9,6 +9,7 @@ import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/domain/entities/user_store_info.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/extensions/store_deletion_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/string_extension.dart';
 import 'package:studio_chance/presentation/commons/store_input/store_edit_launcher.dart';
@@ -25,6 +26,7 @@ import 'package:studio_chance/presentation/my_page/widgets/pending_member_modal.
 import 'package:studio_chance/presentation/commons/widgets/store_color_dot.dart';
 import 'package:studio_chance/presentation/commons/widgets/store_deletion_notice.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
+import 'package:studio_chance/presentation/providers/my_store_settings_controller.dart';
 import 'package:studio_chance/presentation/providers/server_clock_offset_provider.dart';
 import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
 import 'package:studio_chance/presentation/providers/store_membership_controller.dart';
@@ -325,20 +327,26 @@ class _StoreDetailScreenState extends ConsumerState<StoreDetailScreen>
         final succeeded = await action(
           ref.read(storeMembershipControllerProvider.notifier),
         );
-        if (succeeded && context.mounted) context.pop();
+        if (succeeded && context.mounted && context.isCurrentScreen) {
+          context.pop();
+        }
       },
     );
   }
 }
 
 /// 내 설정 — 점포 색상·점포 메모. 멤버마다 따로 두는 값이라 역할과 관계없이 바꾼다
-class _MySettingsSection extends StatelessWidget {
+class _MySettingsSection extends ConsumerWidget {
   const _MySettingsSection({required this.info});
 
   final UserStoreInfo info;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isSaving = ref.watch(
+      myStoreSettingsControllerProvider.select((s) => s.isLoading),
+    );
+
     return GroupedFormContainer(
       header: const GroupedFormCaption.header('내 설정'),
       children: [
@@ -353,7 +361,10 @@ class _MySettingsSection extends StatelessWidget {
           content: info.color.displayName,
           contentLeading: StoreColorDot(color: info.color),
           isChangeable: true,
-          onPressed: () => SCRoute.storeColor.pushChild(context),
+          // 색상은 고르면 화면이 바로 닫힌다. 저장하는 동안 다시 고르면 조용히 무시되므로 끈다
+          onPressed: isSaving
+              ? null
+              : () => SCRoute.storeColor.pushChild(context),
         ),
         TitleNavigationButton(
           title: '점포 메모',

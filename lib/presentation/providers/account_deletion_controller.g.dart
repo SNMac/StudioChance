@@ -55,7 +55,7 @@ final class AccountDeletionControllerProvider
 }
 
 String _$accountDeletionControllerHash() =>
-    r'b9a320d6372597c7011799eace8b89f4bde69c4d';
+    r'ff7a04d709688c08a49cfbe200048797c5c5e7f1';
 
 /// 계정 삭제를 UseCase에 위임한다. (CLAUDE.md "Presentation → Domain 접근 규칙")
 ///

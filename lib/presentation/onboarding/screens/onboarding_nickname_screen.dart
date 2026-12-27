@@ -34,11 +34,7 @@ class OnboardingNicknameScreen extends ConsumerWidget {
       title: '닉네임 설정',
       submitLabel: '다음',
       onError: showSaveError,
-      onSaved: () {
-        if (context.mounted) {
-          context.push('/onboarding/${SCRoute.role.path}');
-        }
-      },
+      onSaved: () => context.push('/onboarding/${SCRoute.role.path}'),
     );
   }
 }

@@ -10,6 +10,7 @@ import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/domain/use_cases/auth_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/consent_use_case_provider.dart';
+import 'package:studio_chance/domain/use_cases/user_use_case_provider.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/router/app_router.dart';
 
@@ -25,12 +26,14 @@ void main() {
 
   late MockAuthUseCase authUseCase;
   late MockConsentUseCase consentUseCase;
+  late MockUserUseCase userUseCase;
 
   setUpAll(() => registerFallbackValue(ConsentType.usageData));
 
   setUp(() {
     authUseCase = MockAuthUseCase();
     consentUseCase = MockConsentUseCase();
+    userUseCase = MockUserUseCase();
   });
 
   Future<Either<Exception, void>> saveUsageData({required bool isAgreed}) =>
@@ -64,6 +67,7 @@ void main() {
           currentUserProvider.overrideWith((ref) async => user ?? newUser),
           authUseCaseProvider.overrideWith((ref) => authUseCase),
           consentUseCaseProvider.overrideWith((ref) => consentUseCase),
+          userUseCaseProvider.overrideWith((ref) => userUseCase),
         ],
         child: Consumer(
           builder: (context, ref, _) =>
@@ -210,5 +214,52 @@ void main() {
     await tapText(tester, '확인');
 
     verify(() => authUseCase.signOut()).called(1);
+  });
+
+  testWidgets('로그아웃하는 동안 로딩을 보여주고, 다음으로 넘어가거나 다시 로그아웃할 수 없다', (tester) async {
+    final signingOut = Completer<void>();
+    when(() => authUseCase.signOut()).thenAnswer((_) => signingOut.future);
+    await openApp(tester);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('확인'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    await tester.tap(find.text('다음'), warnIfMissed: false);
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text(consentGuide), findsOneWidget);
+    expect(find.text('로그인 화면으로 돌아갈까요?'), findsNothing);
+    signingOut.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('닉네임을 저장하는 동안 뒤로 가도 오류 없이 저장을 마치고 이 화면에 머문다', (tester) async {
+    final saving = Completer<Either<Exception, void>>();
+    when(() => userUseCase.getCurrentUser())
+        .thenAnswer((_) async => right(newUser));
+    when(() => userUseCase.updateUser(uid: newUser.id, nickname: '새닉네임'))
+        .thenAnswer((_) => saving.future);
+    await openApp(tester);
+    await tapText(tester, '다음');
+    await tester.enterText(find.byType(TextField), '새닉네임');
+    await tester.pump();
+    await tester.tap(find.text('다음').last);
+    await tester.pump();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(consentGuide), findsOneWidget);
+    saving.complete(right(null));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(consentGuide), findsOneWidget);
+    verify(() => userUseCase.updateUser(uid: newUser.id, nickname: '새닉네임'))
+        .called(1);
   });
 }

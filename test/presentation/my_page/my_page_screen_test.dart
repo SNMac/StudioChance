@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/common/enums/user_role.dart';
@@ -80,6 +83,84 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => harness.storeUseCase.cancelJoinRequest('store-123')).called(1);
+  });
+
+  testWidgets('신청을 취소하는 동안 로딩을 보여주고 다시 취소할 수 없다', (tester) async {
+    final harness = MyPageHarness(
+      user: fakeUser.copyWith(
+        storeInfos: [fakeUser.storeInfos.first.copyWith(isPending: true)],
+      ),
+    );
+    final canceling = Completer<Either<Exception, void>>();
+    when(() => harness.storeUseCase.cancelJoinRequest(any()))
+        .thenAnswer((_) => canceling.future);
+    await tester.pumpWidget(harness.build());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('신청 취소'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('신청 취소').last);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tap(find.text('신청 취소'), warnIfMissed: false);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('닫기'), findsNothing);
+    canceling.complete(right(null));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    verify(() => harness.storeUseCase.cancelJoinRequest('store-123')).called(1);
+  });
+
+  group('닉네임 저장 실패', () {
+    late Completer<Either<Exception, void>> saving;
+
+    Future<void> openAndSave(WidgetTester tester) async {
+      saving = Completer();
+      final harness = MyPageHarness(
+        user: fakeUser,
+        initialLocation: '/my-page/account/nickname',
+      );
+      when(() => harness.userUseCase.getCurrentUser())
+          .thenAnswer((_) async => right(fakeUser));
+      when(
+        () => harness.userUseCase.updateUser(
+          uid: any(named: 'uid'),
+          nickname: any(named: 'nickname'),
+        ),
+      ).thenAnswer((_) => saving.future);
+      await tester.pumpWidget(harness.build());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('완료'));
+      await tester.pump();
+    }
+
+    // 본문은 showCustomAlertDialog가 글자 사이에 ZWJ를 넣어 정확히 매칭되지 않으므로
+    // title만 검증한다.
+    testWidgets('화면에 남아 있으면 한 번만 알리고 닫지 않는다', (tester) async {
+      await openAndSave(tester);
+      saving.complete(left(Exception('네트워크 오류')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('오류'), findsOneWidget);
+      await tester.tap(find.text('확인'));
+      await tester.pumpAndSettle();
+      expect(find.text('오류'), findsNothing);
+      expect(find.text('닉네임 변경'), findsOneWidget);
+    });
+
+    testWidgets('저장하는 동안 화면을 떠났어도 알린다', (tester) async {
+      await openAndSave(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('닉네임 변경'), findsNothing);
+
+      saving.complete(left(Exception('네트워크 오류')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('오류'), findsOneWidget);
+    });
   });
 
   testWidgets('승인 대기 점포 행은 탭해도 상세 화면을 열지 않는다', (tester) async {

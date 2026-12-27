@@ -25,12 +25,16 @@ class NicknameFormScreen extends ConsumerStatefulWidget {
   /// 완료 버튼 눌렀을 때 실행될 콜백 (입력된 닉네임을 전달)
   final Future<void> Function(String nickname) onComplete;
 
+  /// 저장하는 중인지. 완료 버튼을 끈다
+  final bool isSaving;
+
   const NicknameFormScreen({
     super.key,
     this.initialNickname,
     this.title = '닉네임 변경',
     this.submitLabel = '완료',
     required this.onComplete,
+    this.isSaving = false,
   });
 
   @override
@@ -79,7 +83,7 @@ class _NicknameFormScreenState extends ConsumerState<NicknameFormScreen> {
         actions: [
           AppBarActionButton(
             label: widget.submitLabel,
-            onPressed: state.isValid
+            onPressed: state.isValid && !widget.isSaving
                 ? () => widget.onComplete(state.nickname)
                 : null,
           ),

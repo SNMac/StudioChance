@@ -61,7 +61,7 @@ final class InviteCodeControllerProvider
 }
 
 String _$inviteCodeControllerHash() =>
-    r'c2f948df3575dd46c3b281e47a60320828773469';
+    r'822066cd2fd0277e8c17cc9deb922974b6363194';
 
 /// 관리자의 초대 코드 발급 액션을 UseCase에 위임한다.
 ///

@@ -9,20 +9,14 @@ part of 'consent_controller.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// 스크린샷 전송 동의와 사용 데이터 수집 동의의 저장·철회를 UseCase에 위임한다 (ADR-0010)
-///
-/// autoDispose라 저장하는 동안 구독하는 곳이 있어야 한다. 화면은 [state]를 watch하거나 listen한다.
 
 @ProviderFor(ConsentController)
 final consentControllerProvider = ConsentControllerProvider._();
 
 /// 스크린샷 전송 동의와 사용 데이터 수집 동의의 저장·철회를 UseCase에 위임한다 (ADR-0010)
-///
-/// autoDispose라 저장하는 동안 구독하는 곳이 있어야 한다. 화면은 [state]를 watch하거나 listen한다.
 final class ConsentControllerProvider
     extends $AsyncNotifierProvider<ConsentController, void> {
   /// 스크린샷 전송 동의와 사용 데이터 수집 동의의 저장·철회를 UseCase에 위임한다 (ADR-0010)
-  ///
-  /// autoDispose라 저장하는 동안 구독하는 곳이 있어야 한다. 화면은 [state]를 watch하거나 listen한다.
   ConsentControllerProvider._()
     : super(
         from: null,
@@ -42,11 +36,9 @@ final class ConsentControllerProvider
   ConsentController create() => ConsentController();
 }
 
-String _$consentControllerHash() => r'46c1877a935b3be130e1cc79c1ff6f8db4a0c8a9';
+String _$consentControllerHash() => r'af16fca6682dbf0352e9e09be4b76da7bb958314';
 
 /// 스크린샷 전송 동의와 사용 데이터 수집 동의의 저장·철회를 UseCase에 위임한다 (ADR-0010)
-///
-/// autoDispose라 저장하는 동안 구독하는 곳이 있어야 한다. 화면은 [state]를 watch하거나 listen한다.
 
 abstract class _$ConsentController extends $AsyncNotifier<void> {
   FutureOr<void> build();

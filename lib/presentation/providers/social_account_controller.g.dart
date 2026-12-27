@@ -107,7 +107,7 @@ final class SocialAccountControllerProvider
 }
 
 String _$socialAccountControllerHash() =>
-    r'7fd213ddfefcfb2abee87858bad3e95dc87afe25';
+    r'0d5bfda92d548f2dddcc924425ed5618b3fab041';
 
 /// 소셜 계정 연동·해제를 UseCase에 위임한다. (CLAUDE.md "Presentation → Domain 접근 규칙")
 ///

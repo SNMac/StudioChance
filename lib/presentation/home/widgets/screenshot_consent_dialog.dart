@@ -50,7 +50,7 @@ Future<bool> ensureScreenshotConsent(
   );
   if (!isAgreed || !context.mounted) return false;
 
-  // 컨트롤러가 autoDispose라 저장이 끝날 때까지 구독해 둔다
+  // 저장하지 못하면 알린다
   final subscription = ref.listenManual(consentControllerProvider, (_, next) {
     next.whenOrNull(
       error: (e, _) {

@@ -15,12 +15,14 @@ import 'package:studio_chance/presentation/commons/widgets/error_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_caption.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_navigation_button.dart';
+import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/my_page/widgets/app_info_section.dart';
 import 'package:studio_chance/presentation/my_page/widgets/pending_member_badge.dart';
 import 'package:studio_chance/presentation/my_page/widgets/row_text_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/store_color_dot.dart';
+import 'package:studio_chance/presentation/onboarding/controllers/onboarding_nickname_controller.dart';
 import 'package:studio_chance/presentation/providers/account_deletion_controller.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/consent_controller.dart';
@@ -45,8 +47,11 @@ class MyPageScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider).asData?.value;
+    final isWorking = ref.watch(
+      storeMembershipControllerProvider.select((s) => s.isLoading),
+    );
 
-    // 마이페이지와 그 아래 화면(계정·계정 삭제·개인정보 설정·점포 상세·위임·내 설정, 승인 대기 모달)의 실패를 여기서
+    // 마이페이지와 그 아래 화면(계정·닉네임·계정 삭제·개인정보 설정·점포 상세·위임·내 설정, 승인 대기 모달)의 실패를 여기서
     // 한 번만 알린다. 마이페이지는 /my-page 아래 화면이 열려 있는 동안 그 뒤에서 계속
     // mounted 상태라, 아래 화면도 같은 컨트롤러를 들으면 다이얼로그가 두 번 뜬다.
     // 모달은 사용자가 먼저 닫아 버릴 수 있어 모달 쪽 리스너는 결과를 놓칠 수 있다.
@@ -58,6 +63,7 @@ class MyPageScreen extends ConsumerWidget {
       pendingMemberControllerProvider,
       inviteCodeControllerProvider,
       consentControllerProvider,
+      onboardingNicknameControllerProvider,
     ]) {
       ref.listen(provider, (_, next) {
         next.whenOrNull(error: (e, _) => showErrorDialog(context, e));
@@ -73,53 +79,62 @@ class MyPageScreen extends ConsumerWidget {
       );
     });
 
-    return Scaffold(
-      backgroundColor: context.systemGroupedBackground,
-      // 앱바를 두지 않는다 — 위치는 하단 탭바가 보여주고, 맨 위 프로필 카드가
-      // 머리글 역할을 한다 (홈 화면도 제목 없이 시작한다)
-      bottomNavigationBar: const HomeTabBar(),
-      body: SingleChildScrollView(
-        child: SafeAreaWithPadding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: 16,
-            vertical: 16,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 24,
-            children: [
-              _ProfileHeader(
-                user: user,
-                onPressed: () => context.push(SCRoute.account.fullPath),
+    return Stack(
+      children: [
+        Scaffold(
+          backgroundColor: context.systemGroupedBackground,
+          // 앱바를 두지 않는다 — 위치는 하단 탭바가 보여주고, 맨 위 프로필 카드가
+          // 머리글 역할을 한다 (홈 화면도 제목 없이 시작한다)
+          bottomNavigationBar: const HomeTabBar(),
+          body: SingleChildScrollView(
+            child: SafeAreaWithPadding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 16,
+                vertical: 16,
               ),
-
-              GroupedFormContainer(
-                header: const GroupedFormCaption.header('내 점포'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 24,
                 children: [
-                  for (final info in user?.storeInfos ?? <UserStoreInfo>[])
-                    info.isPending
-                        ? _PendingStoreRow(
-                            info: info,
-                            onCancel: () =>
-                                _confirmCancelJoinRequest(context, ref, info),
-                          )
-                        : _StoreRow(
-                            info: info,
-                            onPressed: () =>
-                                context.push(storeDetailLocation(info.id)),
-                          ),
-                  TitleNavigationButton(
-                    title: '점포 추가',
-                    onPressed: () => SCRoute.role.pushChild(context),
+                  _ProfileHeader(
+                    user: user,
+                    onPressed: () => context.push(SCRoute.account.fullPath),
                   ),
+
+                  GroupedFormContainer(
+                    header: const GroupedFormCaption.header('내 점포'),
+                    children: [
+                      for (final info in user?.storeInfos ?? <UserStoreInfo>[])
+                        info.isPending
+                            ? _PendingStoreRow(
+                                info: info,
+                                onCancel: () => _confirmCancelJoinRequest(
+                                  context,
+                                  ref,
+                                  info,
+                                ),
+                              )
+                            : _StoreRow(
+                                info: info,
+                                onPressed: () =>
+                                    context.push(storeDetailLocation(info.id)),
+                              ),
+                      TitleNavigationButton(
+                        title: '점포 추가',
+                        onPressed: () => SCRoute.role.pushChild(context),
+                      ),
+                    ],
+                  ),
+
+                  const AppInfoSection(),
                 ],
               ),
-
-              const AppInfoSection(),
-            ],
+            ),
           ),
         ),
-      ),
+        // 신청 취소를 처리하는 동안 (점포 상세의 액션은 그 화면이 따로 보여준다)
+        LoadingOverlay(isLoading: isWorking),
+      ],
     );
   }
 
@@ -285,11 +300,9 @@ class MyPageNicknameScreen extends ConsumerWidget {
     return NicknameSaveScreen(
       initialNickname: user?.nickname,
       title: '닉네임 변경',
-      onError: (error) => showErrorDialog(context, error),
-      onSaved: () {
-        ref.invalidate(currentUserProvider);
-        if (context.mounted) context.pop();
-      },
+      refreshCurrentUser: true,
+      // 저장 실패는 뒤에 있는 마이페이지가 알린다. 저장하는 동안 이 화면을 떠났을 수 있다
+      onSaved: () => context.pop(),
     );
   }
 }

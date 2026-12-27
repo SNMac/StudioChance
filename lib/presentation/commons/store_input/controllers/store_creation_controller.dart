@@ -65,9 +65,13 @@ class StoreCreationController extends _$StoreCreationController
 
   @override
   Future<bool> submit() async {
+    if (state.status.isLoading) return false;
+
     final data = getFormData();
     if (data == null) return false;
 
+    // 저장하는 동안 알림을 눌러 화면을 떠나도 끝까지 처리한다
+    final link = ref.keepAlive();
     state = state.copyWith(status: const AsyncLoading());
 
     try {
@@ -94,6 +98,8 @@ class StoreCreationController extends _$StoreCreationController
     } catch (e, st) {
       state = state.copyWith(status: AsyncError(e, st));
       return false;
+    } finally {
+      link.close();
     }
   }
 }

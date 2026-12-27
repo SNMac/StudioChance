@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_caption.dart';
@@ -129,7 +130,9 @@ class DelegateAdminScreen extends ConsumerWidget {
               uid: target.user.id,
               previousAdminRole: myNewRole,
             );
-        if (succeeded && context.mounted) context.pop();
+        if (succeeded && context.mounted && context.isCurrentScreen) {
+          context.pop();
+        }
       },
     );
   }

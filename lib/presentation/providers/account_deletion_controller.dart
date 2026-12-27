@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/domain/use_cases/auth_use_case_provider.dart';
+import 'package:studio_chance/presentation/providers/action_runner.dart';
 
 part 'account_deletion_controller.g.dart';
 
@@ -14,7 +15,8 @@ part 'account_deletion_controller.g.dart';
 /// 그 사이 멤버가 늘었으면 [delete]가 `StoreAdminHandoverRequiredException`으로
 /// 실패하며, 이때는 재인증 창이 뜨기 전에 막힌다.
 @riverpod
-class AccountDeletionController extends _$AccountDeletionController {
+class AccountDeletionController extends _$AccountDeletionController
+    with ActionRunner {
   final _logger = Logger();
 
   @override
@@ -37,15 +39,6 @@ class AccountDeletionController extends _$AccountDeletionController {
     }, (stores) => stores);
   }
 
-  Future<void> delete() async {
-    state = const AsyncLoading();
-
-    final result = await ref.read(authUseCaseProvider).delete();
-    final stackTrace = StackTrace.current;
-
-    result.fold((e) {
-      _logger.e('계정 삭제 실패', error: e);
-      state = AsyncError(e, stackTrace);
-    }, (_) => state = const AsyncData(null));
-  }
+  Future<bool> delete() =>
+      runAction('계정 삭제', () => ref.read(authUseCaseProvider).delete());
 }

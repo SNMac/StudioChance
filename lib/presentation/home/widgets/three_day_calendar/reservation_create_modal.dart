@@ -13,6 +13,7 @@ import 'package:studio_chance/common/enums/reservation_platform.dart';
 import 'package:studio_chance/common/enums/reservation_status.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/extensions/phone_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/store_color_extensions.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
@@ -89,8 +90,9 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
   bool _isStartPickerOpen = false;
   bool _isEndPickerOpen = false;
 
-  /// 저장 결과를 기다리는 중인지. 그동안 입력과 닫기를 막는다
-  bool _isSaving = false;
+  /// 이미지를 확정한 뒤 분석을 시작하기 전까지 공간 옵션을 조회하는 중인지.
+  /// 분석 상태는 아직 로딩이 아니라서 따로 기억해 자동 입력 버튼을 끈다
+  bool _isPreparingOcr = false;
 
   // ── 텍스트 컨트롤러 ──────────────────────────────────────────────────────
   late final TextEditingController _nameController;
@@ -442,15 +444,9 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
       totalPrice: calculatedPrice + priceAdjustment,
       spaceOptionId: _spaceOptionId,
     );
-    setState(() => _isSaving = true);
     final succeeded = await widget.onSaved(newReservation);
-    if (!mounted) return;
-    if (succeeded) {
-      Navigator.pop(context);
-    } else {
-      // 오프라인 등으로 실패하면 입력한 내용을 잃지 않도록 모달을 열어 둔다
-      setState(() => _isSaving = false);
-    }
+    // 오프라인 등으로 실패하면 입력한 내용을 잃지 않도록 모달을 열어 둔다
+    if (succeeded && mounted && context.isCurrentScreen) Navigator.pop(context);
   }
 
   void _onAllDayChanged(bool value) {
@@ -484,6 +480,10 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
       holidayCalendarControllerProvider.select((s) => s.calendar),
       (_, _) => _recalculatePrice(),
     );
+    final isSaving = ref.watch(
+      homeReservationActionsControllerProvider.select((s) => s.isLoading),
+    );
+    final isReadingScreenshot = _watchIsReadingScreenshot();
     final isSavingConsent = ref.watch(
       consentControllerProvider.select((s) => s.isLoading),
     );
@@ -515,7 +515,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
     final textTheme = Theme.of(context).textTheme;
 
     return PopScope(
-      canPop: !_isSaving,
+      canPop: !isSaving,
       child: SizedBox(
         height: widget.maxAvailableHeight,
         child: Material(
@@ -541,7 +541,9 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
                     actions: [
                       AppBarActionButton(
                         label: '저장',
-                        onPressed: _isValid ? _onSavePressed : null,
+                        onPressed: _isValid && !isReadingScreenshot
+                            ? _onSavePressed
+                            : null,
                       ),
                     ],
                   ),
@@ -556,7 +558,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
                 ],
               ),
               LoadingOverlay(
-                isLoading: showStoreEditOverlay || _isSaving || isSavingConsent,
+                isLoading: showStoreEditOverlay || isSaving || isSavingConsent,
               ),
             ],
           ),
@@ -587,7 +589,22 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
     );
   }
 
+  /// 스크린샷 자동 입력을 준비하거나 분석하는 중인지. 저장·삭제하는 도중에 동의 창이나 결과 알림이
+  /// 예약 창 위에 뜨면 예약 창 대신 그 창이 닫히므로, 그동안 저장·삭제를 막는다
+  bool _watchIsReadingScreenshot() =>
+      ref.watch(reservationOcrControllerProvider.select((s) => s.isLoading)) ||
+      _isPreparingOcr;
+
   Future<void> _handleOcrButtonTap() async {
+    setState(() => _isPreparingOcr = true);
+    try {
+      await _startOcr();
+    } finally {
+      if (mounted) setState(() => _isPreparingOcr = false);
+    }
+  }
+
+  Future<void> _startOcr() async {
     if (!await ensureScreenshotConsent(context, ref) || !mounted) return;
 
     final bytes = await ref
@@ -648,6 +665,8 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
               onConfirmAfterPop: () =>
                   ref.read(reservationOcrControllerProvider.notifier).cancel(),
             )
+          : _isPreparingOcr
+          ? null
           : _handleOcrButtonTap,
     );
   }

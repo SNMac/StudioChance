@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -223,6 +225,30 @@ void main() {
     expect(find.text('마이페이지'), findsWidgets);
   });
 
+  testWidgets('점포에서 나가는 동안 화면을 떠나도 오류 없이 마치고 마이페이지에 머문다', (tester) async {
+    final harness = await pumpDetail(tester, myRole: UserRole.staff);
+    final leaving = Completer<Either<Exception, void>>();
+    when(() => harness.storeUseCase.leaveStore(any()))
+        .thenAnswer((_) => leaving.future);
+    await tester.tap(find.text('점포 나가기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('나가기'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    // 닫히는 애니메이션이 끝나기 전에 처리가 끝난다
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 50));
+    harness.user = fakeUser.copyWith(storeInfos: []);
+    leaving.complete(right(null));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('점포 추가'), findsOneWidget);
+    // 사용자 정보를 다시 읽어 나간 점포가 목록에서 빠진다
+    expect(find.text(fakeUser.storeInfos.first.name), findsNothing);
+  });
+
   testWidgets('점포를 삭제하면 마이페이지로 돌아가고, 행에 남은 기간이 보인다', (tester) async {
     final harness = await pumpDetail(tester, myRole: UserRole.admin);
     when(() => harness.storeUseCase.softDeleteStore(any()))
@@ -368,6 +394,33 @@ void main() {
       expect(find.text('점포 나가기'), findsOneWidget);
     });
 
+    // 색상 화면은 고르면 바로 닫혀, 저장 중에 다시 고른 색은 저장되지 않아도 알 수 없다
+    testWidgets('점포 색상을 저장하는 동안에는 색상 화면을 다시 열 수 없다', (tester) async {
+      final harness = await pumpDetail(tester, myRole: UserRole.staff);
+      final saving = Completer<Either<Exception, void>>();
+      when(
+        () => harness.userUseCase.updateStoreInfo(
+          uid: any(named: 'uid'),
+          storeId: any(named: 'storeId'),
+          color: any(named: 'color'),
+        ),
+      ).thenAnswer((_) => saving.future);
+      await tester.tap(find.text('점포 색상'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('파란색'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('점포 색상'));
+      await tester.pumpAndSettle();
+      expect(find.text('색상 선택'), findsNothing);
+      saving.complete(right(null));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('점포 색상'));
+      await tester.pumpAndSettle();
+      expect(find.text('색상 선택'), findsOneWidget);
+    });
+
     testWidgets('점포 메모는 완료를 눌러야 저장한다', (tester) async {
       final harness = await pumpDetail(tester, myRole: UserRole.staff);
       when(
@@ -403,6 +456,39 @@ void main() {
       ).called(1);
       expect(find.text('점포 나가기'), findsOneWidget);
     });
+
+    for (final row in ['점포 별명', '점포 메모']) {
+      testWidgets('$row 저장 중 뒤로 가는 도중에 저장이 끝나도 상세 화면은 닫히지 않는다', (tester) async {
+        final harness = await pumpDetail(tester, myRole: UserRole.staff);
+        final saving = Completer<Either<Exception, void>>();
+        when(
+          () => harness.userUseCase.updateStoreAlias(
+            uid: any(named: 'uid'),
+            storeId: any(named: 'storeId'),
+            alias: any(named: 'alias'),
+          ),
+        ).thenAnswer((_) => saving.future);
+        when(
+          () => harness.userUseCase.updateStoreInfo(
+            uid: any(named: 'uid'),
+            storeId: any(named: 'storeId'),
+            memo: any(named: 'memo'),
+          ),
+        ).thenAnswer((_) => saving.future);
+        await tester.tap(find.text(row));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), '본점');
+        await tester.tap(find.text('완료'));
+        await tester.pump();
+
+        await tester.binding.handlePopRoute();
+        await tester.pump(const Duration(milliseconds: 50));
+        saving.complete(right(null));
+        await tester.pumpAndSettle();
+
+        expect(find.text('점포 나가기'), findsOneWidget);
+      });
+    }
 
     testWidgets('삭제 예정 점포에서도 점포 별명을 고칠 수 있다', (tester) async {
       final harness = await pumpDetail(

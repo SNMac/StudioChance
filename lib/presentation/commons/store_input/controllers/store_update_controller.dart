@@ -78,9 +78,13 @@ class StoreUpdateController extends _$StoreUpdateController
 
   @override
   Future<bool> submit() async {
+    if (state.status.isLoading) return false;
+
     final data = getFormData();
     if (data == null) return false;
 
+    // 저장하는 동안 알림을 눌러 화면을 떠나도 끝까지 처리한다
+    final link = ref.keepAlive();
     state = state.copyWith(status: const AsyncLoading());
 
     try {
@@ -107,6 +111,8 @@ class StoreUpdateController extends _$StoreUpdateController
     } catch (e, st) {
       state = state.copyWith(status: AsyncError(e, st));
       return false;
+    } finally {
+      link.close();
     }
   }
 
@@ -118,6 +124,7 @@ class StoreUpdateController extends _$StoreUpdateController
     final result = await ref
         .read(storeUseCaseProvider)
         .getStoreForEdit(_original.id);
+    if (!ref.mounted) return;
     final stackTrace = StackTrace.current;
     result.fold(
       (exception) =>

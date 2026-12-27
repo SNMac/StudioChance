@@ -12,6 +12,7 @@ import 'package:studio_chance/domain/use_cases/reservation_use_case_provider.dar
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_create_modal.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_detail_modal.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
+import 'package:studio_chance/presentation/providers/home_reservation_actions_controller.dart';
 
 import '../../../helpers/fake_entities.dart';
 import '../../../helpers/mocks.dart';
@@ -19,11 +20,19 @@ import '../../../helpers/mocks.dart';
 /// 예약 모달이 저장·삭제 결과를 기다렸다가 닫히는지 확인한다.
 /// 오프라인에서는 저장할 수 없으므로 실패해도 입력한 내용이 남아야 한다.
 void main() {
+  /// 서버가 저장·삭제를 받아들였는지
   late Completer<bool> result;
+  late MockReservationUseCase reservationUseCase;
+
+  setUpAll(() => registerFallbackValue(FakeReservation()));
 
   Future<void> openModal(
     WidgetTester tester,
-    void Function(BuildContext context) open,
+    void Function(
+      BuildContext context,
+      HomeReservationActionsController actions,
+    )
+    open,
   ) async {
     // setUp에서 만들면 테스트의 가짜 시계 밖에서 완료되어 화면이 바뀌지 않는다
     result = Completer<bool>();
@@ -34,7 +43,7 @@ void main() {
     final holidayUseCase = MockHolidayUseCase();
     when(() => holidayUseCase.getHolidayCalendar(years: any(named: 'years')))
         .thenAnswer((_) async => right(const HolidayCalendar()));
-    final reservationUseCase = MockReservationUseCase();
+    reservationUseCase = MockReservationUseCase();
     when(
       () => reservationUseCase.getReservationCountByCustomer(
         storeId: any(named: 'storeId'),
@@ -42,6 +51,26 @@ void main() {
         customerPhone: any(named: 'customerPhone'),
       ),
     ).thenAnswer((_) async => right(1));
+    Future<Either<Exception, T>> respond<T>(T value) async =>
+        await result.future ? right(value) : left(Exception('저장 실패'));
+    when(
+      () => reservationUseCase.createReservation(
+        reservation: any(named: 'reservation'),
+      ),
+    ).thenAnswer((_) => respond(fakeReservation));
+    when(
+      () => reservationUseCase.updateReservation(
+        reservation: any(named: 'reservation'),
+        fromStoreId: any(named: 'fromStoreId'),
+        applyCurrentPrice: any(named: 'applyCurrentPrice'),
+      ),
+    ).thenAnswer((_) => respond<void>(null));
+    when(
+      () => reservationUseCase.deleteReservation(
+        storeId: any(named: 'storeId'),
+        reservationId: any(named: 'reservationId'),
+      ),
+    ).thenAnswer((_) => respond<void>(null));
 
     await tester.pumpWidget(
       ProviderScope(
@@ -57,8 +86,13 @@ void main() {
           home: Consumer(
             builder: (context, ref, _) {
               ref.watch(currentUserProvider);
+              // 홈 화면처럼 모달 뒤에서 계속 듣는다
+              ref.listen(homeReservationActionsControllerProvider, (_, _) {});
               return TextButton(
-                onPressed: () => open(context),
+                onPressed: () => open(
+                  context,
+                  ref.read(homeReservationActionsControllerProvider.notifier),
+                ),
                 child: const Text('열기'),
               );
             },
@@ -75,11 +109,11 @@ void main() {
     Future<void> openAndSave(WidgetTester tester) async {
       await openModal(
         tester,
-        (context) => showReservationCreateModal(
+        (context, actions) => showReservationCreateModal(
           context,
           fakeReservation,
           initialSpaceOptions: fakeStore.spaceOptions,
-          onSaved: (_) => result.future,
+          onSaved: actions.createReservation,
         ),
       );
       await tester.enterText(find.text('홍길동'), '김철수');
@@ -111,6 +145,34 @@ void main() {
       expect(find.text('예약 등록'), findsNothing);
     });
 
+    testWidgets('저장을 연달아 눌러도 한 번만 만들고, 끝날 때까지 닫히지 않는다', (tester) async {
+      await openModal(
+        tester,
+        (context, actions) => showReservationCreateModal(
+          context,
+          fakeReservation,
+          initialSpaceOptions: fakeStore.spaceOptions,
+          onSaved: actions.createReservation,
+        ),
+      );
+      await tester.tap(find.text('저장'));
+      await tester.tap(find.text('저장'));
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('예약 등록'), findsOneWidget);
+      result.complete(true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('예약 등록'), findsNothing);
+      verify(
+        () => reservationUseCase.createReservation(
+          reservation: any(named: 'reservation'),
+        ),
+      ).called(1);
+    });
+
     testWidgets('저장하는 동안에는 뒤로 가기로 닫히지 않는다', (tester) async {
       await openAndSave(tester);
       await tester.binding.handlePopRoute();
@@ -128,13 +190,18 @@ void main() {
     Future<void> openForEdit(WidgetTester tester) async {
       await openModal(
         tester,
-        (context) => showReservationDetailModal(
+        (context, actions) => showReservationDetailModal(
           context,
           fakeReservation,
           initialSpaceOptions: fakeStore.spaceOptions,
-          onSaved: (_, {required fromStoreId, required applyCurrentPrice}) =>
-              result.future,
-          onDeleted: (_) => result.future,
+          onSaved:
+              (updated, {required fromStoreId, required applyCurrentPrice}) =>
+                  actions.updateReservation(
+                    updated,
+                    fromStoreId: fromStoreId,
+                    applyCurrentPrice: applyCurrentPrice,
+                  ),
+          onDeleted: actions.deleteReservation,
         ),
       );
       await tester.tap(find.text('편집'));

@@ -46,7 +46,7 @@ final class MyStoreSettingsControllerProvider
 }
 
 String _$myStoreSettingsControllerHash() =>
-    r'55bb9b4dc29629f2d70f9fe6ff3fb3bf31a0d115';
+    r'11169cfca99a88b2dd701b3cbf55b97f4c612c0b';
 
 /// 점포 상세 '내 설정'의 점포 별명·점포 색상·점포 메모 저장을 UseCase에 위임한다.
 ///

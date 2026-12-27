@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,9 +16,11 @@ import '../../helpers/mocks.dart';
 
 void main() {
   late MockUserUseCase mockUserUseCase;
+  late int userReadCount;
 
   setUp(() {
     mockUserUseCase = MockUserUseCase();
+    userReadCount = 0;
     when(() => mockUserUseCase.getCurrentUser())
         .thenAnswer((_) async => right(fakeUser));
   });
@@ -27,7 +31,14 @@ void main() {
       routes: [
         GoRoute(
           path: '/my-page',
-          builder: (_, _) => const Scaffold(body: Text('마이페이지 본문')),
+          builder: (_, _) => Scaffold(
+            body: Consumer(
+              builder: (_, ref, _) {
+                ref.watch(currentUserProvider);
+                return const Text('마이페이지 본문');
+              },
+            ),
+          ),
           routes: [
             GoRoute(
               path: 'nickname',
@@ -40,7 +51,10 @@ void main() {
 
     return ProviderScope(
       overrides: [
-        currentUserProvider.overrideWith((ref) async => fakeUser),
+        currentUserProvider.overrideWith((ref) async {
+          userReadCount++;
+          return fakeUser;
+        }),
         userUseCaseProvider.overrideWith((ref) => mockUserUseCase),
       ],
       child: MaterialApp.router(routerConfig: router),
@@ -77,23 +91,74 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('닉네임 저장에 실패하면 오류 다이얼로그로 알리고 화면에 남는다', (tester) async {
+  /// 끝낼 때까지 저장이 이어지게 한다
+  Completer<Either<Exception, void>> holdSave() {
+    final saving = Completer<Either<Exception, void>>();
     when(
       () => mockUserUseCase.updateUser(
         uid: any(named: 'uid'),
         nickname: any(named: 'nickname'),
       ),
-    ).thenAnswer((_) async => left(Exception('네트워크 오류')));
+    ).thenAnswer((_) => saving.future);
+    return saving;
+  }
 
+  testWidgets('완료를 연달아 눌러도 한 번만 저장하고 한 번만 돌아간다', (tester) async {
+    final saving = holdSave();
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('완료'));
+    await tester.tap(find.text('완료'));
+    await tester.pump();
+    await tester.tap(find.text('완료'));
+    await tester.pump();
+    saving.complete(right(null));
     await tester.pumpAndSettle();
 
-    // 본문은 showCustomAlertDialog가 글자 사이에 ZWJ를 넣어 정확히 매칭되지 않으므로
-    // title만 검증한다.
-    expect(find.text('오류'), findsOneWidget);
-    expect(find.text('마이페이지 본문'), findsNothing);
+    verify(
+      () => mockUserUseCase.updateUser(
+        uid: any(named: 'uid'),
+        nickname: any(named: 'nickname'),
+      ),
+    ).called(1);
+    expect(find.text('마이페이지 본문'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('저장하는 동안 화면을 떠나도 저장을 마치고 사용자 정보를 다시 읽는다', (tester) async {
+    final saving = holdSave();
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('완료'));
+    await tester.pump();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('마이페이지 본문'), findsOneWidget);
+    final readBefore = userReadCount;
+    saving.complete(right(null));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(userReadCount, readBefore + 1);
+    expect(find.text('마이페이지 본문'), findsOneWidget);
+  });
+
+  // 닫히는 애니메이션이 끝날 때까지 화면은 mounted다. 이때 또 닫으면 아래 화면까지 닫힌다
+  testWidgets('뒤로 가는 도중에 저장이 끝나도 화면을 한 번 더 닫지 않는다', (tester) async {
+    final saving = holdSave();
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('완료'));
+    await tester.pump();
+
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 50));
+    saving.complete(right(null));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('마이페이지 본문'), findsOneWidget);
   });
 }

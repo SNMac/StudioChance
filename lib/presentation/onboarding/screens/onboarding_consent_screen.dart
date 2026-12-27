@@ -72,6 +72,10 @@ class _OnboardingConsentScreenState
     final isSaving = ref.watch(
       consentControllerProvider.select((s) => s.isLoading),
     );
+    final isSigningOut = ref.watch(
+      signOutControllerProvider.select((s) => s.isLoading),
+    );
+    final isWorking = isSaving || isSigningOut;
     for (final provider in [
       consentControllerProvider,
       signOutControllerProvider,
@@ -84,7 +88,7 @@ class _OnboardingConsentScreenState
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !isSaving) _confirmSignOut();
+        if (!didPop && !isWorking) _confirmSignOut();
       },
       // 저장하는 동안 로그아웃하면 로그인하지 않은 채 수집이 켜지므로 화면 전체를 막는다
       child: Stack(
@@ -123,7 +127,7 @@ class _OnboardingConsentScreenState
               ),
             ),
           ),
-          LoadingOverlay(isLoading: isSaving),
+          LoadingOverlay(isLoading: isWorking),
         ],
       ),
     );

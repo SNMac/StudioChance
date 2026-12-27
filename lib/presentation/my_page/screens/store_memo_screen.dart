@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_caption.dart';
@@ -48,7 +49,7 @@ class _StoreMemoScreenState extends ConsumerState<StoreMemoScreen> {
     final succeeded = await ref
         .read(myStoreSettingsControllerProvider.notifier)
         .updateMemo(storeId: widget.storeId, memo: _controller.text);
-    if (succeeded && mounted) context.pop();
+    if (succeeded && mounted && context.isCurrentScreen) context.pop();
   }
 
   @override

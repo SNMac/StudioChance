@@ -1,9 +1,9 @@
 import 'package:fpdart/fpdart.dart';
-import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/domain/use_cases/auth_use_case_provider.dart';
+import 'package:studio_chance/presentation/providers/action_runner.dart';
 
 part 'social_account_controller.g.dart';
 
@@ -20,9 +20,8 @@ List<SocialProvider> linkedProviders(Ref ref) =>
 ///
 /// 성공하면 true를 돌려준다. 실패는 [state]의 [AsyncError]를 마이페이지가 듣고 알린다.
 @riverpod
-class SocialAccountController extends _$SocialAccountController {
-  final _logger = Logger();
-
+class SocialAccountController extends _$SocialAccountController
+    with ActionRunner {
   @override
   FutureOr<void> build() {}
 
@@ -39,24 +38,12 @@ class SocialAccountController extends _$SocialAccountController {
   Future<bool> _run(
     String label,
     Future<Either<Exception, void>> Function() action,
-  ) async {
-    state = const AsyncLoading();
-
-    final result = await action();
-    final stackTrace = StackTrace.current;
-    // 실패해도 다시 읽는다. 해제는 서버의 최신 상태를 받은 뒤에 실패할 수 있다
-    ref.invalidate(linkedProvidersProvider);
-
-    return result.fold(
-      (e) {
-        _logger.e('$label 실패', error: e);
-        state = AsyncError(e, stackTrace);
-        return false;
-      },
-      (_) {
-        state = const AsyncData(null);
-        return true;
-      },
-    );
+  ) {
+    return runAction(label, () async {
+      final result = await action();
+      // 실패해도 다시 읽는다. 해제는 서버의 최신 상태를 받은 뒤에 실패할 수 있다
+      ref.invalidate(linkedProvidersProvider);
+      return result;
+    });
   }
 }

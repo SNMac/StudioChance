@@ -1,10 +1,10 @@
 import 'package:fpdart/fpdart.dart';
-import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
+import 'package:studio_chance/presentation/providers/action_runner.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
 
@@ -16,9 +16,8 @@ part 'store_membership_controller.g.dart';
 /// 각 액션은 성공하면 true를 돌려준다. 화면은 이 값으로 다음 이동을 정하고,
 /// 실패는 [state]의 [AsyncError]를 듣고 알린다.
 @riverpod
-class StoreMembershipController extends _$StoreMembershipController {
-  final _logger = Logger();
-
+class StoreMembershipController extends _$StoreMembershipController
+    with ActionRunner {
   @override
   FutureOr<void> build() {}
 
@@ -115,8 +114,6 @@ class StoreMembershipController extends _$StoreMembershipController {
     );
   }
 
-  /// 처리 중에는 [state]를 [AsyncLoading]으로 두어 화면이 같은 액션의 연타를 막게 한다.
-  ///
   /// [refreshCurrentUser]: 내 점포 목록·역할이 바뀌는 액션. 사용자 정보는 한 번만
   /// 읽어 두므로(currentUserProvider) 스스로 갱신되지 않는다
   Future<bool> _run(
@@ -124,27 +121,19 @@ class StoreMembershipController extends _$StoreMembershipController {
     String storeId,
     Future<Either<Exception, void>> Function() action, {
     bool refreshCurrentUser = false,
-  }) async {
-    state = const AsyncLoading();
-
-    final result = await action();
-    final stackTrace = StackTrace.current;
-
-    return result.fold(
-      (e) {
-        _logger.e('$label 실패', error: e);
-        state = AsyncError(e, stackTrace);
+  }) {
+    return runAction(
+      label,
+      action,
+      onSuccess: () {
+        ref.invalidate(storeDetailProvider(storeId));
+        if (refreshCurrentUser) ref.invalidate(currentUserProvider);
+      },
+      onFailure: (e) {
         // 화면의 명단이 낡았을 때도 거부된다 (이미 나가거나 신청을 취소한 사람)
         if (e is StorePermissionDeniedException) {
           ref.invalidate(storeDetailProvider(storeId));
         }
-        return false;
-      },
-      (_) {
-        state = const AsyncData(null);
-        ref.invalidate(storeDetailProvider(storeId));
-        if (refreshCurrentUser) ref.invalidate(currentUserProvider);
-        return true;
       },
     );
   }

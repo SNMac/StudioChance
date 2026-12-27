@@ -5,12 +5,14 @@ import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/use_cases/reservation_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
+import 'package:studio_chance/presentation/providers/action_runner.dart';
 
 part 'home_reservation_actions_controller.g.dart';
 
 @riverpod
 class HomeReservationActionsController
-    extends _$HomeReservationActionsController {
+    extends _$HomeReservationActionsController
+    with ActionRunner {
   final _logger = Logger();
 
   @override
@@ -23,32 +25,26 @@ class HomeReservationActionsController
     Reservation reservation, {
     String? fromStoreId,
     bool applyCurrentPrice = false,
-  }) async {
-    final result = await ref
-        .read(reservationUseCaseProvider)
-        .updateReservation(
-          reservation: reservation,
-          fromStoreId: fromStoreId,
-          applyCurrentPrice: applyCurrentPrice,
-        );
-    final stackTrace = StackTrace.current;
-    return result.fold((e) {
-      _logger.e('예약 수정 실패', error: e);
-      state = AsyncError(e, stackTrace);
-      return false;
-    }, (_) => true);
+  }) {
+    return runAction(
+      '예약 수정',
+      () => ref
+          .read(reservationUseCaseProvider)
+          .updateReservation(
+            reservation: reservation,
+            fromStoreId: fromStoreId,
+            applyCurrentPrice: applyCurrentPrice,
+          ),
+    );
   }
 
-  Future<bool> createReservation(Reservation reservation) async {
-    final result = await ref
-        .read(reservationUseCaseProvider)
-        .createReservation(reservation: reservation);
-    final stackTrace = StackTrace.current;
-    return result.fold((e) {
-      _logger.e('예약 생성 실패', error: e);
-      state = AsyncError(e, stackTrace);
-      return false;
-    }, (_) => true);
+  Future<bool> createReservation(Reservation reservation) {
+    return runAction(
+      '예약 생성',
+      () => ref
+          .read(reservationUseCaseProvider)
+          .createReservation(reservation: reservation),
+    );
   }
 
   /// 점포의 공간 옵션 목록 조회 (요금 자동 계산용).
@@ -62,19 +58,16 @@ class HomeReservationActionsController
     }, (spaces) => spaces);
   }
 
-  Future<bool> deleteReservation(Reservation reservation) async {
-    final result = await ref
-        .read(reservationUseCaseProvider)
-        .deleteReservation(
-          storeId: reservation.storeSummary.id,
-          reservationId: reservation.id,
-        );
-    final stackTrace = StackTrace.current;
-    return result.fold((e) {
-      _logger.e('예약 삭제 실패', error: e);
-      state = AsyncError(e, stackTrace);
-      return false;
-    }, (_) => true);
+  Future<bool> deleteReservation(Reservation reservation) {
+    return runAction(
+      '예약 삭제',
+      () => ref
+          .read(reservationUseCaseProvider)
+          .deleteReservation(
+            storeId: reservation.storeSummary.id,
+            reservationId: reservation.id,
+          ),
+    );
   }
 
   /// 동일 고객(예약자명 + 연락처)의 해당 점포 예약 수 조회.

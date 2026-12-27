@@ -35,7 +35,7 @@ final class OnboardingNicknameControllerProvider
 }
 
 String _$onboardingNicknameControllerHash() =>
-    r'88875fd45d13db13b477c91e411ca8020c7a13d2';
+    r'8ab14ae783a949f54a8d8dc40fb5bafda9b6878b';
 
 abstract class _$OnboardingNicknameController extends $AsyncNotifier<void> {
   FutureOr<void> build();

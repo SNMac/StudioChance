@@ -14,6 +14,7 @@ import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/address_formatter.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_controllerable.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
@@ -177,7 +178,7 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
 
   Future<void> _submit(StoreFormControllerable notifier) async {
     final succeeded = await notifier.submit();
-    if (!succeeded || !mounted) return;
+    if (!succeeded || !mounted || !context.isCurrentScreen) return;
 
     if (widget.storeToEdit == null) {
       _onCreated();
@@ -265,7 +266,7 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
+        if (didPop || isLoading) return;
 
         showCustomAlertDialog(
           context: context,

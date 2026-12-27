@@ -14,6 +14,7 @@ import 'package:studio_chance/domain/entities/store_summary.dart';
 import 'package:studio_chance/common/enums/payment_method.dart';
 import 'package:studio_chance/common/enums/reservation_platform.dart';
 import 'package:studio_chance/common/enums/reservation_status.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/store_input/store_edit_launcher.dart';
 import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart';
 import 'package:studio_chance/presentation/commons/widgets/store_deletion_notice.dart';
@@ -107,8 +108,9 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
   // ── 모드 상태 ─────────────────────────────────────────────────────────────
   bool _isEditing = false;
 
-  /// 저장·삭제 결과를 기다리는 중인지. 그동안 입력과 닫기를 막는다
-  bool _isSaving = false;
+  /// 이미지를 확정한 뒤 분석을 시작하기 전까지 공간 옵션을 조회하는 중인지.
+  /// 분석 상태는 아직 로딩이 아니라서 따로 기억해 자동 입력 버튼을 끈다
+  bool _isPreparingOcr = false;
 
   // ── 시트 애니메이션 ───────────────────────────────────────────────────────
   late final AnimationController _sheetController;
@@ -694,18 +696,13 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       spaceOptionId: _spaceOptionId,
       priceSetting: _effectivePriceSetting ?? _saved.priceSetting,
     );
-    setState(() => _isSaving = true);
     final succeeded = await widget.onSaved(
       updated,
       fromStoreId: _saved.storeSummary.id,
       applyCurrentPrice: _applyCurrentPrice,
     );
-    if (!mounted) return;
-    if (!succeeded) {
-      // 오프라인 등으로 실패하면 고친 내용을 잃지 않도록 편집 모드에 머문다
-      setState(() => _isSaving = false);
-      return;
-    }
+    // 오프라인 등으로 실패하면 고친 내용을 잃지 않도록 편집 모드에 머문다
+    if (!succeeded || !mounted) return;
 
     // 방문 횟수는 저장이 끝난 뒤 다시 센다 — 점포를 옮긴 경우 저장 전에는 새 점포에 문서가 없어 0이 된다
     _loadReservationCount(
@@ -716,7 +713,6 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     _applyCurrentPrice = false;
     _syncScrollPosition(toEdit: false);
     setState(() {
-      _isSaving = false;
       _isEditing = false;
       _isStartPickerOpen = false;
       _isEndPickerOpen = false;
@@ -748,14 +744,8 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
   }
 
   Future<void> _delete() async {
-    setState(() => _isSaving = true);
     final succeeded = await widget.onDeleted(_saved);
-    if (!mounted) return;
-    if (succeeded) {
-      _dismissModal();
-    } else {
-      setState(() => _isSaving = false);
-    }
+    if (succeeded && mounted && context.isCurrentScreen) _dismissModal();
   }
 
   void _onAllDayChanged(bool value) {
@@ -792,6 +782,10 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       holidayCalendarControllerProvider.select((s) => s.calendar),
       (_, _) => _recalculatePrice(),
     );
+    final isSaving = ref.watch(
+      homeReservationActionsControllerProvider.select((s) => s.isLoading),
+    );
+    final isReadingScreenshot = _watchIsReadingScreenshot();
     final isSavingConsent = ref.watch(
       consentControllerProvider.select((s) => s.isLoading),
     );
@@ -822,7 +816,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     });
 
     return PopScope(
-      canPop: !_isSaving,
+      canPop: !isSaving,
       child: AnimatedBuilder(
         animation: _sheetController,
         builder: (ctx, child) => SizedBox(
@@ -917,7 +911,9 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
                             if (_isEditing)
                               AppBarActionButton(
                                 label: '완료',
-                                onPressed: _isValid ? _onComplete : null,
+                                onPressed: _isValid && !isReadingScreenshot
+                                    ? _onComplete
+                                    : null,
                               )
                             else if (_canEdit)
                               AppBarActionButton(
@@ -952,7 +948,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
                 ],
               ),
               LoadingOverlay(
-                isLoading: showStoreEditOverlay || _isSaving || isSavingConsent,
+                isLoading: showStoreEditOverlay || isSaving || isSavingConsent,
               ),
             ],
           ),
@@ -1024,7 +1020,22 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
 
   // ── 편집 본문 ─────────────────────────────────────────────────────────────
 
+  /// 스크린샷 자동 입력을 준비하거나 분석하는 중인지. 저장·삭제하는 도중에 동의 창이나 결과 알림이
+  /// 예약 창 위에 뜨면 예약 창 대신 그 창이 닫히므로, 그동안 저장·삭제를 막는다
+  bool _watchIsReadingScreenshot() =>
+      ref.watch(reservationOcrControllerProvider.select((s) => s.isLoading)) ||
+      _isPreparingOcr;
+
   Future<void> _handleOcrButtonTap() async {
+    setState(() => _isPreparingOcr = true);
+    try {
+      await _startOcr();
+    } finally {
+      if (mounted) setState(() => _isPreparingOcr = false);
+    }
+  }
+
+  Future<void> _startOcr() async {
     if (!await ensureScreenshotConsent(context, ref) || !mounted) return;
 
     final bytes = await ref
@@ -1085,6 +1096,8 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
               onConfirmAfterPop: () =>
                   ref.read(reservationOcrControllerProvider.notifier).cancel(),
             )
+          : _isPreparingOcr
+          ? null
           : _handleOcrButtonTap,
     );
   }
@@ -1120,7 +1133,9 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
               TextActionButton(
                 title: '예약 삭제',
                 isDestructive: true,
-                onPressed: _onDeletePressed,
+                onPressed: _watchIsReadingScreenshot()
+                    ? null
+                    : _onDeletePressed,
               ),
             ],
           ),
