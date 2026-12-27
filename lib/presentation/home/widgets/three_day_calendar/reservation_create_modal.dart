@@ -31,8 +31,10 @@ import 'package:studio_chance/presentation/commons/widgets/input_form/title_text
 import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart';
 import 'package:studio_chance/presentation/commons/widgets/modal_grabber.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
+import 'package:studio_chance/presentation/home/widgets/screenshot_consent_dialog.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/holiday_price_note.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/price_breakdown_sheet.dart';
+import 'package:studio_chance/presentation/providers/consent_controller.dart';
 import 'package:studio_chance/presentation/providers/holiday_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_reservation_actions_controller.dart';
 import 'package:studio_chance/common/exceptions/app_exception.dart';
@@ -482,6 +484,9 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
       holidayCalendarControllerProvider.select((s) => s.calendar),
       (_, _) => _recalculatePrice(),
     );
+    final isSavingConsent = ref.watch(
+      consentControllerProvider.select((s) => s.isLoading),
+    );
     ref.listen(reservationOcrControllerProvider, (_, next) {
       next.whenOrNull(
         data: (result) {
@@ -550,7 +555,9 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
                   ),
                 ],
               ),
-              LoadingOverlay(isLoading: showStoreEditOverlay || _isSaving),
+              LoadingOverlay(
+                isLoading: showStoreEditOverlay || _isSaving || isSavingConsent,
+              ),
             ],
           ),
         ),
@@ -581,6 +588,8 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
   }
 
   Future<void> _handleOcrButtonTap() async {
+    if (!await ensureScreenshotConsent(context, ref) || !mounted) return;
+
     final bytes = await ref
         .read(reservationOcrControllerProvider.notifier)
         .pickForPreview();
