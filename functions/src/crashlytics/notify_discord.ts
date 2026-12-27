@@ -1,7 +1,10 @@
 import { logger } from 'firebase-functions/v2';
 import {
+  onNewAnrIssuePublished,
   onNewFatalIssuePublished,
   onNewNonfatalIssuePublished,
+  onRegressionAlertPublished,
+  onVelocityAlertPublished,
   type CrashlyticsEvent,
   type Issue,
 } from 'firebase-functions/v2/alerts/crashlytics';
@@ -84,12 +87,29 @@ async function notify(
 
 const options = { region: 'asia-northeast3', secrets: [DISCORD_WEBHOOK_URL] };
 
-/** 처음 보는 치명적 오류가 생기면 Discord로 알린다. */
+// 이름은 Firebase 콘솔의 알림 설정에 나오는 표현을 따른다
+
+/** 처음 보는 심각한 문제(크래시, 처리되지 않은 오류) */
 export const notifyNewFatalIssue = onNewFatalIssuePublished(options, (event) =>
-  notify('🚨 새 치명적 오류', event),
+  notify('🚨 새로운 심각한 문제', event),
 );
 
-/** 처음 보는 비치명적 오류가 생기면 Discord로 알린다. 인덱스가 없어 실패한 조회도 여기로 온다. */
+/** 처음 보는 심각하지 않은 문제. 인덱스가 없어 실패한 조회도 여기로 온다 */
 export const notifyNewNonfatalIssue = onNewNonfatalIssuePublished(options, (event) =>
-  notify('⚠️ 새 비치명적 오류', event),
+  notify('⚠️ 새로운 심각하지 않은 문제', event),
+);
+
+/** 처음 보는 ANR (Android) */
+export const notifyNewAnrIssue = onNewAnrIssuePublished(options, (event) =>
+  notify('⏳ 새로운 ANR', event),
+);
+
+/** 짧은 시간에 많은 사용자에게 발생한 문제. 기준은 콘솔의 알림 설정에서 정한다 */
+export const notifyVelocityAlert = onVelocityAlertPublished(options, (event) =>
+  notify('📈 발생 빈도가 높아진 문제', event),
+);
+
+/** 닫은 뒤에 다시 발생한 문제 */
+export const notifyRegression = onRegressionAlertPublished(options, (event) =>
+  notify('🔁 회귀된 문제', event),
 );

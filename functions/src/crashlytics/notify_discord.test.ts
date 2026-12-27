@@ -24,7 +24,7 @@ function discord(status = 200) {
 
 function post(send: ReturnType<typeof discord>['send'], overrides: Partial<typeof issue> = {}) {
   return postIssue({
-    label: '새 치명적 오류',
+    label: '새로운 심각한 문제',
     issue: { ...issue, ...overrides },
     appId: '1:123:android:abc',
     projectId: 'studio-chance',
@@ -42,7 +42,7 @@ test('오류 종류·플랫폼·버전·제목과 콘솔 링크를 보낸다', a
   assert.equal(
     sent[0].body.content,
     [
-      '새 치명적 오류 — Android 1.0.0 (3)',
+      '새로운 심각한 문제 — Android 1.0.0 (3)',
       '`package:studio_chance/a.dart - A.b`',
       '<https://console.firebase.google.com/v1/appid/project/studio-chance/crashlytics/app/1:123:android:abc/issues/issue-1>',
     ].join('\n'),

@@ -69,11 +69,12 @@
 
 ## Crashlytics 알림
 
-처음 보는 오류가 생기면 `notifyNewFatalIssue`(치명적)와 `notifyNewNonfatalIssue`(비치명적)가 Discord 채널에 알린다. 이미 알린 이슈가 다시 발생해도 알리지 않는다.
+`functions/src/crashlytics/`의 함수들이 새로운 심각한 문제, 새로운 심각하지 않은 문제, 새로운 ANR, 발생 빈도가 높아진 문제, 회귀된 문제를 Discord 채널에 알린다.
+이미 알린 문제는 닫은 뒤 다시 발생하거나(회귀) 빈도가 높아질 때만 또 알린다. dSYM 누락은 함수로 받을 수 없어 콘솔의 알림 설정에서 이메일로 받는다.
 
 - **준비**(dev·prod 각각, 최초 1회): 알림을 받을 채널에서 웹훅을 만들고 주소를 `firebase functions:secrets:set DISCORD_WEBHOOK_URL -P dev`에 붙여 넣는다.
   주소를 아는 사람은 누구나 채널에 글을 쓸 수 있으므로 저장소나 이슈에 적지 않는다
-- 채널을 옮기거나 주소가 새어 나갔으면 새 웹훅으로 같은 명령을 실행하고 두 함수를 다시 배포한다. 예전 웹훅은 Discord에서 지운다
+- 채널을 옮기거나 주소가 새어 나갔으면 새 웹훅으로 같은 명령을 실행하고 함수들을 다시 배포한다. 예전 웹훅은 Discord에서 지운다
 - 예외 메시지는 사용자 정보가 섞일 수 있어 보내지 않는다. 알림의 링크로 콘솔을 열어 본다
 - **알림이 오지 않으면** `firebase functions:log --only notifyNewNonfatalIssue -P dev`를 본다. `Discord HTTP 404`면 웹훅이 지워진 것이다
 
