@@ -36,6 +36,34 @@ jobs:
             exit 1
           fi
 
+      # 계층 간 import 방향. 거꾸로 import해도 컴파일되므로 분석과 테스트가 잡지 못한다.
+      # UseCase Provider는 DI 배선이라 data를 import한다 (D5)
+      - name: Check layer imports
+        run: |
+          # 폴더 이름이 바뀌면 grep이 아무것도 찾지 못해 통과하므로, 없으면 여기서 멈춘다
+          ls -d lib/{common,constants,data,domain,presentation,router} > /dev/null
+
+          failed=0
+          # check <import하면 안 되는 계층> <안내 문구> <grep에 넘길 폴더와 옵션...>
+          check() {
+            local layers=$1 message=$2
+            shift 2
+            if grep -rnE --include='*.dart' \
+              "^(import|export) ['\"](package:studio_chance/|(\.\./)+)($layers)/" "$@"; then
+              echo "::error::$message"
+              failed=1
+            fi
+          }
+          check "data" "presentation과 router는 data를 import하지 않는다. UseCase를 거친다" \
+            lib/presentation lib/router
+          check "data" "domain에서 data는 *_use_case_provider.dart만 import한다 (D5)" \
+            --exclude='*_use_case_provider.dart' lib/domain
+          check "presentation|router" "domain과 data는 presentation과 router를 import하지 않는다" \
+            lib/domain lib/data
+          check "data|domain|presentation|router" "common과 constants는 다른 계층을 import하지 않는다" \
+            lib/common lib/constants
+          exit "$failed"
+
       - name: Prepare Flutter
         uses: ./.github/actions/flutter-build-setup
 
