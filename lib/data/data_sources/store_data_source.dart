@@ -181,8 +181,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
       });
 
       return store;
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -198,8 +198,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         return StoreModel.fromJson(data);
       }
       return null;
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -247,8 +247,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           });
         }
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -267,8 +267,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           'updatedAt': FieldValue.serverTimestamp(),
         });
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -328,8 +328,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           });
         }
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -351,8 +351,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         if (e.code != 'permission-denied') rethrow;
         if (!await _deleteStoreInfoIfStoreGone(storeId, uid)) rethrow;
       }
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -394,8 +394,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           'updatedAt': FieldValue.serverTimestamp(),
         });
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -422,8 +422,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           'updatedAt': FieldValue.serverTimestamp(),
         });
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -487,8 +487,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           transaction.delete(_storeInfoRef(uid, storeId));
         }
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -525,8 +525,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           });
         }
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -551,8 +551,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           transaction.delete(_storeInfoRef(uid, storeId));
         }
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -609,8 +609,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         inviteCode: data['inviteCode'] as String,
         createdAt: dateTimeFromCallableMillis(data['createdAtMillis']),
       );
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -635,8 +635,8 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
       return InviteStorePreviewModel.fromJson(
         Map<String, dynamic>.from(data['store'] as Map),
       );
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 }

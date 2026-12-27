@@ -200,8 +200,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
       }, maxAttempts: serverWriteMaxAttempts);
 
       return reservation;
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -221,8 +221,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
         return ReservationModel.fromJson(data);
       }
       return null;
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -256,8 +256,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
         }).toList(),
         isFromCache: querySnapshot.metadata.isFromCache,
       );
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -282,8 +282,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
         data['id'] = doc.id;
         return ReservationModel.fromJson(data);
       }).toList();
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -331,8 +331,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
         }
         tx.update(docRef, updates);
       }, maxAttempts: serverWriteMaxAttempts);
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -365,8 +365,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
         tx.set(toRef, json);
         if (fromDoc.exists) tx.delete(fromRef);
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -382,8 +382,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
         }
         tx.delete(docRef);
       }, maxAttempts: serverWriteMaxAttempts);
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -400,8 +400,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
           .count()
           .get();
       return snapshot.count ?? 0;
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -422,8 +422,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
         count: snapshot.count ?? 0,
         totalPrice: snapshot.getSum('totalPrice')?.round() ?? 0,
       );
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 }

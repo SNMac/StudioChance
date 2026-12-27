@@ -53,7 +53,7 @@ void main() {
       test(name, () {
         final error = _firestoreError('failed-precondition');
 
-        create().handleFirestoreError(error);
+        create().handleFirestoreError(error, StackTrace.empty);
 
         // 인덱스를 만드는 링크가 원래 오류의 메시지에만 있다
         expect(recorded.single.error, same(error));
@@ -62,8 +62,10 @@ void main() {
   });
 
   test('공통 메서드가 아니라 실패한 조회에서 시작하는 스택을 남긴다', () {
-    reservationDataSource(record)
-        .handleFirestoreError(_firestoreError('failed-precondition'));
+    reservationDataSource(record).handleFirestoreError(
+      _firestoreError('failed-precondition'),
+      StackTrace.empty,
+    );
 
     final firstFrame = recorded.single.stackTrace.toString().split('\n').first;
     expect(firstFrame, contains('firestore_data_source_base_test.dart'));
@@ -73,16 +75,20 @@ void main() {
     final dataSource = reservationDataSource(record);
 
     for (final code in ['unavailable', 'permission-denied', 'aborted']) {
-      dataSource.handleFirestoreError(_firestoreError(code));
+      dataSource.handleFirestoreError(_firestoreError(code), StackTrace.empty);
     }
 
     expect(recorded, isEmpty);
   });
 
   test('기록이 실패해도 원래 오류를 그대로 알린다', () async {
-    final exception = reservationDataSource(
-      (_, _, _) async => throw Exception('Crashlytics 오류'),
-    ).handleFirestoreError(_firestoreError('failed-precondition'));
+    final exception =
+        reservationDataSource(
+          (_, _, _) async => throw Exception('Crashlytics 오류'),
+        ).handleFirestoreError(
+          _firestoreError('failed-precondition'),
+          StackTrace.empty,
+        );
     await pumpEventQueue();
 
     expect(exception, isA<ReservationTransactionException>());

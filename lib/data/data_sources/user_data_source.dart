@@ -164,8 +164,8 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
         'id': uid,
         'storeById': {for (final doc in storeInfos.docs) doc.id: doc.data()},
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -180,8 +180,8 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
         nickname: data['nickname'] as String?,
         isDeleted: data['deletedAt'] != null,
       );
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -190,8 +190,8 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
     try {
       final data = (await _storeInfosRef(uid).doc(storeId).get()).data();
       return data == null ? null : UserStoreInfoModel.fromJson(data);
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -207,8 +207,8 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
           'lastLoginAt': FieldValue.serverTimestamp(),
         });
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -219,8 +219,8 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
         _firestore,
         (tx) => tx.update(_userDocRef(uid), data),
       );
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -235,8 +235,8 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
         'lastLoginAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -262,8 +262,8 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
           'updatedAt': FieldValue.serverTimestamp(),
         }),
       );
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -276,8 +276,8 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
           _analyticsInstanceIdsField: FieldValue.arrayUnion([instanceId]),
         }),
       );
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -313,8 +313,8 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
           'updatedAt': FieldValue.serverTimestamp(),
         }),
       );
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -325,8 +325,8 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
         'uid': uid,
         'updatedAt': FieldValue.serverTimestamp(),
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -334,8 +334,8 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
   Future<void> deleteFcmInstallation(String fid) async {
     try {
       await _fcmInstallations.doc(fid).delete();
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 
@@ -364,8 +364,8 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
           tx.delete(installation.reference);
         }
       });
-    } catch (e) {
-      throw handleFirestoreError(e);
+    } catch (e, stackTrace) {
+      throw handleFirestoreError(e, stackTrace);
     }
   }
 }
