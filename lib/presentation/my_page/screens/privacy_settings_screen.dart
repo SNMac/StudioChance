@@ -23,7 +23,8 @@ class PrivacySettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
-  /// 이 화면에서 바꾼 값. 저장과 사용자 정보 갱신을 기다리지 않고 토글에 바로 보여준다
+  /// 이 화면에서 바꾼 값. 저장과 사용자 정보 갱신을 기다리지 않고 토글에 바로 보여준다.
+  /// 갱신되면 비운다 — 남겨 두면 그 뒤 다른 기기에서 바꾼 동의가 보이지 않는다
   final _changed = <ConsentType, bool>{};
 
   Future<void> _change(ConsentType type, bool isAgreed) async {
@@ -51,6 +52,13 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(currentUserProvider, (_, user) {
+      // 저장하는 동안 온 것은 저장하기 전의 값일 수 있다
+      if (user.isLoading || !user.hasValue) return;
+      if (ref.read(consentControllerProvider).isLoading) return;
+      setState(_changed.clear);
+    });
+
     return Scaffold(
       backgroundColor: context.systemGroupedBackground,
       appBar: const CustomAppBar(title: '개인정보 설정'),

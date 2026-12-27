@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
+import 'package:studio_chance/presentation/providers/consent_sync_controller.dart';
 import 'package:studio_chance/presentation/providers/notification_controller.dart';
 import 'package:studio_chance/presentation/providers/usage_data_collection_controller.dart';
 import 'package:studio_chance/router/app_router.dart';
@@ -22,6 +23,9 @@ class MyApp extends ConsumerWidget {
 
     // 사용 데이터 수집을 로그인한 계정의 동의에 맞춘다.
     ref.watch(usageDataCollectionControllerProvider);
+
+    // 다른 기기에서 바꾼 동의를 이 기기에도 바로 반영한다.
+    ref.watch(consentSyncControllerProvider);
 
     final TextTheme textTheme = TextTheme(
       headlineLarge: TextStyle(

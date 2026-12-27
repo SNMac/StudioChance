@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:studio_chance/my_app.dart';
+import 'package:studio_chance/presentation/providers/consent_sync_controller.dart';
 import 'package:studio_chance/presentation/providers/notification_controller.dart';
 import 'package:studio_chance/presentation/providers/usage_data_collection_controller.dart';
 import 'package:studio_chance/router/app_router.dart';
@@ -17,6 +18,12 @@ class _NoopNotificationController extends NotificationController {
 class _NoopUsageDataCollectionController extends UsageDataCollectionController {
   @override
   Future<void> build() async {}
+}
+
+/// Firebase가 필요한 사용자 정보를 읽지 않는다
+class _NoopConsentSyncController extends ConsentSyncController {
+  @override
+  void build() {}
 }
 
 void main() {
@@ -42,6 +49,9 @@ void main() {
           ),
           usageDataCollectionControllerProvider.overrideWith(
             _NoopUsageDataCollectionController.new,
+          ),
+          consentSyncControllerProvider.overrideWith(
+            _NoopConsentSyncController.new,
           ),
         ],
         child: const MyApp(),

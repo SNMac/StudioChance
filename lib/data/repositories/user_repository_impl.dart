@@ -7,6 +7,7 @@ import 'package:studio_chance/data/data_sources/auth_data_source.dart';
 import 'package:studio_chance/data/data_sources/user_data_source.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/models/user_store_info_model.dart';
+import 'package:studio_chance/domain/entities/account_consent.dart';
 import 'package:studio_chance/domain/entities/auth_info.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/common/enums/consent_type.dart';
@@ -127,6 +128,16 @@ class UserRepositoryImpl implements UserRepository {
       return left(toException(e));
     }
   }
+
+  @override
+  Stream<AccountConsent?> watchAccountConsent(String uid) =>
+      _userDataSource.watchAccount(uid).map((account) {
+        if (account == null) return null;
+        return AccountConsent(
+          agreedNoticeVersions: account.toEntity().agreedNoticeVersions,
+          analyticsInstanceIds: account.analyticsInstanceIds,
+        );
+      });
 
   @override
   Future<Either<Exception, void>> updateStoreInfo({

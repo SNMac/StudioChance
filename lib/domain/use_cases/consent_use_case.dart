@@ -1,6 +1,7 @@
 import 'package:fpdart/fpdart.dart';
 
 import 'package:studio_chance/common/enums/consent_type.dart';
+import 'package:studio_chance/domain/entities/account_consent.dart';
 import 'package:studio_chance/domain/repository_interfaces/analytics_repository.dart';
 import 'package:studio_chance/domain/repository_interfaces/user_repository.dart';
 
@@ -21,6 +22,18 @@ abstract interface class ConsentUseCase {
 
   /// 이 기기의 사용 데이터 수집을 끄고 기기에 남은 기록을 지운다
   Future<Either<Exception, void>> stopUsageDataCollection();
+
+  /// 이 기기의 앱 설치 ID가 계정([savedInstanceIds])에서 사라졌으면 다시 남긴다
+  ///
+  /// 이 기기의 연결이 끊긴 동안 다른 기기에서 철회했다가 다시 동의하면, 이 기기는 계속 모으는데
+  /// ID는 지워져 있어 다음에 철회해도 데이터를 지울 수 없다
+  Future<Either<Exception, void>> restoreAnalyticsInstance(
+    String uid, {
+    required List<String> savedInstanceIds,
+  });
+
+  /// 계정에 저장된 동의를 지켜본다. 다른 기기에서 바꾼 것도 오고, 계정이 삭제되면 null이 온다
+  Stream<AccountConsent?> watchAccountConsent(String uid);
 }
 
 class ConsentUseCaseImpl implements ConsentUseCase {
@@ -91,4 +104,25 @@ class ConsentUseCaseImpl implements ConsentUseCase {
     _lastStop = stopping;
     return stopping;
   }
+
+  @override
+  Future<Either<Exception, void>> restoreAnalyticsInstance(
+    String uid, {
+    required List<String> savedInstanceIds,
+  }) => TaskEither(() => _analyticsRepository.getInstanceId())
+      .flatMap(
+        (instanceId) => savedInstanceIds.contains(instanceId)
+            ? TaskEither<Exception, void>.right(null)
+            : TaskEither(
+                () => _userRepository.addAnalyticsInstance(
+                  uid: uid,
+                  instanceId: instanceId,
+                ),
+              ),
+      )
+      .run();
+
+  @override
+  Stream<AccountConsent?> watchAccountConsent(String uid) =>
+      _userRepository.watchAccountConsent(uid);
 }

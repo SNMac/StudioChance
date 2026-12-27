@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_switch_button.dart';
+import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 
 import '../../helpers/fake_entities.dart';
 import 'my_page_test_harness.dart';
@@ -82,6 +84,32 @@ void main() {
       });
     }
   }
+
+  testWidgets('이 화면에서 바꾼 뒤에도 다른 기기에서 바꾼 동의를 보여준다', (tester) async {
+    const type = ConsentType.usageData;
+    final harness = await openSettings(tester, userAgreedTo({}));
+    when(
+      () => harness.consentUseCase.saveConsent(
+        uid: any(named: 'uid'),
+        type: any(named: 'type'),
+        isAgreed: any(named: 'isAgreed'),
+      ),
+    ).thenAnswer((_) async {
+      harness.user = userAgreedTo({type});
+      return right(null);
+    });
+    await tester.tap(switchOf(type));
+    await tester.pumpAndSettle();
+    expect(isOn(tester, type), isTrue);
+
+    // 다른 기기에서 철회하면 ConsentSyncController가 사용자 정보를 다시 읽는다
+    harness.user = userAgreedTo({});
+    ProviderScope.containerOf(tester.element(switchOf(type)))
+        .invalidate(currentUserProvider);
+    await tester.pumpAndSettle();
+
+    expect(isOn(tester, type), isFalse);
+  });
 
   testWidgets('저장하지 못하면 한 번 알리고 토글을 되돌린다', (tester) async {
     final harness = await openSettings(

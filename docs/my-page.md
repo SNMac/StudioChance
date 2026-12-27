@@ -14,6 +14,7 @@
   - 연동 상태는 `linkedProvidersProvider`(Firebase Auth의 `providerData`)로 본다. Firestore의 `authProviders`는 로그인할 때만 갱신된다
 - 하단 메뉴는 `AppInfoSection`이다. '리뷰 및 별점 주기'는 스토어 주소가 생길 때까지 준비 중이라고만 알린다 (#123). '문의하기' 메일은 로그인 실패 안내 창과 같은 `openSupportEmail`로 연다
 - 스크린샷 전송·사용 데이터 수집 동의는 하단 메뉴에서 여는 개인정보 설정(`PrivacySettingsScreen`)에서 바꾼다 (ADR-0010)
+  - 다른 기기에서 바꾼 동의는 `ConsentSyncController`가 받아 사용자 정보를 다시 읽는다. 화면에서 따로 새로 고치지 않는다
   - 처음 묻는 곳은 따로 있다. 스크린샷 전송은 예약 모달의 '스크린샷으로 자동 입력'(`ensureScreenshotConsent`), 사용 데이터 수집은 가입 첫 화면(`OnboardingConsentScreen`)이다
   - 보내는 정보·받는 곳·목적이 바뀌면 세 곳의 문구를 함께 고치고 `ConsentType.noticeVersion`을 올린다
 - 폰트를 추가하면 라이선스 원문을 `assets/licenses/`에 넣고 `registerFontLicenses`에 등록한다. Flutter는 패키지의 라이선스만 자동으로 모은다

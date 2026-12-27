@@ -21,6 +21,7 @@ abstract class UserModel with _$UserModel {
     @Default({}) Map<String, UserStoreInfoModel> storeById,
     ConsentModel? screenshotConsent,
     ConsentModel? usageDataConsent,
+    @Default([]) List<String> analyticsInstanceIds,
 
     /// 문서의 `deletedAt`에서 정해지므로 JSON으로 읽고 쓰지 않는다 ([UserModel.deleted])
     @JsonKey(includeFromJson: false, includeToJson: false)

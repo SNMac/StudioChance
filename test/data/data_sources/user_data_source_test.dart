@@ -390,6 +390,67 @@ void main() {
   });
 
   // =========================================================================
+  // watchAccount
+  // =========================================================================
+
+  // 동의와 상관없는 변경에도 오므로 같은 값이 이어질 수 있다
+  group('watchAccount', () {
+    test('다른 기기에서 바꾼 동의가 온다', () async {
+      const type = ConsentType.usageData;
+      final user = _testUser();
+      await dataSource.createUser(user);
+      final agreed = dataSource
+          .watchAccount(user.id)
+          .map((account) => account?.toEntity().hasAgreedTo(type));
+
+      final expectation = expectLater(
+        agreed,
+        emitsInOrder([false, emitsThrough(true), emitsThrough(false)]),
+      );
+      await pumpEventQueue();
+      await dataSource.saveConsent(user.id, type, isAgreed: true);
+      await pumpEventQueue();
+      await dataSource.saveConsent(user.id, type, isAgreed: false);
+
+      await expectation;
+    });
+
+    test('사용 데이터를 모으는 기기들의 앱 설치 ID가 온다', () async {
+      final user = _testUser();
+      await dataSource.createUser(user);
+      final instanceIds = dataSource
+          .watchAccount(user.id)
+          .map((account) => account?.analyticsInstanceIds);
+
+      final expectation = expectLater(
+        instanceIds,
+        emitsInOrder([
+          isEmpty,
+          emitsThrough(['phone']),
+        ]),
+      );
+      await pumpEventQueue();
+      await dataSource.addAnalyticsInstance(user.id, 'phone');
+
+      await expectation;
+    });
+
+    test('계정이 삭제되면 null이 온다', () async {
+      final user = _testUser();
+      await dataSource.createUser(user);
+
+      final expectation = expectLater(
+        dataSource.watchAccount(user.id),
+        emitsInOrder([isNotNull, emitsThrough(isNull)]),
+      );
+      await pumpEventQueue();
+      await dataSource.markAccountDeleted(user.id, nickname: '닉네임');
+
+      await expectation;
+    });
+  });
+
+  // =========================================================================
   // saveConsent
   // =========================================================================
 

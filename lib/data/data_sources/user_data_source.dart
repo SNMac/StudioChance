@@ -47,6 +47,10 @@ abstract interface class UserDataSource {
   /// 사용 데이터를 모으는 이 기기의 앱 설치 ID를 계정 문서에 남긴다. 이미 있으면 그대로 둔다
   Future<void> addAnalyticsInstance(String uid, String instanceId);
 
+  /// 본인 전용 정보(계정 문서)를 지켜본다. 서버에서 받은 것만 오고, 문서가 없으면 null이다.
+  /// 닉네임과 점포는 담기지 않는다
+  Stream<UserModel?> watchAccount(String uid);
+
   /// 점포 정보 업데이트 — 값이 null인 필드는 지운다
   Future<void> updateStoreInfo(
     String uid,
@@ -276,6 +280,23 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
       throw handleFirestoreError(e);
     }
   }
+
+  @override
+  Stream<UserModel?> watchAccount(String uid) => _accountDocRef(uid)
+      .snapshots()
+      .where((doc) => !doc.metadata.isFromCache)
+      .map((doc) {
+        final account = doc.data();
+        return account == null
+            ? null
+            : UserModel.fromJson({...account, 'id': uid});
+      })
+      .handleError((Object e, StackTrace stackTrace) {
+        Error.throwWithStackTrace(
+          handleFirestoreError(e, stackTrace),
+          stackTrace,
+        );
+      });
 
   @override
   Future<void> updateStoreInfo(
