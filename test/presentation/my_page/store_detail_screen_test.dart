@@ -10,6 +10,7 @@ import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/domain/entities/user.dart';
+import 'package:studio_chance/presentation/commons/widgets/input_form/text_action_button.dart';
 
 import '../../helpers/fake_entities.dart';
 import 'my_page_test_harness.dart';
@@ -110,19 +111,26 @@ void main() {
   });
 
   group('멤버 관리 (관리자)', () {
-    testWidgets('스태프 행을 탭해 뷰어로 바꾸면 확인 없이 바로 적용한다', (tester) async {
-      final harness = await pumpDetail(tester, myRole: UserRole.admin);
+    void stubChangeRole(
+      MyPageHarness harness,
+      Future<Either<Exception, void>> Function() result,
+    ) {
       when(
         () => harness.storeUseCase.updateMemberRole(
           storeId: any(named: 'storeId'),
           targetUid: any(named: 'targetUid'),
           newRole: any(named: 'newRole'),
         ),
-      ).thenAnswer((_) async => right(null));
+      ).thenAnswer((_) => result());
+    }
+
+    testWidgets('멤버 화면에서 뷰어를 고르면 확인 없이 저장하고 점포 상세로 돌아간다', (tester) async {
+      final harness = await pumpDetail(tester, myRole: UserRole.admin);
+      stubChangeRole(harness, () async => right(null));
 
       await tester.tap(find.text('김스태프'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('뷰어로 변경'));
+      await tester.tap(find.text('뷰어'));
       await tester.pumpAndSettle();
 
       verify(
@@ -132,9 +140,61 @@ void main() {
           newRole: UserRole.viewer,
         ),
       ).called(1);
+      expect(find.text('점포 정보 수정'), findsOneWidget);
     });
 
-    testWidgets('추방은 확인을 받은 뒤에 한다', (tester) async {
+    testWidgets('지금 역할을 다시 고르면 저장하지 않고 점포 상세로 돌아간다', (tester) async {
+      final harness = await pumpDetail(tester, myRole: UserRole.admin);
+
+      await tester.tap(find.text('김스태프'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('스태프'));
+      await tester.pumpAndSettle();
+
+      verifyNever(
+        () => harness.storeUseCase.updateMemberRole(
+          storeId: any(named: 'storeId'),
+          targetUid: any(named: 'targetUid'),
+          newRole: any(named: 'newRole'),
+        ),
+      );
+      expect(find.text('점포 정보 수정'), findsOneWidget);
+    });
+
+    testWidgets('역할 변경에 실패하면 멤버 화면에 머물고 오류를 알린다', (tester) async {
+      final harness = await pumpDetail(tester, myRole: UserRole.admin);
+      stubChangeRole(
+        harness,
+        () async => left(StoreNetworkException(message: '네트워크 오류')),
+      );
+
+      await tester.tap(find.text('김스태프'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('뷰어'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('네트워크 에러가 발생했습니다'), findsOneWidget);
+      expect(find.text('추방'), findsOneWidget);
+    });
+
+    testWidgets('역할을 저장하는 동안 뒤로 가도 점포 상세는 닫히지 않는다', (tester) async {
+      final harness = await pumpDetail(tester, myRole: UserRole.admin);
+      final saving = Completer<Either<Exception, void>>();
+      stubChangeRole(harness, () => saving.future);
+      await tester.tap(find.text('김스태프'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('뷰어'));
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 50));
+      saving.complete(right(null));
+      await tester.pumpAndSettle();
+
+      expect(find.text('점포 정보 수정'), findsOneWidget);
+    });
+
+    testWidgets('추방은 확인을 받은 뒤에 하고 점포 상세로 돌아간다', (tester) async {
       final harness = await pumpDetail(tester, myRole: UserRole.admin);
       when(
         () => harness.storeUseCase.removeMember(
@@ -165,6 +225,7 @@ void main() {
           targetUid: 'staff-1',
         ),
       ).called(1);
+      expect(find.text('점포 정보 수정'), findsOneWidget);
     });
 
     testWidgets('내 행은 탭할 수 없다', (tester) async {
@@ -175,40 +236,76 @@ void main() {
 
       expect(find.text('추방'), findsNothing);
     });
+
+    testWidgets('이미 점포를 나간 멤버의 화면은 볼 수 없다고 알린다', (tester) async {
+      final harness = MyPageHarness(
+        user: _userWithRole(UserRole.admin),
+        initialLocation: '$_location/member/left-1',
+      );
+      when(() => harness.storeUseCase.getStore(any()))
+          .thenAnswer((_) async => right(adminStore));
+
+      await tester.pumpWidget(harness.build());
+      await tester.pumpAndSettle();
+
+      expect(find.text('이 멤버를 볼 수 없습니다'), findsOneWidget);
+      expect(find.text('추방'), findsNothing);
+    });
   });
 
-  testWidgets('관리자 위임: 대상 → 내 역할 → 확인을 거쳐 위임하고 상세 화면으로 돌아간다', (tester) async {
-    final harness = await pumpDetail(tester, myRole: UserRole.admin);
-    when(
-      () => harness.storeUseCase.delegateAdmin(
-        storeId: any(named: 'storeId'),
-        targetUid: any(named: 'targetUid'),
-        previousAdminRole: any(named: 'previousAdminRole'),
-      ),
-    ).thenAnswer((_) async => right(null));
+  group('관리자 위임', () {
+    final delegateButton = find.widgetWithText(TextActionButton, '관리자 위임');
 
-    await tester.tap(find.text('관리자 위임'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('김스태프'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('뷰어'));
-    await tester.pumpAndSettle();
+    testWidgets('새 관리자와 내 역할을 고르고 확인하면 위임하고 상세 화면으로 돌아간다', (tester) async {
+      final harness = await pumpDetail(tester, myRole: UserRole.admin);
+      when(
+        () => harness.storeUseCase.delegateAdmin(
+          storeId: any(named: 'storeId'),
+          targetUid: any(named: 'targetUid'),
+          previousAdminRole: any(named: 'previousAdminRole'),
+        ),
+      ).thenAnswer((_) async => right(null));
 
-    // 위임 후 내 역할은 사용자 정보를 다시 읽으면 바뀐다
-    harness.user = _userWithRole(UserRole.viewer);
-    await tester.tap(find.text('위임'));
-    await tester.pumpAndSettle();
+      await tester.tap(delegateButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('김스태프'));
+      await tester.tap(find.text('뷰어'));
+      await tester.pumpAndSettle();
+      await tester.tap(delegateButton);
+      await tester.pumpAndSettle();
 
-    verify(
-      () => harness.storeUseCase.delegateAdmin(
-        storeId: 'store-123',
-        targetUid: 'staff-1',
-        previousAdminRole: UserRole.viewer,
-      ),
-    ).called(1);
-    // 상세 화면으로 돌아와 뷰어 기준으로 다시 그린다
-    expect(find.text('점포 나가기'), findsOneWidget);
-    expect(find.text('점포 삭제'), findsNothing);
+      // 위임 후 내 역할은 사용자 정보를 다시 읽으면 바뀐다
+      harness.user = _userWithRole(UserRole.viewer);
+      await tester.tap(find.text('위임'));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => harness.storeUseCase.delegateAdmin(
+          storeId: 'store-123',
+          targetUid: 'staff-1',
+          previousAdminRole: UserRole.viewer,
+        ),
+      ).called(1);
+      // 상세 화면으로 돌아와 뷰어 기준으로 다시 그린다
+      expect(find.text('점포 나가기'), findsOneWidget);
+      expect(find.text('점포 삭제'), findsNothing);
+    });
+
+    testWidgets('새 관리자를 고르기 전에는 위임할 수 없다', (tester) async {
+      await pumpDetail(tester, myRole: UserRole.admin);
+      await tester.tap(delegateButton);
+      await tester.pumpAndSettle();
+
+      await tester.tap(delegateButton);
+      await tester.pumpAndSettle();
+      expect(find.text('위임'), findsNothing);
+
+      await tester.tap(find.text('김스태프'));
+      await tester.pumpAndSettle();
+      await tester.tap(delegateButton);
+      await tester.pumpAndSettle();
+      expect(find.text('위임'), findsOneWidget);
+    });
   });
 
   testWidgets('점포 나가기에 성공하면 마이페이지로 돌아간다', (tester) async {

@@ -30,6 +30,7 @@ import 'package:studio_chance/presentation/my_page/screens/privacy_settings_scre
 import 'package:studio_chance/presentation/my_page/screens/store_alias_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/store_detail_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/store_memo_screen.dart';
+import 'package:studio_chance/presentation/my_page/screens/store_member_screen.dart';
 import 'package:studio_chance/presentation/onboarding/screens/onboarding_consent_screen.dart';
 import 'package:studio_chance/presentation/onboarding/screens/onboarding_nickname_screen.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
@@ -205,6 +206,14 @@ GoRoute myPageRoute() => GoRoute(
           path: SCRoute.storeMemo.path,
           builder: (context, state) =>
               StoreMemoScreen(storeId: state.pathParameters['storeId']!),
+        ),
+        // 멤버 — 위치는 storeMemberLocation(storeId, uid)
+        GoRoute(
+          path: SCRoute.storeMember.path,
+          builder: (context, state) => StoreMemberScreen(
+            storeId: state.pathParameters['storeId']!,
+            memberUid: state.pathParameters['uid']!,
+          ),
         ),
         GoRoute(
           path: SCRoute.delegateAdmin.path,

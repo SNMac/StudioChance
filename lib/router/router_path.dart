@@ -13,12 +13,13 @@ enum SCRoute {
   storeEdit,
 
   // ---------------------------------------------------------------------------
-  // 마이페이지 전용 (점포 상세는 경로에 storeId가 들어가므로 storeDetailLocation으로 이동)
+  // 마이페이지 전용 (점포 상세와 멤버 화면은 경로에 ID가 들어가므로 아래 *Location 함수로 이동)
   // ---------------------------------------------------------------------------
   account,
   storeDetail,
   storeAlias,
   storeMemo,
+  storeMember,
   delegateAdmin,
   accountDeletion,
   privacySettings,
@@ -73,6 +74,8 @@ enum SCRoute {
         return 'alias';
       case SCRoute.storeMemo:
         return 'memo';
+      case SCRoute.storeMember:
+        return 'member/:uid';
       case SCRoute.delegateAdmin:
         return 'delegate';
       case SCRoute.accountDeletion:
@@ -164,3 +167,8 @@ enum SCRoute {
 String storeDetailLocation(String storeId) =>
     '${SCRoute.myPage.path}/'
     '${SCRoute.storeDetail.path.replaceFirst(':storeId', storeId)}';
+
+/// 멤버 화면 위치 — 점포 상세 아래에 쌓인다
+String storeMemberLocation(String storeId, String uid) =>
+    '${storeDetailLocation(storeId)}/'
+    '${SCRoute.storeMember.path.replaceFirst(':uid', uid)}';

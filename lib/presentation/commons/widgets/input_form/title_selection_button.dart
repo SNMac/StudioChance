@@ -7,6 +7,9 @@ import 'package:studio_chance/presentation/commons/extensions/context_colors.dar
 class TitleSelectionButton<T> extends StatelessWidget {
   final T value;
   final String title;
+
+  /// 제목 아래에 표시할 설명. 있으면 행이 내용만큼 높아진다
+  final String? description;
   final bool isSelected;
   final VoidCallback? onPressed;
   final Widget? leading;
@@ -15,6 +18,7 @@ class TitleSelectionButton<T> extends StatelessWidget {
     super.key,
     required this.value,
     required this.title,
+    this.description,
     required this.isSelected,
     required this.onPressed,
     this.leading,
@@ -25,14 +29,15 @@ class TitleSelectionButton<T> extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return SizedBox(
-      height: inputFormComponentHeight,
+      height: description == null ? inputFormComponentHeight : null,
       child: CupertinoButton(
         padding: EdgeInsetsDirectional.zero,
         onPressed: onPressed,
         borderRadius: BorderRadius.zero,
         child: Container(
-          padding: const EdgeInsetsDirectional.symmetric(
+          padding: EdgeInsetsDirectional.symmetric(
             horizontal: horizontalPadding,
+            vertical: description == null ? 0 : 10,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -40,14 +45,29 @@ class TitleSelectionButton<T> extends StatelessWidget {
             children: [
               ?leading,
               Expanded(
-                child: Text(
-                  title,
-                  style: textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.normal,
-                    color: onPressed != null
-                        ? context.label
-                        : context.tertiaryLabel,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.normal,
+                        color: onPressed != null
+                            ? context.label
+                            : context.tertiaryLabel,
+                      ),
+                    ),
+                    if (description != null)
+                      Text(
+                        description!,
+                        style: textTheme.labelMedium?.copyWith(
+                          color: context.secondaryLabel,
+                        ),
+                      ),
+                  ],
                 ),
               ),
               if (isSelected)

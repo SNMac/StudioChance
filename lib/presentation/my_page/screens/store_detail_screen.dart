@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -34,7 +33,7 @@ import 'package:studio_chance/router/router_path.dart';
 
 /// 점포 상세 — 마이페이지 점포 행을 탭하면 연다. 내 역할에 따라 구성이 다르다.
 ///
-/// - 관리자: 점포 정보 수정 · 승인 대기 / 내 설정 / 멤버(탭하면 역할 변경·추방) / 관리자 위임 · 점포 삭제
+/// - 관리자: 점포 정보 수정 · 승인 대기 / 내 설정 / 멤버(탭하면 멤버 화면) / 관리자 위임 · 점포 삭제
 /// - 스태프·뷰어: 내 설정 / 멤버(읽기 전용) / 점포 나가기
 ///
 /// 삭제 예정 점포는 읽기 전용이다 (ADR-0007). 맨 위에 남은 기간 안내를 두고 점포 관리와
@@ -138,8 +137,9 @@ class _StoreDetailScreenState extends ConsumerState<StoreDetailScreen>
                     myUid: myUid,
                     // 삭제 예정 점포에서는 멤버 관리를 할 수 없다
                     canManageMembers: canManageStore,
-                    onMemberPressed: (member) =>
-                        _showMemberActions(context, member),
+                    onMemberPressed: (member) => context.push(
+                      storeMemberLocation(_storeId, member.user.id),
+                    ),
                   ),
 
                   GroupedFormContainer(
@@ -199,68 +199,6 @@ class _StoreDetailScreenState extends ConsumerState<StoreDetailScreen>
         ),
         LoadingOverlay(isLoading: showStoreEditOverlay || isWorking),
       ],
-    );
-  }
-
-  /// 관리자가 다른 멤버 행을 탭했을 때. 역할 변경은 되돌리기 쉬워 확인 없이 바로 적용한다
-  void _showMemberActions(BuildContext context, StoreMemberInfo member) {
-    final name = member.user.displayName;
-    final newRole = member.role == UserRole.staff
-        ? UserRole.viewer
-        : UserRole.staff;
-    final controller = ref.read(storeMembershipControllerProvider.notifier);
-
-    showCupertinoModalPopup<void>(
-      context: context,
-      builder: (sheetContext) => CupertinoActionSheet(
-        title: Text(name),
-        message: Text(member.role.displayName),
-        actions: [
-          CupertinoActionSheetAction(
-            onPressed: () async {
-              sheetContext.pop();
-              final succeeded = await controller.changeRole(
-                storeId: _storeId,
-                uid: member.user.id,
-                newRole: newRole,
-              );
-              if (succeeded && context.mounted) {
-                showAppToast(context, '$name 님을 ${newRole.displayName}로 바꿨습니다');
-              }
-            },
-            child: Text('${newRole.displayName}로 변경'),
-          ),
-          CupertinoActionSheetAction(
-            isDestructiveAction: true,
-            onPressed: () {
-              sheetContext.pop();
-              _confirmRemove(context, member);
-            },
-            child: const Text('추방'),
-          ),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          isDefaultAction: true,
-          onPressed: () => sheetContext.pop(),
-          child: const Text('취소'),
-        ),
-      ),
-    );
-  }
-
-  void _confirmRemove(BuildContext context, StoreMemberInfo member) {
-    final name = member.user.displayName;
-    showCustomAlertDialog(
-      context: context,
-      title: '$name 님을 추방할까요?',
-      content: '추방하면 이 점포의 정보와 예약을 볼 수 없게 됩니다.',
-      confirmText: '추방',
-      isDestructive: true,
-      onConfirmAfterPop: () async {
-        await ref
-            .read(storeMembershipControllerProvider.notifier)
-            .removeMember(storeId: _storeId, uid: member.user.id);
-      },
     );
   }
 
@@ -378,7 +316,7 @@ class _MySettingsSection extends ConsumerWidget {
   }
 }
 
-/// 멤버 목록. 멤버를 관리할 수 있으면 내가 아닌 행을 탭할 수 있다
+/// 멤버 목록. 멤버를 관리할 수 있으면 내가 아닌 행을 탭해 멤버 화면을 연다
 class _MembersSection extends StatelessWidget {
   const _MembersSection({
     required this.store,
@@ -392,7 +330,7 @@ class _MembersSection extends StatelessWidget {
   final bool isLoading;
   final String myUid;
 
-  /// 관리자이고 점포가 삭제 예정이 아닐 때만 멤버 행을 탭해 역할 변경·추방을 한다
+  /// 관리자이고 점포가 삭제 예정이 아닐 때만 역할 변경·추방을 한다
   final bool canManageMembers;
   final ValueChanged<StoreMemberInfo> onMemberPressed;
 
@@ -407,7 +345,7 @@ class _MembersSection extends StatelessWidget {
             height: 48,
             child: Center(
               child: isLoading
-                  ? const CupertinoActivityIndicator()
+                  ? const CircularProgressIndicator.adaptive()
                   : const Text('멤버를 불러오지 못했습니다'),
             ),
           ),
@@ -419,27 +357,22 @@ class _MembersSection extends StatelessWidget {
 
     return GroupedFormContainer(
       header: GroupedFormCaption.header('멤버 ${members.length}명'),
-      footer: canManageMembers && members.length > 1
-          ? const GroupedFormCaption.footer('멤버를 탭하면 역할을 바꾸거나 추방할 수 있습니다.')
-          : null,
-      children: [
-        for (final member in members)
-          TitleNavigationButton(
-            title: member.user.id == myUid
-                ? '${member.user.displayName} (나)'
-                : member.user.displayName,
-            content: member.role.displayName,
-            isChangeable: true,
-            prioritizeContent: true,
-            showChevron: false,
-            onPressed:
-                canManageMembers &&
-                    member.user.id != myUid &&
-                    member.role != UserRole.admin
-                ? () => onMemberPressed(member)
-                : null,
-          ),
-      ],
+      children: [for (final member in members) _buildRow(member)],
+    );
+  }
+
+  Widget _buildRow(StoreMemberInfo member) {
+    final isMe = member.user.id == myUid;
+    final canManage =
+        canManageMembers && !isMe && member.role != UserRole.admin;
+
+    return TitleNavigationButton(
+      title: isMe ? '${member.user.displayName} (나)' : member.user.displayName,
+      content: member.role.displayName,
+      isChangeable: true,
+      prioritizeContent: true,
+      showChevron: canManage,
+      onPressed: canManage ? () => onMemberPressed(member) : null,
     );
   }
 }

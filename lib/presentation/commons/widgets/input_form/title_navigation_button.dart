@@ -28,7 +28,7 @@ class TitleNavigationButton extends StatelessWidget {
   /// false면 title이 먼저 쓰고 남는 폭을 content가 쓴다 (예: 주소 · 긴 값).
   final bool prioritizeContent;
 
-  /// 탭해도 다른 화면으로 가지 않는 행은 끈다 (예: 액션시트를 여는 멤버 행)
+  /// 탭해도 다른 화면으로 가지 않는 행은 끈다 (예: 관리할 수 없는 멤버 행)
   final bool showChevron;
 
   /// 생략하면 탭할 수 없는 행이 된다
