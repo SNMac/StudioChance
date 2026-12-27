@@ -80,7 +80,7 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
     implements UserDataSource {
   final FirebaseFirestore _firestore;
 
-  UserFirestoreDataSource(this._firestore);
+  UserFirestoreDataSource(this._firestore, {super.recordNonFatalError});
 
   @override
   String get errorLogTag => 'User Firestore Error';

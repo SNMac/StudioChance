@@ -16,7 +16,7 @@ class HolidayFirestoreDataSource extends FirestoreDataSourceBase
     implements HolidayDataSource {
   final FirebaseFirestore _firestore;
 
-  HolidayFirestoreDataSource(this._firestore);
+  HolidayFirestoreDataSource(this._firestore, {super.recordNonFatalError});
 
   @override
   String get errorLogTag => 'Holiday Firestore Error';

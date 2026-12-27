@@ -118,7 +118,7 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
     implements ReservationDataSource {
   final FirebaseFirestore _firestore;
 
-  ReservationFirestoreDataSource(this._firestore);
+  ReservationFirestoreDataSource(this._firestore, {super.recordNonFatalError});
 
   @override
   String get errorLogTag => 'Reservation Firestore Error';

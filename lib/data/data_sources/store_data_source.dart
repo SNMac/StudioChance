@@ -115,7 +115,11 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
   final FirebaseFirestore _firestore;
   final FirebaseFunctions _functions;
 
-  StoreFirestoreDataSource(this._firestore, this._functions);
+  StoreFirestoreDataSource(
+    this._firestore,
+    this._functions, {
+    super.recordNonFatalError,
+  });
 
   @override
   String get errorLogTag => 'Store Firestore Error';

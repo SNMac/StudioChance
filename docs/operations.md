@@ -43,6 +43,8 @@
 - 인덱스와 TTL 정책은 `firestore.indexes.json`에 있고 `firebase deploy --only firestore:indexes -P dev` / `-P prod`로 배포한다.
   dev 콘솔이나 오류 링크로 만든 인덱스는 `firebase firestore:indexes -P dev`로 내보내 이 파일에 반영한다.
   파일에 없는 인덱스가 프로젝트에 있으면 배포가 지울지 묻는다 — 콘솔에서 만든 것이면 먼저 이 파일에 옮긴다
+- **인덱스를 빠뜨렸는지 알아차리기**: 앱은 Firestore의 `failed-precondition` 오류를 Crashlytics에 비치명적 오류로 남긴다. 인덱스가 없으면 메시지에 `The query requires an index`와 만드는 링크가 있다.
+  새 비치명적 오류의 알림은 기본으로 꺼져 있으므로 Firebase 콘솔 → 설정 → 알림 → Crashlytics에서 켠다 (dev·prod 각각)
 - **배포 전 Secret 설정**(dev·prod 각각, 최초 1회): `firebase functions:secrets:set DATA_GO_KR_SERVICE_KEY -P dev`
 - **Google Analytics 속성 번호**: `functions/.env.<프로젝트 ID>`의 `GA_PROPERTY_ID`. 비밀 값이 아니라 저장소에 둔다. Firebase 콘솔 → 프로젝트 설정 → 통합 → Google Analytics에서 볼 수 있다
 - **`deleteAnalyticsData` 배포 전 준비**(dev·prod 각각, 최초 1회): 아래 "Analytics 데이터 삭제"

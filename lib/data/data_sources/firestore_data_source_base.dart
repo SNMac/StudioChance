@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:logger/logger.dart';
+
+import 'package:studio_chance/data/data_sources/non_fatal_error_recorder.dart';
 
 /// 사용자가 하는 저장의 트랜잭션 시도 횟수. 기본값(5회)은 재시도 간격이 늘어나
 /// 오프라인이라고 알리기까지 8초쯤 걸린다
@@ -13,6 +17,12 @@ const int serverWriteMaxAttempts = 2;
 abstract class FirestoreDataSourceBase {
   // 서브클래스에서도 직접 사용 가능 (Dart에 protected 없음)
   final Logger logger = Logger();
+
+  final NonFatalErrorRecorder _recordNonFatalError;
+
+  FirestoreDataSourceBase({
+    this._recordNonFatalError = recordNonFatalErrorToCrashlytics,
+  });
 
   /// 로그 태그 (예: 'Reservation Firestore Error')
   String get errorLogTag;
@@ -51,6 +61,19 @@ abstract class FirestoreDataSourceBase {
     }
 
     if (e is FirebaseException) {
+      if (e.code == 'failed-precondition') {
+        // 조회에 필요한 인덱스를 배포하지 않았을 때의 코드다. 안내 창으로 끝나 사용자 기기 밖에서는
+        // 알 수 없으므로 남긴다. 인덱스를 만드는 링크는 원래 오류의 메시지에 있다.
+        // Crashlytics는 스택으로 이슈를 묶으므로, 모든 조회가 거치는 이 메서드의 프레임은 뺀다
+        final callerFrames = StackTrace.current.toString().split('\n').skip(1);
+        unawaited(
+          _recordNonFatalError.tryRecord(
+            e,
+            StackTrace.fromString(callerFrames.join('\n')),
+            errorLogTag,
+          ),
+        );
+      }
       return mapFirebaseCode(e.code, e.message ?? 'Cloud Firestore Error');
     }
 
