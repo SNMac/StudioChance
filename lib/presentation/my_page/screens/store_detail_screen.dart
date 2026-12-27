@@ -105,10 +105,10 @@ class _StoreDetailScreenState extends ConsumerState<StoreDetailScreen>
                       title:
                           '${deletionDeadline.remainingUntilDeletion(serverCorrectedNow(ref))} 삭제됩니다',
                       message: isAdmin
-                          ? '삭제되기 전에 복구하면 예약과 멤버가 그대로 돌아옵니다. '
-                                '그때까지 예약을 추가하거나 고칠 수 없습니다.'
-                          : '관리자가 그 전에 복구하면 예약과 멤버가 그대로 돌아옵니다. '
-                                '그때까지 예약을 추가하거나 고칠 수 없습니다.',
+                          ? '현재 삭제 예정 상태로 예약을 추가하거나 수정할 수 없습니다. '
+                                '점포 복구 시 예약과 멤버가 유지됩니다.'
+                          : '현재 삭제 예정 상태로 예약을 추가하거나 수정할 수 없습니다. '
+                                '관리자가 점포 복구 시 예약과 멤버가 유지됩니다.',
                     ),
 
                   if (canManageStore)
