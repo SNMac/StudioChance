@@ -10,12 +10,6 @@
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
-		5B8AA2492FBC09700078B2B0 /* GoogleConfig-prod.xcconfig in Resources */ = {isa = PBXBuildFile; fileRef = 5B8AA2482FBC09700078B2B0 /* GoogleConfig-prod.xcconfig */; };
-		5BD6FDD42F06D5E8002203D7 /* GoogleConfig-dev.xcconfig in Resources */ = {isa = PBXBuildFile; fileRef = 5BD6FDD32F06D5E8002203D7 /* GoogleConfig-dev.xcconfig */; };
-		5BD6FDD82F06D610002203D7 /* Custom-Profile-prod.xcconfig in Resources */ = {isa = PBXBuildFile; fileRef = 5BD6FDD72F06D610002203D7 /* Custom-Profile-prod.xcconfig */; };
-		5BD6FDDA2F06D614002203D7 /* Custom-Test-Debug.xcconfig in Resources */ = {isa = PBXBuildFile; fileRef = 5BD6FDD92F06D614002203D7 /* Custom-Test-Debug.xcconfig */; };
-		5BD6FDDC2F06D62E002203D7 /* Custom-Test-Release.xcconfig in Resources */ = {isa = PBXBuildFile; fileRef = 5BD6FDDB2F06D62E002203D7 /* Custom-Test-Release.xcconfig */; };
-		5BD6FDDE2F06D634002203D7 /* Custom-Test-Profile.xcconfig in Resources */ = {isa = PBXBuildFile; fileRef = 5BD6FDDD2F06D634002203D7 /* Custom-Test-Profile.xcconfig */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
@@ -273,17 +267,11 @@
 			buildActionMask = 2147483647;
 			files = (
 				97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */,
-				5BD6FDD42F06D5E8002203D7 /* GoogleConfig-dev.xcconfig in Resources */,
-				5B8AA2492FBC09700078B2B0 /* GoogleConfig-prod.xcconfig in Resources */,
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				B7E1320132A1000000000001 /* AppIcon.icon in Resources */,
 				B7E1320132A1000000000003 /* AppIcon-Dev.icon in Resources */,
-				5BD6FDDC2F06D62E002203D7 /* Custom-Test-Release.xcconfig in Resources */,
-				5BD6FDDA2F06D614002203D7 /* Custom-Test-Debug.xcconfig in Resources */,
-				5BD6FDDE2F06D634002203D7 /* Custom-Test-Profile.xcconfig in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
-				5BD6FDD82F06D610002203D7 /* Custom-Profile-prod.xcconfig in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
