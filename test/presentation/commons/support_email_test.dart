@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:studio_chance/constants/app_constants.dart';
-import 'package:studio_chance/presentation/my_page/support_email.dart';
+import 'package:studio_chance/presentation/commons/support_email.dart';
 
 void main() {
   test('문의 메일은 지원 주소로 보내고 앱·기기 정보를 본문에 채운다', () {

@@ -407,7 +407,11 @@ class FirebaseAuthDataSource implements AuthDataSource {
       }
     }
 
-    return AuthUnknownException(message: e.toString());
+    // 로그인 실패를 문의하는 메일에 코드가 담긴다
+    return AuthUnknownException(
+      message: e.toString(),
+      code: e is GoogleSignInException ? e.code.name : null,
+    );
   }
 }
 
