@@ -73,18 +73,6 @@ Future<void> _pumpAllDayCell(
 
 void main() {
   group('AllDayCell 펼침/접힘', () {
-    testWidgets('펼침 상태에서 2건이면 두 예약이 모두 표시된다', (tester) async {
-      final events = [
-        _makeAllDayEvent(id: 'e1', customerName: '가나다', createdAtMinute: 1),
-        _makeAllDayEvent(id: 'e2', customerName: '라마바', createdAtMinute: 2),
-      ];
-
-      await _pumpAllDayCell(tester, events: events, isExpanded: true);
-
-      expect(find.textContaining('가나다'), findsOneWidget);
-      expect(find.textContaining('라마바'), findsOneWidget);
-    });
-
     testWidgets('펼침 상태에서 4건이면 앞 2건과 더보기 행이 표시된다', (tester) async {
       final events = [
         for (int i = 1; i <= 4; i++)
@@ -177,17 +165,6 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('펼침 상태여도 1건이면 더보기 행이 없다', (tester) async {
-      final events = [
-        _makeAllDayEvent(id: 'e1', customerName: '가나다', createdAtMinute: 1),
-      ];
-
-      await _pumpAllDayCell(tester, events: events, isExpanded: true);
-
-      expect(find.textContaining('가나다'), findsOneWidget);
-      expect(find.textContaining('더보기'), findsNothing);
     });
   });
 }

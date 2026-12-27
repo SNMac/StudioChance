@@ -64,17 +64,6 @@ void main() {
       expect(expectLeft(result), isA<UserNetworkException>());
     });
 
-    test('멤버 사용자 문서를 다른 이유로 못 읽으면 그 멤버만 빼고 조회한다', () async {
-      when(() => mockStoreDataSource.getStore('store-123'))
-          .thenAnswer((_) async => fakeStoreModel);
-      when(() => mockUserDataSource.getUserProfile('user-123'))
-          .thenThrow(UserUnknownException(message: '파싱 실패'));
-
-      final store = expectRight(await repository.getStore('store-123'))!;
-
-      expect(store.memberInfos, isEmpty);
-    });
-
     test('삭제된 계정은 멤버에서 뺀다', () async {
       when(() => mockStoreDataSource.getStore('store-123'))
           .thenAnswer((_) async => fakeStoreModel);

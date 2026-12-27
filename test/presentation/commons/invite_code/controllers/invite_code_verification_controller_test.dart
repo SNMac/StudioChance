@@ -115,17 +115,6 @@ void main() {
             .thenAnswer((_) async => left(exception));
       });
 
-      test('status가 AsyncError가 된다', () async {
-        final notifier = container.read(
-          inviteCodeVerificationControllerProvider.notifier,
-        );
-        notifier.onCodeChanged('ABC123');
-        await notifier.verifyInviteCode();
-
-        final state = container.read(inviteCodeVerificationControllerProvider);
-        expect(state.status, isA<AsyncError<InviteStorePreview?>>());
-      });
-
       test('status.error가 원본 예외 타입을 유지한다', () async {
         final notifier = container.read(
           inviteCodeVerificationControllerProvider.notifier,

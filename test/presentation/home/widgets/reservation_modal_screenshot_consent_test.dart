@@ -61,7 +61,8 @@ final _transparentPng = base64Decode(
 );
 
 /// 스크린샷은 동의한 계정에서만 보낼 수 있으므로, 사진을 고르기 전에 동의부터 받는다 (ADR-0010).
-/// 예약 추가와 수정이 같은 동의를 거치는지 두 모달에서 모두 확인한다.
+/// 예약 추가와 수정이 같은 동의를 거치는지 두 모달에서 모두 확인한다. 두 모달이 함께 쓰는
+/// `ensureScreenshotConsent`의 동작은 한 모달에서만 확인한다.
 void main() {
   const ocrButton = '스크린샷으로 자동 입력';
   const consentTitle = '스크린샷을 Google로 보낼까요?';
@@ -235,6 +236,98 @@ void main() {
     expect(find.text('취소'), findsNWidgets(2));
   });
 
+  group('ensureScreenshotConsent', () {
+    final open = modals['예약 추가']!;
+
+    testWidgets('동의한 적이 있으면 묻지 않고 사진 선택을 연다', (tester) async {
+      await open(tester, as: agreedUser);
+
+      await tapText(tester, ocrButton);
+
+      expect(find.text(consentTitle), findsNothing);
+      expect(_FakeOcrController.pickCount, 1);
+    });
+
+    testWidgets('동의하면 저장한 뒤 사진 선택을 열고 다음부터는 묻지 않는다', (tester) async {
+      stubSave(right(null));
+      await open(tester, as: user);
+
+      await tapText(tester, ocrButton);
+      expect(find.text(consentTitle), findsOneWidget);
+      expect(_FakeOcrController.pickCount, 0);
+      await tapText(tester, '동의하고 계속');
+      expect(_FakeOcrController.pickCount, 1);
+
+      await tapText(tester, ocrButton);
+      expect(find.text(consentTitle), findsNothing);
+      expect(_FakeOcrController.pickCount, 2);
+    });
+
+    testWidgets('뒤로 가기로 닫으면 동의하지 않은 것으로 본다', (tester) async {
+      await open(tester, as: user);
+
+      await tapText(tester, ocrButton);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text(consentTitle), findsNothing);
+      expect(find.text(ocrButton), findsOneWidget);
+      expect(_FakeOcrController.pickCount, 0);
+      verifyZeroInteractions(consentUseCase);
+    });
+
+    testWidgets('철회한 뒤 사용자 정보를 다시 읽는 동안 이전 동의로 열지 않는다', (tester) async {
+      await open(tester, as: agreedUser);
+      final reload = Completer<void>();
+      currentUser = user;
+      userLoading = reload;
+      ProviderScope.containerOf(tester.element(find.text(ocrButton)))
+          .invalidate(currentUserProvider);
+      await tester.pump();
+
+      await tester.tap(find.text(ocrButton));
+      await tester.pump();
+      expect(_FakeOcrController.pickCount, 0);
+      reload.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text(consentTitle), findsOneWidget);
+      expect(_FakeOcrController.pickCount, 0);
+    });
+
+    // 다시 물으면 거절해도 저장된 동의가 남아, 다음에 묻지 않고 보낸다
+    testWidgets('동의했는지 읽지 못하면 다시 묻지 않고 알린다', (tester) async {
+      await open(tester, as: agreedUser);
+      userLoading = Completer<void>();
+      ProviderScope.containerOf(tester.element(find.text(ocrButton)))
+          .invalidate(currentUserProvider);
+      await tester.pump();
+
+      await tester.tap(find.text(ocrButton));
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+
+      expect(find.text(consentTitle), findsNothing);
+      expect(
+        find.text(UserNetworkException(message: '').title),
+        findsOneWidget,
+      );
+      expect(_FakeOcrController.pickCount, 0);
+    });
+
+    testWidgets('동의를 저장하지 못하면 알리고 사진 선택을 열지 않는다', (tester) async {
+      final error = UserNetworkException(message: '오프라인');
+      stubSave(left(error));
+      await open(tester, as: user);
+
+      await tapText(tester, ocrButton);
+      await tapText(tester, '동의하고 계속');
+
+      expect(find.text(error.title), findsOneWidget);
+      expect(_FakeOcrController.pickCount, 0);
+    });
+  });
+
   for (final MapEntry(key: name, value: open) in modals.entries) {
     group(name, () {
       final saveLabel = name == '예약 추가' ? '저장' : '완료';
@@ -283,30 +376,6 @@ void main() {
         expect(actionCount, 1);
       });
 
-      testWidgets('동의한 적이 있으면 묻지 않고 사진 선택을 연다', (tester) async {
-        await open(tester, as: agreedUser);
-
-        await tapText(tester, ocrButton);
-
-        expect(find.text(consentTitle), findsNothing);
-        expect(_FakeOcrController.pickCount, 1);
-      });
-
-      testWidgets('동의하면 저장한 뒤 사진 선택을 열고 다음부터는 묻지 않는다', (tester) async {
-        stubSave(right(null));
-        await open(tester, as: user);
-
-        await tapText(tester, ocrButton);
-        expect(find.text(consentTitle), findsOneWidget);
-        expect(_FakeOcrController.pickCount, 0);
-        await tapText(tester, '동의하고 계속');
-        expect(_FakeOcrController.pickCount, 1);
-
-        await tapText(tester, ocrButton);
-        expect(find.text(consentTitle), findsNothing);
-        expect(_FakeOcrController.pickCount, 2);
-      });
-
       testWidgets('동의하지 않으면 사진 선택을 열지 않고 직접 입력을 이어 간다', (tester) async {
         await open(tester, as: user);
         await tester.enterText(find.text('홍길동'), '김철수');
@@ -322,58 +391,6 @@ void main() {
         // 거절은 저장하지 않으므로 다시 누르면 또 묻는다
         await tapText(tester, ocrButton);
         expect(find.text(consentTitle), findsOneWidget);
-      });
-
-      testWidgets('뒤로 가기로 닫으면 동의하지 않은 것으로 본다', (tester) async {
-        await open(tester, as: user);
-
-        await tapText(tester, ocrButton);
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-
-        expect(find.text(consentTitle), findsNothing);
-        expect(find.text(ocrButton), findsOneWidget);
-        expect(_FakeOcrController.pickCount, 0);
-        verifyZeroInteractions(consentUseCase);
-      });
-
-      testWidgets('철회한 뒤 사용자 정보를 다시 읽는 동안 이전 동의로 열지 않는다', (tester) async {
-        await open(tester, as: agreedUser);
-        final reload = Completer<void>();
-        currentUser = user;
-        userLoading = reload;
-        ProviderScope.containerOf(tester.element(find.text(ocrButton)))
-            .invalidate(currentUserProvider);
-        await tester.pump();
-
-        await tester.tap(find.text(ocrButton));
-        await tester.pump();
-        expect(_FakeOcrController.pickCount, 0);
-        reload.complete();
-        await tester.pumpAndSettle();
-
-        expect(find.text(consentTitle), findsOneWidget);
-        expect(_FakeOcrController.pickCount, 0);
-      });
-
-      // 다시 물으면 거절해도 저장된 동의가 남아, 다음에 묻지 않고 보낸다
-      testWidgets('동의했는지 읽지 못하면 다시 묻지 않고 알린다', (tester) async {
-        await open(tester, as: agreedUser);
-        userLoading = Completer<void>();
-        ProviderScope.containerOf(tester.element(find.text(ocrButton)))
-            .invalidate(currentUserProvider);
-        await tester.pump();
-
-        await tester.tap(find.text(ocrButton));
-        await tester.pump(const Duration(seconds: 10));
-        await tester.pumpAndSettle();
-
-        expect(find.text(consentTitle), findsNothing);
-        expect(
-          find.text(UserNetworkException(message: '').title),
-          findsOneWidget,
-        );
-        expect(_FakeOcrController.pickCount, 0);
       });
 
       testWidgets('사진을 확정하고 분석을 준비하는 동안에는 다시 누를 수 없다', (tester) async {
@@ -393,18 +410,6 @@ void main() {
         expect(_FakeOcrController.analyzeCount, 1);
         await tapText(tester, ocrButton);
         expect(_FakeOcrController.pickCount, 2);
-      });
-
-      testWidgets('동의를 저장하지 못하면 알리고 사진 선택을 열지 않는다', (tester) async {
-        final error = UserNetworkException(message: '오프라인');
-        stubSave(left(error));
-        await open(tester, as: user);
-
-        await tapText(tester, ocrButton);
-        await tapText(tester, '동의하고 계속');
-
-        expect(find.text(error.title), findsOneWidget);
-        expect(_FakeOcrController.pickCount, 0);
       });
     });
   }

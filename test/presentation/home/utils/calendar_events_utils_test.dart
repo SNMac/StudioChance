@@ -77,11 +77,6 @@ void main() {
       expect(result, isEmpty);
     });
 
-    test('빈 목록 입력 시 빈 목록을 반환한다', () {
-      final result = eventsForDate([], today, allDay: false);
-      expect(result, isEmpty);
-    });
-
     group('자정 넘김 이벤트', () {
       test('시작일에 continuesNextDay=true이고 endTime이 자정으로 클립된다', () {
         final midnight = DateTime(today.year, today.month, today.day + 1);
@@ -213,22 +208,6 @@ void main() {
   // ===========================================================================
 
   group('buildEventsFromReservations', () {
-    test('Reservation을 ReservationDisplayData와 id→Reservation 맵으로 변환한다', () {
-      final (events, map, _) = buildEventsFromReservations([fakeReservation]);
-
-      expect(events.length, 1);
-      expect(events.first.summary.id, fakeReservation.id);
-      expect(map[fakeReservation.id], fakeReservation);
-    });
-
-    test('빈 목록 입력 시 빈 결과를 반환한다', () {
-      final (events, map, allDayCounts) = buildEventsFromReservations([]);
-
-      expect(events, isEmpty);
-      expect(map, isEmpty);
-      expect(allDayCounts, isEmpty);
-    });
-
     test('ReservationSummary 필드가 Reservation의 해당 필드와 일치한다', () {
       final reservation = fakeReservation.copyWith(
         createdAt: DateTime(2026, 4, 30, 9, 0),
@@ -248,34 +227,6 @@ void main() {
       expect(summary.createdAt, reservation.createdAt);
     });
 
-    test('종일 예약의 날짜별 건수를 반환한다', () {
-      final day = DateTime(2026, 8, 25);
-      final other = DateTime(2026, 8, 26);
-      final r1 = fakeReservation.copyWith(
-        id: 'a',
-        isAllDay: true,
-        startTime: day,
-        endTime: day.add(const Duration(hours: 23)),
-      );
-      final r2 = fakeReservation.copyWith(
-        id: 'b',
-        isAllDay: true,
-        startTime: day.add(const Duration(hours: 9)),
-        endTime: day.add(const Duration(hours: 23)),
-      );
-      final r3 = fakeReservation.copyWith(
-        id: 'c',
-        isAllDay: true,
-        startTime: other,
-        endTime: other.add(const Duration(hours: 23)),
-      );
-
-      final (_, _, allDayCounts) = buildEventsFromReservations([r1, r2, r3]);
-
-      expect(allDayCounts[day], 2);
-      expect(allDayCounts[other], 1);
-    });
-
     test('여러 날 종일 예약은 걸친 날짜마다 센다', () {
       final twoDays = fakeReservation.copyWith(
         id: 'two-days',
@@ -286,7 +237,7 @@ void main() {
       final secondDay = fakeReservation.copyWith(
         id: 'second-day',
         isAllDay: true,
-        startTime: DateTime(2026, 12, 25),
+        startTime: DateTime(2026, 12, 25, 9), // 자정이 아니어도 그날로 센다
         endTime: DateTime(2026, 12, 26),
       );
 
@@ -463,11 +414,6 @@ void main() {
       sortAllDayEventsForDisplay(original);
 
       expect(original.map((e) => e.summary.id).toList(), ['a', 'b']);
-    });
-
-    test('빈 목록 입력 시 빈 목록을 반환한다', () {
-      final result = sortAllDayEventsForDisplay([]);
-      expect(result, isEmpty);
     });
 
     test('시작 시각과 기간이 모두 같으면 id 오름차순으로 정렬한다', () {

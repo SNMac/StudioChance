@@ -42,16 +42,8 @@ void main() {
     group('발급에 성공했을 때', () {
       setUp(() => stubIssue(right(inviteInfo)));
 
-      test('상태가 AsyncData가 된다', () async {
-        await container
-            .read(inviteCodeControllerProvider.notifier)
-            .issue('store1');
-
-        expect(container.read(inviteCodeControllerProvider), isA<AsyncData>());
-      });
-
       // 기본값에서는 강제 재발급을 요청하지 않는다 — 유효 코드 재사용은 Repository가 판단한다
-      test('전달된 storeId로 UseCase를 호출한다', () async {
+      test('전달된 storeId로 UseCase를 호출하고 AsyncData로 끝난다', () async {
         await container
             .read(inviteCodeControllerProvider.notifier)
             .issue('store42');
@@ -62,6 +54,7 @@ void main() {
             forceRegenerate: false,
           ),
         ).called(1);
+        expect(container.read(inviteCodeControllerProvider), isA<AsyncData>());
       });
 
       test('forceRegenerate를 넘기면 그대로 UseCase에 전달한다', () async {
@@ -89,14 +82,6 @@ void main() {
       final exception = StoreNetworkException(message: '네트워크 오류');
 
       setUp(() => stubIssue(left(exception)));
-
-      test('상태가 AsyncError가 된다', () async {
-        await container
-            .read(inviteCodeControllerProvider.notifier)
-            .issue('store1');
-
-        expect(container.read(inviteCodeControllerProvider), isA<AsyncError>());
-      });
 
       test(
         '원본 예외 타입을 유지한다 — MyPageScreen이 AppException 여부로 다이얼로그를 가른다',

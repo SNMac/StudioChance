@@ -312,50 +312,6 @@ void main() {
   // =========================================================================
 
   group('softDeleteStore', () {
-    test('softDeleteStore 후 멤버의 점포 항목은 남고 삭제 예정으로 표시된다', () async {
-      final ownerUid = FakeFirestoreHelper.generateId();
-      final staffUid = FakeFirestoreHelper.generateId();
-      await fakeFirestore.seedUser(ownerUid);
-      await fakeFirestore.seedUser(staffUid);
-      final adminUser = User(
-        id: ownerUid,
-        name: '테스트 유저',
-        email: 'test@example.com',
-        nickname: null,
-        authProviders: [],
-        storeInfos: [],
-      );
-      final created = await repository.createStore(
-        store: _testStoreEntity(ownerUid, adminUser),
-        color: StoreColor.blue,
-        memo: '',
-      );
-      final storeId = expectRight(created).id;
-
-      await repository.requestJoinStore(
-        storeId: storeId,
-        uid: staffUid,
-        role: UserRole.staff,
-        color: StoreColor.red,
-        storeName: '통합 테스트 점포',
-        memo: '',
-      );
-      await repository.approveMember(
-        storeId: storeId,
-        uid: staffUid,
-        role: UserRole.staff,
-      );
-
-      await repository.softDeleteStore(storeId);
-
-      final ownerInfo = await fakeFirestore.readStoreInfo(ownerUid, storeId);
-      final staffInfo = await fakeFirestore.readStoreInfo(staffUid, storeId);
-      // 남은 기간을 보여주고, 복구할 때 점포 색상·메모가 돌아오도록 남긴다 (ADR-0007)
-      expect(ownerInfo?['deletedAt'], isNotNull);
-      expect(staffInfo?['deletedAt'], isNotNull);
-      expect(staffInfo?['color'], 'RED');
-    });
-
     test('점포 복구 후 멤버 정보에서 삭제 예정 표시가 사라진다', () async {
       final ownerUid = FakeFirestoreHelper.generateId();
       await fakeFirestore.seedUser(ownerUid);

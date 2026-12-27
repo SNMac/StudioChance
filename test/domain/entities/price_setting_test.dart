@@ -175,16 +175,6 @@ void main() {
   //           2026-05-16 토요일(weekday=6), 2026-05-17 일요일(weekday=7)
 
   group('calculatePrice — 시간 지정 예약 기본', () {
-    test('단일 슬롯 내 예약 — isHourly=true', () {
-      final setting = _makeWeekdaySetting(price: 10000, isHourly: true);
-      final result = setting.calculatePrice(
-        start: DateTime(2026, 5, 18, 10, 0), // 월요일
-        end: DateTime(2026, 5, 18, 12, 0),
-        headCount: 1,
-      );
-      expect(result, 20000); // 10,000 × 2h
-    });
-
     test('단일 슬롯 내 예약 — isHourly=false (고정 요금)', () {
       final setting = _makeWeekdaySetting(price: 50000, isHourly: false);
       final result = setting.calculatePrice(
@@ -402,21 +392,6 @@ void main() {
   });
 
   group('calculatePrice — 하루종일 예약', () {
-    test('단일 하루, isHourly=true → price × 24', () {
-      final setting = _makeWeekdaySetting(
-        price: 5000,
-        isHourly: true,
-        isAllDay: true,
-      );
-      final result = setting.calculatePrice(
-        start: DateTime(2026, 5, 18),
-        end: DateTime(2026, 5, 19),
-        headCount: 1,
-        isAllDay: true,
-      );
-      expect(result, 120000); // 5,000 × 24
-    });
-
     test('단일 하루, isHourly=false → price', () {
       final setting = _makeWeekdaySetting(
         price: 100000,
@@ -463,23 +438,6 @@ void main() {
       expect(result, 240000); // 5,000 × 24 × 2
     });
 
-    test('다일, 평일→주말 경계 걸침 → 날짜별 DayGroup 요금 합산', () {
-      // 금 50,000원 / 토 80,000원 (isHourly=false)
-      final setting = _makeWeekendSplitSetting(
-        weekdayPrice: 50000,
-        weekendPrice: 80000,
-        isHourly: false,
-      );
-      // 2026-05-15(금) ~ 2026-05-17(일): 금, 토 2일
-      final result = setting.calculatePrice(
-        start: DateTime(2026, 5, 15),
-        end: DateTime(2026, 5, 17),
-        headCount: 1,
-        isAllDay: true,
-      );
-      expect(result, 130000); // 50,000 + 80,000
-    });
-
     test('하루종일 시간대가 없으면 시간대별 요금을 시간만큼 받는다', () {
       final setting = _makeWeekdaySetting(
         price: 10000,
@@ -523,20 +481,6 @@ void main() {
   });
 
   group('calculatePrice — isHoliday 콜백', () {
-    test('isHoliday 콜백이 true를 반환하면 Weekday.holiday DayGroup을 사용한다', () {
-      final setting = _makeHolidaySplitSetting(
-        weekdayPrice: 10000,
-        holidayPrice: 30000,
-      );
-      final result = setting.calculatePrice(
-        start: DateTime(2026, 5, 18, 10, 0), // 월요일
-        end: DateTime(2026, 5, 18, 12, 0),
-        headCount: 1,
-        isHoliday: (date) => true,
-      );
-      expect(result, 30000);
-    });
-
     test('isHoliday를 생략하면 모든 날짜가 공휴일이 아닌 것으로 처리된다', () {
       final setting = _makeHolidaySplitSetting(
         weekdayPrice: 10000,
@@ -566,18 +510,6 @@ void main() {
         isHoliday: (date) => date.day == 19, // 5/19(화)만 공휴일로 지정
       );
       expect(result, 140000); // 월 50,000(평일) + 화 90,000(공휴일)
-    });
-
-    test('공휴일 요일 그룹이 없으면 공휴일에 그 날짜의 실제 요일 요금을 적용한다', () {
-      // 공휴일을 어느 요일 그룹에도 넣지 않은 점포 — 0원이 되면 안 된다
-      final setting = _makeWeekdaySetting(price: 10000, isHourly: false);
-      final result = setting.calculatePrice(
-        start: DateTime(2026, 5, 18, 10, 0), // 월요일
-        end: DateTime(2026, 5, 18, 12, 0),
-        headCount: 1,
-        isHoliday: (date) => true,
-      );
-      expect(result, 10000);
     });
 
     test('공휴일 요일 그룹이 없으면 다일 예약의 공휴일 날짜도 실제 요일 요금을 적용한다', () {

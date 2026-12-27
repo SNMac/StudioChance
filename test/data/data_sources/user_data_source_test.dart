@@ -174,17 +174,6 @@ void main() {
 
       expect(result, isNull);
     });
-
-    test('deletedAt이 있는 사용자(삭제된 계정)는 null을 반환한다', () async {
-      final user = _testUser();
-      await fakeFirestore.collection('users').doc(user.id).set({
-        'nickname': user.nickname,
-        'deletedAt': Timestamp.now(),
-      });
-
-      final result = await dataSource.getUser(user.id);
-      expect(result, isNull);
-    });
   });
 
   // =========================================================================

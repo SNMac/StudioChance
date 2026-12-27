@@ -92,24 +92,6 @@ void main() {
     expect(result.reservations, isEmpty);
   });
 
-  test('단일 점포의 예약을 반환한다', () async {
-    when(
-      () => mockUseCase.watchReservationsByDateRange(
-        storeId: 'store-123',
-        start: any(named: 'start'),
-        end: any(named: 'end'),
-      ),
-    ).thenAnswer((_) => Stream.value([fakeReservation]));
-
-    final container = createContainer(useCase: mockUseCase, user: fakeUser);
-    addTearDown(container.dispose);
-
-    final result = await readFuture(container);
-
-    expect(result.reservations.length, 1);
-    expect(result.reservations.first.id, fakeReservation.id);
-  });
-
   test('조회 범위가 month의 1일부터 다음달 1일까지이다', () async {
     DateTime? capturedStart;
     DateTime? capturedEnd;

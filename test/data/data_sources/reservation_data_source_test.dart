@@ -655,16 +655,6 @@ void main() {
 
       expect(count, 0);
     });
-
-    test('예약이 없으면 0을 반환한다', () async {
-      final count = await dataSource.getReservationCountByCustomer(
-        storeId,
-        '홍길동',
-        '010-1111-2222',
-      );
-
-      expect(count, 0);
-    });
   });
 
   // =========================================================================

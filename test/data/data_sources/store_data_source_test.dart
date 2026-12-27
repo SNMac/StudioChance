@@ -178,7 +178,8 @@ void main() {
       final result = await dataSource.createStore(store, uid, _creatorInfo);
 
       expect(result.id, store.id);
-      expect(result.name, '테스트 점포');
+      final doc = await fakeFirestore.collection('stores').doc(store.id).get();
+      expect(doc.data()?['name'], '테스트 점포');
     });
 
     // 서버에는 저장됐는데 응답만 받지 못하면 앱은 실패로 알고 다시 저장한다
@@ -218,24 +219,6 @@ void main() {
       expect(info?['role'], 'ADMIN');
       expect(info?['memo'], '메모');
     });
-
-    test('생성된 점포 문서를 Firestore에서 직접 조회할 수 있다', () async {
-      final uid = FakeFirestoreHelper.generateId();
-      await fakeFirestore.seedUser(uid);
-
-      final created = await dataSource.createStore(
-        _testStore(),
-        uid,
-        _creatorInfo,
-      );
-
-      final doc = await fakeFirestore
-          .collection('stores')
-          .doc(created.id)
-          .get();
-      expect(doc.exists, true);
-      expect(doc.data()?['name'], '테스트 점포');
-    });
   });
 
   // =========================================================================
@@ -263,21 +246,6 @@ void main() {
       final result = await dataSource.getStore('nonexistent-store-id');
 
       expect(result, isNull);
-    });
-
-    test('삭제 예정 점포도 deletedAt과 함께 반환한다 (ADR-0007)', () async {
-      final storeId = FakeFirestoreHelper.generateId();
-      await fakeFirestore.collection('stores').doc(storeId).set({
-        'name': '삭제된 점포',
-        'address': '주소',
-        'addressDetail': '상세',
-        'addressGuide': '안내',
-        'memberById': <String, dynamic>{},
-        'deletedAt': Timestamp.now(),
-      });
-
-      final result = await dataSource.getStore(storeId);
-      expect(result?.deletedAt, isNotNull);
     });
   });
 
@@ -459,7 +427,7 @@ void main() {
       return (storeId: storeId, memberUid: memberUid, waitingUid: waitingUid);
     }
 
-    test('삭제 예정 점포도 getStore가 deletedAt과 함께 돌려준다', () async {
+    test('삭제 예정 점포도 getStore가 deletedAt과 함께 돌려준다 (ADR-0007)', () async {
       final seed = await seedStoreWithMembers();
 
       await dataSource.softDeleteStore(seed.storeId);
@@ -721,7 +689,7 @@ void main() {
   // =========================================================================
 
   group('approveMember', () {
-    test('승인 후 waitingMemberById에서 uid가 제거된다', () async {
+    test('승인 대기 명단에서 멤버로 옮기고 멤버의 점포 항목에도 반영한다', () async {
       final storeId = FakeFirestoreHelper.generateId();
       final uid = FakeFirestoreHelper.generateId();
       await _seedStoreWithWaitingMember(fakeFirestore, storeId, uid);
@@ -734,40 +702,8 @@ void main() {
       await dataSource.approveMember(storeId, uid, memberInfo);
 
       final doc = await fakeFirestore.collection('stores').doc(storeId).get();
-      final waiting = doc.data()?['waitingMemberById'] as Map<String, dynamic>?;
-      expect(waiting?.containsKey(uid), isFalse);
-    });
-
-    test('승인 후 memberById에 정확한 역할로 멤버가 추가된다', () async {
-      final storeId = FakeFirestoreHelper.generateId();
-      final uid = FakeFirestoreHelper.generateId();
-      await _seedStoreWithWaitingMember(fakeFirestore, storeId, uid);
-      await fakeFirestore.seedStoreInfo(uid, storeId, {
-        'role': 'VIEWER',
-        'isPending': true,
-      });
-      final memberInfo = StoreMemberInfoModel(role: UserRole.staff);
-
-      await dataSource.approveMember(storeId, uid, memberInfo);
-
-      final doc = await fakeFirestore.collection('stores').doc(storeId).get();
-      final members = doc.data()?['memberById'] as Map<String, dynamic>?;
-      expect(members?.containsKey(uid), isTrue);
-      expect(members?[uid]['role'], 'STAFF');
-    });
-
-    test('승인하면 멤버의 점포 항목에 역할을 쓰고 승인 대기 표시를 지운다', () async {
-      final storeId = FakeFirestoreHelper.generateId();
-      final uid = FakeFirestoreHelper.generateId();
-      await _seedStoreWithWaitingMember(fakeFirestore, storeId, uid);
-      await fakeFirestore.seedStoreInfo(uid, storeId, {
-        'role': 'VIEWER',
-        'isPending': true,
-      });
-      final memberInfo = StoreMemberInfoModel(role: UserRole.staff);
-
-      await dataSource.approveMember(storeId, uid, memberInfo);
-
+      expect(doc.data()?['waitingMemberById'], isEmpty);
+      expect(doc.data()?['memberById'][uid]['role'], 'STAFF');
       final info = await fakeFirestore.readStoreInfo(uid, storeId);
       expect(info?['role'], 'STAFF');
       expect(info?.containsKey('isPending'), isFalse);
@@ -779,7 +715,7 @@ void main() {
   // =========================================================================
 
   group('updateMemberRole', () {
-    test(r'store의 memberById.$uid.role이 변경된다', () async {
+    test('점포와 멤버의 점포 항목에서 역할이 함께 변경된다', () async {
       final storeId = FakeFirestoreHelper.generateId();
       final uid = FakeFirestoreHelper.generateId();
       await _seedStoreWithMember(fakeFirestore, storeId, uid);
@@ -790,16 +726,6 @@ void main() {
       final doc = await fakeFirestore.collection('stores').doc(storeId).get();
       final members = doc.data()?['memberById'] as Map<String, dynamic>?;
       expect(members?[uid]['role'], 'ADMIN');
-    });
-
-    test('멤버의 점포 항목에서 역할이 변경된다', () async {
-      final storeId = FakeFirestoreHelper.generateId();
-      final uid = FakeFirestoreHelper.generateId();
-      await _seedStoreWithMember(fakeFirestore, storeId, uid);
-      await fakeFirestore.seedStoreInfo(uid, storeId);
-
-      await dataSource.updateMemberRole(storeId, uid, 'ADMIN');
-
       final info = await fakeFirestore.readStoreInfo(uid, storeId);
       expect(info?['role'], 'ADMIN');
     });
