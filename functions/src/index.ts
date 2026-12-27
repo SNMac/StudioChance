@@ -17,6 +17,7 @@ export { issueInviteCode } from './invite/issue_invite_code.js';
 export { lookupInviteCode } from './invite/lookup_invite_code.js';
 export { getServerTime } from './time/get_server_time.js';
 export { syncHolidays } from './holidays/sync_holidays.js';
+export { deleteAnalyticsData } from './analytics/delete_analytics_data.js';
 export { cascadeStoreDelete } from './stores/cascade_store_delete.js';
 export { purgeDeletedUsers } from './users/purge_deleted_users.js';
 
