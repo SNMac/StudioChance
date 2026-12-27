@@ -57,6 +57,16 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 - `fpdart`의 `Either<Exception, T>` 패턴 사용 (Use Case 반환 타입)
 - `left()` = 실패, `right()` = 성공
 
+## 로그와 Crashlytics
+- 릴리스 빌드는 `logger`를 출력하지 않는다. 사용자 기기에서 나는 실패를 알아야 하면 Crashlytics에 남긴다
+- 비치명 오류(`NonFatalErrorRecorder.tryRecord`)는 코드·설정·배포를 고쳐야 풀리는 실패만 남긴다. 네트워크·취소·입력 검증·동시 수정 충돌과, 추방·로그아웃으로도 나는 권한 거부는 남기지 않는다
+  - 기기에는 최근 8건만 보관되고, 처음 보는 오류마다 Discord 알림이 온다. 흔한 실패를 남기면 고쳐야 할 오류가 묻힌다
+  - Firestore·Callable 오류는 `handleFirestoreError`가 남기므로 부른 쪽에서 다시 남기지 않는다
+- `Either`에 담기지 않은 예외를 잡았으면 `ActionRunner`처럼 `Zone.current.handleUncaughtError`로도 넘긴다. 잡고 끝내면 Crashlytics에 남지 않는다
+- 이름·연락처·예약 내용·uid·문서 ID는 Crashlytics에 넣지 않는다 (ADR-0010). 원래 메시지에 섞일 수 있으면 `RedactedError`로 종류와 코드만 남긴다
+- 화면 이동은 `logScreenChanges`가, 액션은 `ActionRunner`가 `CrashContext`에 남긴다. `ActionRunner`를 쓰지 않는 액션은 직접 남긴다
+- `logger`는 오류를 처음 잡은 곳에서 `error`·`stackTrace`와 함께 `e`로 남긴다. 실패를 무시하거나 기본값으로 대신하면 `w`로 남긴다
+
 ## Either / TaskEither 패턴
 
 - 기본 패턴: `result.fold((error) => left(error), (value) => ...)` (함수형)

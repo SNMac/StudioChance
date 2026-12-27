@@ -43,7 +43,7 @@
 - 인덱스와 TTL 정책은 `firestore.indexes.json`에 있고 `firebase deploy --only firestore:indexes -P dev` / `-P prod`로 배포한다.
   dev 콘솔이나 오류 링크로 만든 인덱스는 `firebase firestore:indexes -P dev`로 내보내 이 파일에 반영한다.
   파일에 없는 인덱스가 프로젝트에 있으면 배포가 지울지 묻는다 — 콘솔에서 만든 것이면 먼저 이 파일에 옮긴다
-- **인덱스를 빠뜨렸는지 알아차리기**: 앱은 Firestore의 `failed-precondition` 오류를 Crashlytics에 비치명적 오류로 남긴다. 인덱스가 없으면 메시지에 `The query requires an index`와 만드는 링크가 있다.
+- **인덱스를 빠뜨렸는지 알아차리기**: 인덱스가 없는 조회는 `failed-precondition` 오류로 실패하고, 앱이 Crashlytics에 비치명적 오류로 남긴다. 메시지에 `The query requires an index`와 만드는 링크가 있다.
   처음 생겼을 때 Discord로 알림이 온다 (아래 "Crashlytics 알림")
 - **배포 전 Secret 설정**(dev·prod 각각, 최초 1회): `firebase functions:secrets:set DATA_GO_KR_SERVICE_KEY -P dev`
 - **Google Analytics 속성 번호**: `functions/.env.<프로젝트 ID>`의 `GA_PROPERTY_ID`. 비밀 값이 아니라 저장소에 둔다. Firebase 콘솔 → 프로젝트 설정 → 통합 → Google Analytics에서 볼 수 있다
@@ -227,7 +227,7 @@ deprecation과 낡은 의존성은 아무도 보지 않으면 쌓인다. Dependa
   다시 실행해도 직전에 가져온 지 최소 간격(dev 5분 / prod 24시간)이 지나지 않았으면 캐시를 쓴다.
   그래서 prod는 바꾼 뒤 "24시간이 지나고 앱을 다시 실행한 기기"부터 반영된다. 앱을 오래 켜 둔 기기는 더 늦으므로
   모델 지원 종료일보다 **며칠 이상 앞서** 바꾼다
-- **잘못된 모델 ID를 넣으면 OCR이 전부 실패한다.** 기본값으로 되돌리는 폴백이 없다(설정 오류를 가리지 않기 위해). 로그에 `Gemini 호출 실패 - 모델: ...`이 찍힌다
+- **잘못된 모델 ID를 넣으면 OCR이 전부 실패한다.** 기본값으로 되돌리는 폴백이 없다(설정 오류를 가리지 않기 위해). 개발 빌드는 로그에 `Gemini 호출 실패 - 모델: ...`이 찍히고, 사용자 기기의 실패는 Crashlytics에 `스크린샷 자동 입력 실패`로 남는다. 그때 쓴 모델은 커스텀 키 `ocr_model_name`에 있다
 
 ### 바꾸는 순서
 
