@@ -175,6 +175,40 @@ test('계정 정보에 정해지지 않은 필드나 잘못된 값을 넣지 못
   await assertFails(updateDoc(ref, { name: '가'.repeat(1001) }));
 });
 
+// 동의 기록은 안내문 버전과 동의 시각이다. 철회하면 필드를 지운다 (ADR-0010)
+for (const field of ['screenshotConsent', 'usageDataConsent']) {
+  test(`본인은 ${field}를 남기고 철회할 수 있다`, async () => {
+    const ref = doc(dbOf('staff1'), 'users/staff1/private/account');
+    await assertSucceeds(
+      updateDoc(ref, {
+        [field]: { version: 1, agreedAt: serverTimestamp() },
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    // 동의가 남아 있어도 로그인 기록은 계속 쓸 수 있어야 한다
+    await assertSucceeds(updateDoc(ref, { lastLoginAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref, { [field]: deleteField() }));
+  });
+
+  test(`${field}에 버전과 동의 시각이 아닌 값을 넣지 못한다`, async () => {
+    const ref = doc(dbOf('staff1'), 'users/staff1/private/account');
+    const agreedAt = serverTimestamp();
+    await assertFails(updateDoc(ref, { [field]: true }));
+    await assertFails(updateDoc(ref, { [field]: { version: 1 } }));
+    await assertFails(updateDoc(ref, { [field]: { agreedAt } }));
+    await assertFails(updateDoc(ref, { [field]: { version: '1', agreedAt } }));
+    await assertFails(updateDoc(ref, { [field]: { version: 1, agreedAt: '2026-12-27' } }));
+    await assertFails(updateDoc(ref, { [field]: { version: 1, agreedAt, extra: true } }));
+  });
+
+  test(`다른 사용자의 ${field}는 그 점포의 관리자도 남기지 못한다`, async () => {
+    const ref = doc(dbOf('admin1'), 'users/staff1/private/account');
+    await assertFails(
+      updateDoc(ref, { [field]: { version: 1, agreedAt: serverTimestamp() } }),
+    );
+  });
+}
+
 // ─── users/{uid}/storeInfos/{storeId}: 본인 ──────────────────────────────
 
 test('본인은 자신의 점포 항목을 모두 조회하고 고칠 수 있다', async () => {

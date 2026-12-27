@@ -16,7 +16,9 @@ T _$identity<T>(T value) => value;
 mixin _$User {
 
  String get id; String get name; String get email; String? get nickname; List<String> get authProviders; List<UserStoreInfo> get storeInfos;/// 삭제된 계정. 닉네임만 남아 있으며 화면에서는 "닉네임 (삭제된 계정)"으로 구분한다
- bool get isDeleted;
+ bool get isDeleted;/// 동의한 안내문의 버전. 동의하지 않았거나 철회한 항목은 없다.
+/// 동의 여부는 [hasAgreedTo]로 본다
+ Map<ConsentType, int> get agreedNoticeVersions;
 /// Create a copy of User
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,20 +30,20 @@ $UserCopyWith<User> get copyWith => _$UserCopyWithImpl<User>(this as User, _$ide
 @override
 bool operator ==(Object other) {
   final _this = this as User;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is User&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.nickname, _this.nickname) || other.nickname == _this.nickname)&&const DeepCollectionEquality().equals(other.authProviders, _this.authProviders)&&const DeepCollectionEquality().equals(other.storeInfos, _this.storeInfos)&&(identical(other.isDeleted, _this.isDeleted) || other.isDeleted == _this.isDeleted));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is User&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.nickname, _this.nickname) || other.nickname == _this.nickname)&&const DeepCollectionEquality().equals(other.authProviders, _this.authProviders)&&const DeepCollectionEquality().equals(other.storeInfos, _this.storeInfos)&&(identical(other.isDeleted, _this.isDeleted) || other.isDeleted == _this.isDeleted)&&const DeepCollectionEquality().equals(other.agreedNoticeVersions, _this.agreedNoticeVersions));
 }
 
 
 @override
 int get hashCode {
   final _this = this as User;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.email,_this.nickname,const DeepCollectionEquality().hash(_this.authProviders),const DeepCollectionEquality().hash(_this.storeInfos),_this.isDeleted);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.email,_this.nickname,const DeepCollectionEquality().hash(_this.authProviders),const DeepCollectionEquality().hash(_this.storeInfos),_this.isDeleted,const DeepCollectionEquality().hash(_this.agreedNoticeVersions));
 }
 
 @override
 String toString() {
   final _this = this as User;
-  return 'User(id: ${_this.id}, name: ${_this.name}, email: ${_this.email}, nickname: ${_this.nickname}, authProviders: ${_this.authProviders}, storeInfos: ${_this.storeInfos}, isDeleted: ${_this.isDeleted})';
+  return 'User(id: ${_this.id}, name: ${_this.name}, email: ${_this.email}, nickname: ${_this.nickname}, authProviders: ${_this.authProviders}, storeInfos: ${_this.storeInfos}, isDeleted: ${_this.isDeleted}, agreedNoticeVersions: ${_this.agreedNoticeVersions})';
 }
 
 
@@ -52,7 +54,7 @@ abstract mixin class $UserCopyWith<$Res>  {
   factory $UserCopyWith(User value, $Res Function(User) _then) = _$UserCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String email, String? nickname, List<String> authProviders, List<UserStoreInfo> storeInfos, bool isDeleted
+ String id, String name, String email, String? nickname, List<String> authProviders, List<UserStoreInfo> storeInfos, bool isDeleted, Map<ConsentType, int> agreedNoticeVersions
 });
 
 
@@ -69,7 +71,7 @@ class _$UserCopyWithImpl<$Res>
 
 /// Create a copy of User
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? email = null,Object? nickname = freezed,Object? authProviders = null,Object? storeInfos = null,Object? isDeleted = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? email = null,Object? nickname = freezed,Object? authProviders = null,Object? storeInfos = null,Object? isDeleted = null,Object? agreedNoticeVersions = null,}) {
   return _then(User(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -78,7 +80,8 @@ as String,nickname: freezed == nickname ? _self.nickname : nickname // ignore: c
 as String?,authProviders: null == authProviders ? _self.authProviders : authProviders // ignore: cast_nullable_to_non_nullable
 as List<String>,storeInfos: null == storeInfos ? _self.storeInfos : storeInfos // ignore: cast_nullable_to_non_nullable
 as List<UserStoreInfo>,isDeleted: null == isDeleted ? _self.isDeleted : isDeleted // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,agreedNoticeVersions: null == agreedNoticeVersions ? _self.agreedNoticeVersions : agreedNoticeVersions // ignore: cast_nullable_to_non_nullable
+as Map<ConsentType, int>,
   ));
 }
 
@@ -163,10 +166,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String email,  String? nickname,  List<String> authProviders,  List<UserStoreInfo> storeInfos,  bool isDeleted)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String email,  String? nickname,  List<String> authProviders,  List<UserStoreInfo> storeInfos,  bool isDeleted,  Map<ConsentType, int> agreedNoticeVersions)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _User() when $default != null:
-return $default(_that.id,_that.name,_that.email,_that.nickname,_that.authProviders,_that.storeInfos,_that.isDeleted);case _:
+return $default(_that.id,_that.name,_that.email,_that.nickname,_that.authProviders,_that.storeInfos,_that.isDeleted,_that.agreedNoticeVersions);case _:
   return orElse();
 
 }
@@ -184,10 +187,10 @@ return $default(_that.id,_that.name,_that.email,_that.nickname,_that.authProvide
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String email,  String? nickname,  List<String> authProviders,  List<UserStoreInfo> storeInfos,  bool isDeleted)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String email,  String? nickname,  List<String> authProviders,  List<UserStoreInfo> storeInfos,  bool isDeleted,  Map<ConsentType, int> agreedNoticeVersions)  $default,) {final _that = this;
 switch (_that) {
 case _User():
-return $default(_that.id,_that.name,_that.email,_that.nickname,_that.authProviders,_that.storeInfos,_that.isDeleted);case _:
+return $default(_that.id,_that.name,_that.email,_that.nickname,_that.authProviders,_that.storeInfos,_that.isDeleted,_that.agreedNoticeVersions);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -204,10 +207,10 @@ return $default(_that.id,_that.name,_that.email,_that.nickname,_that.authProvide
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String email,  String? nickname,  List<String> authProviders,  List<UserStoreInfo> storeInfos,  bool isDeleted)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String email,  String? nickname,  List<String> authProviders,  List<UserStoreInfo> storeInfos,  bool isDeleted,  Map<ConsentType, int> agreedNoticeVersions)?  $default,) {final _that = this;
 switch (_that) {
 case _User() when $default != null:
-return $default(_that.id,_that.name,_that.email,_that.nickname,_that.authProviders,_that.storeInfos,_that.isDeleted);case _:
+return $default(_that.id,_that.name,_that.email,_that.nickname,_that.authProviders,_that.storeInfos,_that.isDeleted,_that.agreedNoticeVersions);case _:
   return null;
 
 }
@@ -219,7 +222,7 @@ return $default(_that.id,_that.name,_that.email,_that.nickname,_that.authProvide
 
 
 class _User extends User {
-  const _User({required this.id, required this.name, required this.email, required this.nickname, required  List<String> authProviders, required  List<UserStoreInfo> storeInfos, this.isDeleted = false}): _authProviders = authProviders,_storeInfos = storeInfos,super._();
+  const _User({required this.id, required this.name, required this.email, required this.nickname, required  List<String> authProviders, required  List<UserStoreInfo> storeInfos, this.isDeleted = false,  Map<ConsentType, int> agreedNoticeVersions = const {}}): _authProviders = authProviders,_storeInfos = storeInfos,_agreedNoticeVersions = agreedNoticeVersions,super._();
   
 
 @override final  String id;
@@ -242,6 +245,17 @@ class _User extends User {
 
 /// 삭제된 계정. 닉네임만 남아 있으며 화면에서는 "닉네임 (삭제된 계정)"으로 구분한다
 @override@JsonKey() final  bool isDeleted;
+/// 동의한 안내문의 버전. 동의하지 않았거나 철회한 항목은 없다.
+/// 동의 여부는 [hasAgreedTo]로 본다
+ final  Map<ConsentType, int> _agreedNoticeVersions;
+/// 동의한 안내문의 버전. 동의하지 않았거나 철회한 항목은 없다.
+/// 동의 여부는 [hasAgreedTo]로 본다
+@override@JsonKey() Map<ConsentType, int> get agreedNoticeVersions {
+  if (_agreedNoticeVersions is EqualUnmodifiableMapView) return _agreedNoticeVersions;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(_agreedNoticeVersions);
+}
+
 
 /// Create a copy of User
 /// with the given fields replaced by the non-null parameter values.
@@ -253,18 +267,18 @@ _$UserCopyWith<_User> get copyWith => __$UserCopyWithImpl<_User>(this, _$identit
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _User&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.nickname, nickname) || other.nickname == nickname)&&const DeepCollectionEquality().equals(other.authProviders, _authProviders)&&const DeepCollectionEquality().equals(other.storeInfos, _storeInfos)&&(identical(other.isDeleted, isDeleted) || other.isDeleted == isDeleted));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _User&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.nickname, nickname) || other.nickname == nickname)&&const DeepCollectionEquality().equals(other.authProviders, _authProviders)&&const DeepCollectionEquality().equals(other.storeInfos, _storeInfos)&&(identical(other.isDeleted, isDeleted) || other.isDeleted == isDeleted)&&const DeepCollectionEquality().equals(other.agreedNoticeVersions, _agreedNoticeVersions));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,email,nickname,const DeepCollectionEquality().hash(_authProviders),const DeepCollectionEquality().hash(_storeInfos),isDeleted);
+    return Object.hash(runtimeType,id,name,email,nickname,const DeepCollectionEquality().hash(_authProviders),const DeepCollectionEquality().hash(_storeInfos),isDeleted,const DeepCollectionEquality().hash(_agreedNoticeVersions));
 }
 
 @override
 String toString() {
-    return 'User(id: $id, name: $name, email: $email, nickname: $nickname, authProviders: $authProviders, storeInfos: $storeInfos, isDeleted: $isDeleted)';
+    return 'User(id: $id, name: $name, email: $email, nickname: $nickname, authProviders: $authProviders, storeInfos: $storeInfos, isDeleted: $isDeleted, agreedNoticeVersions: $agreedNoticeVersions)';
 }
 
 
@@ -275,7 +289,7 @@ abstract mixin class _$UserCopyWith<$Res> implements $UserCopyWith<$Res> {
   factory _$UserCopyWith(_User value, $Res Function(_User) _then) = __$UserCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, String email, String? nickname, List<String> authProviders, List<UserStoreInfo> storeInfos, bool isDeleted
+ String id, String name, String email, String? nickname, List<String> authProviders, List<UserStoreInfo> storeInfos, bool isDeleted, Map<ConsentType, int> agreedNoticeVersions
 });
 
 
@@ -292,7 +306,7 @@ class __$UserCopyWithImpl<$Res>
 
 /// Create a copy of User
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? email = null,Object? nickname = freezed,Object? authProviders = null,Object? storeInfos = null,Object? isDeleted = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? email = null,Object? nickname = freezed,Object? authProviders = null,Object? storeInfos = null,Object? isDeleted = null,Object? agreedNoticeVersions = null,}) {
   return _then(_User(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -301,7 +315,8 @@ as String,nickname: freezed == nickname ? _self.nickname : nickname // ignore: c
 as String?,authProviders: null == authProviders ? _self._authProviders : authProviders // ignore: cast_nullable_to_non_nullable
 as List<String>,storeInfos: null == storeInfos ? _self._storeInfos : storeInfos // ignore: cast_nullable_to_non_nullable
 as List<UserStoreInfo>,isDeleted: null == isDeleted ? _self.isDeleted : isDeleted // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,agreedNoticeVersions: null == agreedNoticeVersions ? _self._agreedNoticeVersions : agreedNoticeVersions // ignore: cast_nullable_to_non_nullable
+as Map<ConsentType, int>,
   ));
 }
 

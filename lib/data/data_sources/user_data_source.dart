@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/data/data_sources/firestore_data_source_base.dart';
+import 'package:studio_chance/data/models/consent_model.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/models/user_store_info_model.dart';
 
@@ -11,7 +13,7 @@ part 'user_data_source.g.dart';
 
 /// 사용자 정보는 읽을 수 있는 사람에 따라 세 곳에 나눠 저장한다 (ADR-0009)
 /// - `users/{uid}`: 닉네임과 삭제 여부. 로그인한 사용자가 서로 읽는다
-/// - `users/{uid}/private/account`: 이메일·이름·로그인 수단. 본인만 읽는다
+/// - `users/{uid}/private/account`: 이메일·이름·로그인 수단·동의 기록. 본인만 읽는다
 /// - `users/{uid}/storeInfos/{storeId}`: 내 점포 항목. 본인과 그 점포의 관리자만 읽는다
 abstract interface class UserDataSource {
   /// 본인 정보 조회. 다른 사용자는 Rules가 거부하므로 [getUserProfile]을 쓴다
@@ -33,6 +35,13 @@ abstract interface class UserDataSource {
 
   /// 로그인 시점 정보 갱신 (`lastLoginAt`, `authProviders`)
   Future<void> recordLogin(String uid, {required List<String> authProviders});
+
+  /// 동의를 저장하거나([isAgreed]가 true) 철회해 기록을 지운다 (ADR-0010)
+  Future<void> saveConsent(
+    String uid,
+    ConsentType type, {
+    required bool isAgreed,
+  });
 
   /// 점포 정보 업데이트 — 값이 null인 필드는 지운다
   Future<void> updateStoreInfo(
@@ -213,6 +222,31 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
         'lastLoginAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
+    } catch (e) {
+      throw handleFirestoreError(e);
+    }
+  }
+
+  @override
+  Future<void> saveConsent(
+    String uid,
+    ConsentType type, {
+    required bool isAgreed,
+  }) async {
+    final field = switch (type) {
+      ConsentType.screenshot => 'screenshotConsent',
+      ConsentType.usageData => 'usageDataConsent',
+    };
+    try {
+      await writeToServer(
+        _firestore,
+        (tx) => tx.update(_accountDocRef(uid), {
+          field: isAgreed
+              ? ConsentModel.agreedNow(version: type.noticeVersion)
+              : FieldValue.delete(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }),
+      );
     } catch (e) {
       throw handleFirestoreError(e);
     }

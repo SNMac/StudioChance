@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/constants/data_constants.dart';
@@ -389,6 +390,57 @@ void main() {
   });
 
   // =========================================================================
+  // saveConsent
+  // =========================================================================
+
+  group('saveConsent', () {
+    late String uid;
+
+    setUp(() async {
+      uid = FakeFirestoreHelper.generateId();
+      await dataSource.createUser(_testUser(id: uid));
+    });
+
+    Future<Set<ConsentType>> readAgreed() async {
+      final user = (await dataSource.getUser(uid))!.toEntity();
+      return ConsentType.values.where(user.hasAgreedTo).toSet();
+    }
+
+    test('가입한 직후에는 아무것도 동의하지 않은 상태다', () async {
+      expect(await readAgreed(), isEmpty);
+    });
+
+    for (final type in ConsentType.values) {
+      test('${type.name}: 동의하면 그 동의만 남고 철회하면 사라진다', () async {
+        await dataSource.saveConsent(uid, type, isAgreed: true);
+        expect(await readAgreed(), {type});
+
+        await dataSource.saveConsent(uid, type, isAgreed: false);
+        expect(await readAgreed(), isEmpty);
+      });
+    }
+
+    // Rules가 받는 모양이다 (firestore.rules의 isValidConsent)
+    test('안내문 버전과 동의 시각을 본인 전용 문서에 저장한다', () async {
+      await dataSource.saveConsent(uid, ConsentType.screenshot, isAgreed: true);
+
+      final account = (await fakeFirestore.accountRef(uid).get()).data();
+      expect(account?['screenshotConsent'], {
+        'version': isA<int>(),
+        'agreedAt': isA<Timestamp>(),
+      });
+    });
+
+    test('다시 로그인해도 동의가 남아 있다', () async {
+      await dataSource.saveConsent(uid, ConsentType.usageData, isAgreed: true);
+
+      await dataSource.recordLogin(uid, authProviders: ['apple.com']);
+
+      expect(await readAgreed(), {ConsentType.usageData});
+    });
+  });
+
+  // =========================================================================
   // 오프라인
   // =========================================================================
 
@@ -410,6 +462,16 @@ void main() {
       '내 점포 설정 수정': () =>
           dataSource.updateStoreInfo(user.id, 'store-1', {'memo': '메모'}),
       '계정 삭제': () => dataSource.markAccountDeleted(user.id, nickname: '닉네임'),
+      '동의': () => dataSource.saveConsent(
+        user.id,
+        ConsentType.screenshot,
+        isAgreed: true,
+      ),
+      '동의 철회': () => dataSource.saveConsent(
+        user.id,
+        ConsentType.usageData,
+        isAgreed: false,
+      ),
     };
     for (final MapEntry(key: name, value: write) in writes.entries) {
       test(name, () async {

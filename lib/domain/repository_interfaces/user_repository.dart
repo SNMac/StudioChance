@@ -2,6 +2,7 @@ import 'package:fpdart/fpdart.dart';
 
 import 'package:studio_chance/domain/entities/auth_info.dart';
 import 'package:studio_chance/domain/entities/user.dart';
+import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 
 abstract interface class UserRepository {
@@ -16,6 +17,13 @@ abstract interface class UserRepository {
   Future<Either<Exception, void>> updateUser({
     required String uid,
     String? nickname,
+  });
+
+  /// 동의를 저장하거나([isAgreed]가 true) 철회한다. 오프라인이면 실패한다 (ADR-0010)
+  Future<Either<Exception, void>> saveConsent({
+    required String uid,
+    required ConsentType type,
+    required bool isAgreed,
   });
 
   /// 사용자의 점포 정보 수정 — 넘긴 값만 바꾼다

@@ -9,6 +9,7 @@ import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/models/user_store_info_model.dart';
 import 'package:studio_chance/domain/entities/auth_info.dart';
 import 'package:studio_chance/domain/entities/user.dart';
+import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/domain/repository_interfaces/user_repository.dart';
@@ -92,6 +93,23 @@ class UserRepositoryImpl implements UserRepository {
       return right(null);
     } catch (e) {
       _logger.e('사용자 업데이트 실패\nuid: $uid');
+      return left(toException(e));
+    }
+  }
+
+  @override
+  Future<Either<Exception, void>> saveConsent({
+    required String uid,
+    required ConsentType type,
+    required bool isAgreed,
+  }) async {
+    try {
+      await _userDataSource.saveConsent(uid, type, isAgreed: isAgreed);
+
+      _logger.i('동의 저장 완료\nuid: $uid, ${type.name}: $isAgreed');
+      return right(null);
+    } catch (e) {
+      _logger.e('동의 저장 실패\nuid: $uid, ${type.name}: $isAgreed');
       return left(toException(e));
     }
   }

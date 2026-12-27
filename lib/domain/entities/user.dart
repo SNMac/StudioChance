@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/domain/entities/user_store_info.dart';
 
@@ -23,9 +24,17 @@ abstract class User with _$User {
 
     /// 삭제된 계정. 닉네임만 남아 있으며 화면에서는 "닉네임 (삭제된 계정)"으로 구분한다
     @Default(false) bool isDeleted,
+
+    /// 동의한 안내문의 버전. 동의하지 않았거나 철회한 항목은 없다.
+    /// 동의 여부는 [hasAgreedTo]로 본다
+    @Default({}) Map<ConsentType, int> agreedNoticeVersions,
   }) = _User;
 
   bool get isNewUser => nickname == null;
+
+  /// 지금 안내문에 동의했는지. 이전 안내문에 한 동의는 동의하지 않은 것으로 본다 (ADR-0010)
+  bool hasAgreedTo(ConsentType type) =>
+      agreedNoticeVersions[type] == type.noticeVersion;
 
   /// 다른 사람에게 보이는 이름. 닉네임이 없으면(가입 직후) 소셜 계정 이름을 쓴다
   String get displayName => nickname ?? name;
