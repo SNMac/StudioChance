@@ -14,7 +14,7 @@ import 'my_page_test_harness.dart';
 
 void main() {
   const titles = {
-    ConsentType.screenshot: '스크린샷 전송',
+    ConsentType.screenshot: 'AI 스크린샷 자동 입력',
     ConsentType.usageData: '사용 데이터 수집',
   };
 

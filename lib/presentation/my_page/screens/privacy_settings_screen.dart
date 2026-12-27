@@ -75,7 +75,7 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
                   '내 점포·공간 이름을 Google의 AI(Gemini)로 보내 예약 정보를 입력합니다.',
                 ),
                 children: [
-                  _buildSwitch(ConsentType.screenshot, title: '스크린샷 전송'),
+                  _buildSwitch(ConsentType.screenshot, title: 'AI 스크린샷 자동 입력'),
                 ],
               ),
               GroupedFormContainer(
