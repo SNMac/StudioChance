@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:http/http.dart' show ClientException;
@@ -9,6 +10,7 @@ import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:studio_chance/common/exceptions/ocr_exceptions.dart';
 import 'package:studio_chance/data/data_sources/gemini_data_source.dart';
+import 'package:studio_chance/data/data_sources/non_fatal_error_recorder.dart';
 import 'package:studio_chance/data/data_sources/offline_checker.dart';
 import 'package:studio_chance/domain/entities/reservation_ocr_result.dart';
 import 'package:studio_chance/domain/repository_interfaces/reservation_ocr_repository.dart';
@@ -19,10 +21,12 @@ class ReservationOcrRepositoryImpl implements ReservationOcrRepository {
   final Logger _logger = Logger();
   final GeminiDataSource _geminiDataSource;
   final OfflineChecker _isOffline;
+  final NonFatalErrorRecorder _recordNonFatalError;
 
   ReservationOcrRepositoryImpl({
     required this._geminiDataSource,
     this._isOffline = isDeviceOffline,
+    this._recordNonFatalError = recordNonFatalErrorToCrashlytics,
   });
 
   @override
@@ -36,11 +40,35 @@ class ReservationOcrRepositoryImpl implements ReservationOcrRepository {
         storeSpaceMap: storeSpaceMap,
       );
       return right(model.toEntity());
-    } catch (e) {
-      _logger.e('OCR 분석 실패', error: e);
-      return left(await _toOcrException(e));
+    } catch (e, stackTrace) {
+      _logger.e('OCR 분석 실패', error: e, stackTrace: stackTrace);
+      final exception = await _toOcrException(e);
+      // 앱이 던진 OcrException은 이미지에서 예약을 찾지 못한 것이라 남기지 않는다
+      if (e is! OcrException && exception is! OcrNetworkException) {
+        unawaited(
+          _recordNonFatalError.tryRecord(
+            _recordableError(e),
+            stackTrace,
+            '스크린샷 자동 입력 실패',
+          ),
+        );
+      }
+      return left(exception);
     }
   }
+
+  /// 모델 ID나 App Check 설정이 잘못되면 서버가 이유를 메시지로 알려 준다. 그 밖의 오류는
+  /// 메시지에 Gemini 응답(예약자 이름·연락처)이 섞일 수 있어 종류만 남긴다
+  Object _recordableError(Object e) => switch (e) {
+    ServerException() ||
+    ServiceApiNotEnabled() ||
+    InvalidApiKey() ||
+    QuotaExceeded() ||
+    UnsupportedUserLocation() ||
+    FirebaseException() ||
+    TypeError() => e,
+    _ => RedactedError(e),
+  };
 
   Future<OcrException> _toOcrException(Object e) async => switch (e) {
     OcrException() => e,

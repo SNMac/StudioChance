@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -104,6 +106,8 @@ class StoreCreationController extends _$StoreCreationController
       );
     } catch (e, st) {
       state = state.copyWith(status: AsyncError(e, st));
+      // Either에 담기지 않은 예외는 예상하지 못한 오류라 Crashlytics에 남긴다 (`ActionRunner`와 같다)
+      Zone.current.handleUncaughtError(e, st);
       return false;
     } finally {
       link.close();

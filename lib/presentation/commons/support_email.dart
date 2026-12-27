@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:studio_chance/common/exceptions/app_exception.dart';
+import 'package:studio_chance/common/utils/exception_utils.dart';
 import 'package:studio_chance/constants/app_constants.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
@@ -57,7 +57,7 @@ Uri supportEmailUri({
   Object? error,
 }) {
   final deviceIdLine = installationId == null ? '' : '기기 ID: $installationId\n';
-  final errorLine = error == null ? '' : '오류 코드: ${_errorCodeOf(error)}\n';
+  final errorLine = error == null ? '' : '오류 코드: ${errorCodeOf(error)}\n';
   final body =
       '''
 앱 이름: ${packageInfo.appName}
@@ -80,9 +80,3 @@ $deviceIdLine$errorLine
 
   return Uri(scheme: 'mailto', path: supportEmail, query: query);
 }
-
-/// 예외 이름과 원본 코드. 원본 메시지는 개인정보가 섞일 수 있어 넣지 않는다
-String _errorCodeOf(Object error) => switch (error) {
-  AppException(:final code?) => '${error.runtimeType} ($code)',
-  _ => '${error.runtimeType}',
-};

@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:fpdart/fpdart.dart';
 import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/common/utils/exception_utils.dart';
 import 'package:studio_chance/data/data_sources/auth_data_source.dart';
+import 'package:studio_chance/data/data_sources/non_fatal_error_recorder.dart';
 import 'package:studio_chance/data/data_sources/user_data_source.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/models/user_store_info_model.dart';
@@ -22,10 +26,12 @@ class UserRepositoryImpl implements UserRepository {
 
   final AuthDataSource _authDataSource;
   final UserDataSource _userDataSource;
+  final NonFatalErrorRecorder _recordNonFatalError;
 
   UserRepositoryImpl({
     required this._authDataSource,
     required this._userDataSource,
+    this._recordNonFatalError = recordNonFatalErrorToCrashlytics,
   });
 
   @override
@@ -57,8 +63,19 @@ class UserRepositoryImpl implements UserRepository {
       }
 
       return right(userModel.toEntity());
-    } catch (e) {
+    } catch (e, stackTrace) {
       _logger.e('fetchOrCreateUser 실패');
+      // 본인 문서를 읽거나 만들지 못하면 스플래시에서 더 나아가지 못하고 문의할 수도 없다.
+      // 다른 곳의 권한 거부와 달리 정상 흐름에서는 나지 않으므로 남긴다 (나머지는 DataSource가 남긴다)
+      if (e is UserPermissionDeniedException && e.code == 'permission-denied') {
+        unawaited(
+          _recordNonFatalError.tryRecord(
+            RedactedError(e),
+            stackTrace,
+            '사용자 정보 로딩 실패',
+          ),
+        );
+      }
       return left(toException(e));
     }
   }

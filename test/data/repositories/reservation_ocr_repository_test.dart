@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' show ClientException;
@@ -14,6 +15,7 @@ import '../../helpers/mocks.dart';
 void main() {
   late MockGeminiDataSource gemini;
   late bool isOffline;
+  late List<Object> recorded;
   late ReservationOcrRepositoryImpl repository;
 
   setUpAll(() => registerFallbackValue(Uint8List(0)));
@@ -21,9 +23,11 @@ void main() {
   setUp(() {
     gemini = MockGeminiDataSource();
     isOffline = false;
+    recorded = [];
     repository = ReservationOcrRepositoryImpl(
       geminiDataSource: gemini,
       isOffline: () async => isOffline,
+      recordNonFatalError: (error, _, _) async => recorded.add(error),
     );
   });
 
@@ -76,6 +80,41 @@ void main() {
         await failWith(OcrNotReservationException('예약 이미지 아님')),
         isA<OcrNotReservationException>(),
       );
+    });
+  });
+
+  group('Crashlytics 기록', () {
+    // Remote Config에 잘못된 모델 ID를 넣었을 때다. 이유가 서버의 메시지에만 있다
+    test('서버가 거부한 이유를 남긴다', () async {
+      final error = ServerException('Publisher model was not found');
+
+      await failWith(error);
+
+      expect(recorded.single, same(error));
+    });
+
+    test('응답 원문이 섞일 수 있는 오류는 종류만 남긴다', () async {
+      for (final error in <Object>[
+        const FormatException('Unexpected end of input', '{"name":"홍길동"'),
+        FirebaseAISdkException('Unhandled format for Candidate: 홍길동'),
+        FirebaseAIException('Candidate was blocked: 홍길동'),
+      ]) {
+        await failWith(error);
+      }
+
+      expect(recorded, hasLength(3));
+      expect(recorded.join(), isNot(contains('홍길동')));
+    });
+
+    test('연결이 끊겼거나 예약 이미지가 아니면 남기지 않는다', () async {
+      await failWith(ClientException('Failed host lookup'));
+      await failWith(OcrNotReservationException('예약 이미지 아님'));
+      isOffline = true;
+      await failWith(
+        FirebaseException(plugin: 'firebase_app_check', code: 'unknown'),
+      );
+
+      expect(recorded, isEmpty);
     });
   });
 }

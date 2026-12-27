@@ -6,9 +6,12 @@ import 'package:fpdart/fpdart.dart';
 import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:studio_chance/common/exceptions/notification_exceptions.dart';
 import 'package:studio_chance/common/utils/exception_utils.dart';
 import 'package:studio_chance/data/data_sources/local_notification_data_source.dart';
+import 'package:studio_chance/data/data_sources/non_fatal_error_recorder.dart';
 import 'package:studio_chance/data/data_sources/notification_data_source.dart';
+import 'package:studio_chance/data/data_sources/offline_checker.dart';
 import 'package:studio_chance/data/data_sources/user_data_source.dart';
 import 'package:studio_chance/data/models/push_message_mapper.dart';
 import 'package:studio_chance/domain/entities/push_message.dart';
@@ -26,6 +29,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
   final NotificationDataSource _notificationDataSource;
   final LocalNotificationDataSource _localNotificationDataSource;
   final UserDataSource _userDataSource;
+  final OfflineChecker _isOffline;
+  final NonFatalErrorRecorder _recordNonFatalError;
 
   /// 마지막으로 등록한 이 기기의 FID. 로그아웃할 때 지울 문서를 찾는 데 쓴다
   String? _lastFid;
@@ -34,6 +39,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
     required this._notificationDataSource,
     required this._localNotificationDataSource,
     required this._userDataSource,
+    this._isOffline = isDeviceOffline,
+    this._recordNonFatalError = recordNonFatalErrorToCrashlytics,
   });
 
   @override
@@ -68,10 +75,22 @@ class NotificationRepositoryImpl implements NotificationRepository {
     try {
       await _notificationDataSource.register();
       return right(null);
-    } catch (e) {
+    } catch (e, stackTrace) {
       _logger.e('FCM 등록 실패');
+      unawaited(_recordRegisterFailure(e, stackTrace));
       return left(toException(e));
     }
+  }
+
+  /// 화면에 알리지 않는 실패라, 남기지 않으면 알림이 오지 않는 것을 아무도 모른다
+  Future<void> _recordRegisterFailure(Object e, StackTrace stackTrace) async {
+    if (e is NotificationNetworkException ||
+        e is NotificationPermissionDeniedException ||
+        await _isOffline()) {
+      return;
+    }
+    // Android는 코드를 항상 unknown으로 알려 메시지까지 있어야 원인을 알 수 있다
+    await _recordNonFatalError.tryRecord(e, stackTrace, 'FCM 등록 실패');
   }
 
   @override

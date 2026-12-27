@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
@@ -52,6 +53,8 @@ class ReservationOcrController extends _$ReservationOcrController {
         state = AsyncError(e, stackTrace);
       }, (ocrResult) => state = AsyncData(ocrResult));
     } catch (e, st) {
+      // Either에 담기지 않은 예외는 예상하지 못한 오류라 Crashlytics에 남긴다 (`ActionRunner`와 같다)
+      Zone.current.handleUncaughtError(e, st);
       if (_generation != myGeneration || !ref.mounted) return;
       _logger.e('OCR 분석 실패', error: e, stackTrace: st);
       state = AsyncError(OcrUnknownException(e.toString()), st);

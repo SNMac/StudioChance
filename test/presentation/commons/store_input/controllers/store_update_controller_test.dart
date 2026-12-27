@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -51,6 +53,27 @@ void main() {
   }
 
   group('submit', () {
+    // 처리되지 않은 오류로 넘겨야 bootstrap.dart가 Crashlytics에 보낸다
+    test('Either에 담기지 않은 예외는 처리되지 않은 오류로도 넘긴다', () async {
+      final error = StateError('예상하지 못한 오류');
+      when(
+        () => mockStoreUseCase.updateStore(
+          original: any(named: 'original'),
+          store: any(named: 'store'),
+        ),
+      ).thenThrow(error);
+      final notifier = notifierFor(opened)..setName('바뀐 점포명');
+      final uncaught = <Object>[];
+
+      final succeeded = await runZonedGuarded(
+        notifier.submit,
+        (e, _) => uncaught.add(e),
+      );
+
+      expect(succeeded, isFalse);
+      expect(uncaught, [error]);
+    });
+
     test('폼을 연 시점의 점포를 original로 넘기고 성공하면 true를 반환한다', () async {
       stubUpdate(right(null));
       final notifier = notifierFor(opened);

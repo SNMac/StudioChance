@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:studio_chance/common/exceptions/notification_exceptions.dart';
 import 'package:studio_chance/data/repositories/notification_repository_impl.dart';
 import 'package:studio_chance/domain/entities/push_message.dart';
 
@@ -61,5 +62,57 @@ void main() {
     }
 
     expect(tapped, isEmpty);
+  });
+
+  group('기기 등록 실패', () {
+    Future<List<Object>> recordedAfterFailing(
+      Exception error, {
+      bool isOffline = false,
+    }) async {
+      final notifications = MockNotificationDataSource();
+      final recorded = <Object>[];
+      when(notifications.register).thenThrow(error);
+      final result = await NotificationRepositoryImpl(
+        notificationDataSource: notifications,
+        localNotificationDataSource: localNotifications,
+        userDataSource: MockUserDataSource(),
+        isOffline: () async => isOffline,
+        recordNonFatalError: (error, _, _) async => recorded.add(error),
+      ).register();
+      await pumpEventQueue();
+
+      expect(expectLeft(result), same(error));
+      return recorded;
+    }
+
+    // 화면에 알리지 않으므로 남기지 않으면 알림이 오지 않는 이유를 알 수 없다
+    test('Crashlytics에 남긴다', () async {
+      final error = NotificationUnknownException(
+        message: 'FIS_AUTH_ERROR',
+        code: 'unknown',
+      );
+
+      expect(await recordedAfterFailing(error), [same(error)]);
+    });
+
+    // Android는 연결이 끊겨도 코드를 unknown으로 알린다
+    test('연결이 끊겼거나 알림을 허용하지 않았으면 남기지 않는다', () async {
+      final unknown = NotificationUnknownException(
+        message: '',
+        code: 'unknown',
+      );
+
+      expect(await recordedAfterFailing(unknown, isOffline: true), isEmpty);
+      expect(
+        await recordedAfterFailing(NotificationNetworkException(message: '')),
+        isEmpty,
+      );
+      expect(
+        await recordedAfterFailing(
+          NotificationPermissionDeniedException(message: ''),
+        ),
+        isEmpty,
+      );
+    });
   });
 }

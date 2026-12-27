@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/repositories/user_repository_impl.dart';
 import 'package:studio_chance/common/enums/social_provider.dart';
@@ -15,14 +16,55 @@ void main() {
   late UserRepositoryImpl repository;
   late MockAuthDataSource mockAuthDs;
   late MockUserDataSource mockUserDs;
+  late List<Object> recorded;
 
   setUp(() {
     mockAuthDs = MockAuthDataSource();
     mockUserDs = MockUserDataSource();
+    recorded = [];
     repository = UserRepositoryImpl(
       authDataSource: mockAuthDs,
       userDataSource: mockUserDs,
+      recordNonFatalError: (error, _, _) async => recorded.add(error),
     );
+  });
+
+  group('fetchOrCreateUser - 실패', () {
+    const authInfo = AuthInfo(
+      uid: 'user-123',
+      email: 'test@example.com',
+      displayName: '테스트',
+      authProviders: ['google.com'],
+    );
+
+    Future<void> failWith(Exception error) async {
+      when(() => mockUserDs.getUser(any())).thenThrow(error);
+      expect(
+        expectLeft(await repository.fetchOrCreateUser(authInfo)),
+        same(error),
+      );
+    }
+
+    // 다른 곳의 권한 거부는 추방·로그아웃으로도 나지만 본인 문서는 늘 읽을 수 있어야 한다
+    test('본인 문서를 읽을 권한이 없으면 Crashlytics에 남긴다', () async {
+      await failWith(
+        UserPermissionDeniedException(
+          message: 'users/user-123',
+          code: 'permission-denied',
+        ),
+      );
+
+      expect(recorded, hasLength(1));
+      expect(recorded.single.toString(), isNot(contains('user-123')));
+    });
+
+    // 파싱 오류는 DataSource가 원래 스택과 함께 이미 남겼다
+    test('네트워크 오류와 DataSource가 남긴 오류는 남기지 않는다', () async {
+      await failWith(UserNetworkException(message: '연결 끊김'));
+      await failWith(UserDataParsingException(message: '파싱 실패'));
+
+      expect(recorded, isEmpty);
+    });
   });
 
   group('fetchOrCreateUser - 기존 사용자', () {

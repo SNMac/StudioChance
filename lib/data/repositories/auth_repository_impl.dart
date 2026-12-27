@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:fpdart/fpdart.dart';
+import 'package:google_sign_in/google_sign_in.dart'
+    show GoogleSignInExceptionCode;
 import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -35,8 +37,9 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       final authModel = await _authDataSource.signInWithGoogle();
       return right(authModel.toEntity());
-    } catch (e) {
+    } catch (e, stackTrace) {
       _logger.e('Google 로그인 실패');
+      _recordIfMisconfigured(e, stackTrace, 'Google 로그인 설정 오류');
       return left(toException(e));
     }
   }
@@ -46,10 +49,32 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       final authModel = await _authDataSource.signInWithApple();
       return right(authModel.toEntity());
-    } catch (e) {
+    } catch (e, stackTrace) {
       _logger.e('Apple 로그인 실패');
+      _recordIfMisconfigured(e, stackTrace, 'Apple 로그인 설정 오류');
       return left(toException(e));
     }
+  }
+
+  /// 콘솔이나 앱 설정이 잘못되면 모든 사용자가 로그인하지 못한다. 문의를 기다리지 않고 알 수 있게
+  /// 남긴다 (ADR-0010)
+  ///
+  /// Android에서 서명 지문(SHA)을 등록하지 않은 경우처럼 사용자가 취소한 것과 같은 코드로 오는
+  /// 설정 오류는 구분할 수 없어 남지 않는다 (google_sign_in_android README "Troubleshooting")
+  void _recordIfMisconfigured(Object e, StackTrace stackTrace, String reason) {
+    final isMisconfigured = switch (e) {
+      AuthOperationNotAllowedException() ||
+      AuthInvalidCredentialException() ||
+      AuthMethodNotSupportedException() => true,
+      AuthUnknownException(:final code) =>
+        code == GoogleSignInExceptionCode.clientConfigurationError.name ||
+            code == GoogleSignInExceptionCode.providerConfigurationError.name,
+      _ => false,
+    };
+    if (!isMisconfigured) return;
+    unawaited(
+      _recordNonFatalError.tryRecord(RedactedError(e), stackTrace, reason),
+    );
   }
 
   @override
@@ -99,8 +124,14 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await _authDataSource.deleteAuth();
       return right(null);
-    } catch (e) {
+    } catch (e, stackTrace) {
       _logger.e('Auth 계정 삭제 실패');
+      // 사용자 문서는 이미 정리한 뒤라 계정이 반만 지워진 채 남는다. 네트워크 오류여도 남긴다
+      await _recordNonFatalError.tryRecord(
+        RedactedError(e),
+        stackTrace,
+        '계정 삭제 중 Auth 계정을 지우지 못함',
+      );
       return left(toException(e));
     }
   }

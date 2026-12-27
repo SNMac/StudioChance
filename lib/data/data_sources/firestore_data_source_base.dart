@@ -9,6 +9,20 @@ import 'package:studio_chance/data/data_sources/non_fatal_error_recorder.dart';
 /// 오프라인이라고 알리기까지 8초쯤 걸린다
 const int serverWriteMaxAttempts = 2;
 
+/// 앱이나 배포가 잘못되지 않아도 나는 코드라 Crashlytics에 남기지 않는다. 연결이 끊기거나,
+/// 다른 멤버가 먼저 지우거나, 추방·로그아웃으로 권한을 잃었을 때 온다
+///
+/// `unauthenticated`는 넣지 않는다. 로그인한 뒤에만 부르는 Callable에서 App Check 설정이
+/// 잘못됐을 때 오는 코드다
+const _expectedCodes = {
+  'permission-denied',
+  'not-found',
+  'unavailable',
+  'deadline-exceeded',
+  'aborted',
+  'cancelled',
+};
+
 /// Firestore DataSource 공통 에러 핸들링 기반 클래스
 ///
 /// - Firebase 에러 코드 추출 / 파싱 예외 감지 / 도메인 예외 통과 로직을 단일 위치에 구현
@@ -58,28 +72,32 @@ abstract class FirestoreDataSourceBase {
 
     if (isDomainException(e)) return e as Exception;
 
+    if (e is FirebaseException) {
+      if (!_expectedCodes.contains(e.code)) _recordFirebaseError(e);
+      return mapFirebaseCode(e.code, e.message ?? 'Cloud Firestore Error');
+    }
+
+    // 문서를 모델로 바꾸지 못했거나 예상하지 못한 오류다. TypeError의 메시지에는 타입 이름만
+    // 있지만, 나머지는 문서의 값이 섞일 수 있어 종류만 남긴다
+    _record(e is TypeError ? e : RedactedError(e), stackTrace);
+
     // 모르는 enum 값은 ArgumentError로 온다
     if (e is TypeError || e is FormatException || e is ArgumentError) {
       return buildParsingException('데이터 파싱에 실패했습니다.\n${e.toString()}');
     }
-
-    if (e is FirebaseException) {
-      if (e.code == 'failed-precondition') {
-        // 조회에 필요한 인덱스를 배포하지 않았을 때의 코드다. 안내 창으로 끝나 사용자 기기 밖에서는
-        // 알 수 없으므로 남긴다. 인덱스를 만드는 링크는 원래 오류의 메시지에 있다.
-        // Crashlytics는 스택으로 이슈를 묶으므로, 모든 조회가 거치는 이 메서드의 프레임은 뺀다
-        final callerFrames = StackTrace.current.toString().split('\n').skip(1);
-        unawaited(
-          _recordNonFatalError.tryRecord(
-            e,
-            StackTrace.fromString(callerFrames.join('\n')),
-            errorLogTag,
-          ),
-        );
-      }
-      return mapFirebaseCode(e.code, e.message ?? 'Cloud Firestore Error');
-    }
-
     return mapFirebaseCode('', e.toString());
   }
+
+  void _recordFirebaseError(FirebaseException e) {
+    // 조회에 필요한 인덱스를 배포하지 않았을 때는 failed-precondition으로 오고, 인덱스를 만드는
+    // 링크가 원래 메시지에 있다. 다른 코드의 메시지에는 문서 경로가 들어갈 수 있다
+    final error = e.code == 'failed-precondition' ? e : RedactedError(e);
+    // Crashlytics는 스택으로 이슈를 묶는다. 플러그인이 던진 오류의 스택은 어느 조회든 비슷하므로
+    // 부른 자리의 스택을 쓰고, 모든 조회가 거치는 이 클래스의 프레임은 뺀다
+    final callerFrames = StackTrace.current.toString().split('\n').skip(2);
+    _record(error, StackTrace.fromString(callerFrames.join('\n')));
+  }
+
+  void _record(Object error, StackTrace stackTrace) =>
+      unawaited(_recordNonFatalError.tryRecord(error, stackTrace, errorLogTag));
 }

@@ -31,6 +31,52 @@ void main() {
     );
   });
 
+  group('로그인 실패', () {
+    Future<void> failGoogleWith(Exception error) async {
+      when(() => mockAuthDs.signInWithGoogle()).thenThrow(error);
+      expect(expectLeft(await repository.signInWithGoogle()), same(error));
+    }
+
+    // 모든 사용자가 로그인하지 못하는데 문의가 오기 전에는 알 수 없다
+    test('콘솔이나 앱 설정이 잘못된 오류는 기록한다', () async {
+      await failGoogleWith(
+        AuthUnknownException(message: '', code: 'clientConfigurationError'),
+      );
+      await failGoogleWith(
+        AuthOperationNotAllowedException(
+          message: '',
+          code: 'operation-not-allowed',
+        ),
+      );
+      when(() => mockAuthDs.signInWithApple()).thenThrow(
+        AuthInvalidCredentialException(message: '', code: 'invalid-credential'),
+      );
+      expectLeft(await repository.signInWithApple());
+
+      expect(recordedReasons, hasLength(3));
+    });
+
+    test('사용자나 네트워크 때문에 나는 오류는 기록하지 않는다', () async {
+      await failGoogleWith(AuthCancelledException(message: '취소'));
+      await failGoogleWith(AuthNetworkException(message: '네트워크 오류'));
+      await failGoogleWith(AuthUserDisabledException(message: '사용 중지'));
+      await failGoogleWith(
+        AuthUnknownException(message: '', code: 'interrupted'),
+      );
+
+      expect(recordedReasons, isEmpty);
+    });
+  });
+
+  // 사용자 문서를 정리한 뒤라 계정이 반만 지워진 채 남는다
+  test('Auth 계정을 지우지 못하면 기록하고 실패를 알린다', () async {
+    final error = AuthUnknownException(message: '', code: 'internal-error');
+    when(() => mockAuthDs.deleteAuth()).thenThrow(error);
+
+    expect(expectLeft(await repository.delete()), same(error));
+    expect(recordedReasons, hasLength(1));
+  });
+
   group('prepareDeletion', () {
     test('Google로 재인증하면 revoke 없이 성공한다', () async {
       when(() => mockAuthDs.reauthenticate()).thenAnswer((_) async => null);
