@@ -386,6 +386,7 @@ class StoreRepositoryImpl implements StoreRepository {
     );
     if (store.spaceOptions.isNotEmpty) return store;
 
+    _logger.w('점포에 공간이 없어 빈 요금표의 기본 공간으로 대신한다 — storeId: ${store.id}');
     return store.copyWith(
       spaceOptions: [
         SpaceOption(

@@ -627,9 +627,13 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         // 도메인 실패는 HttpsError가 아니라 판별 값으로 온다. mapFirebaseCode는
         // 이 DataSource의 모든 Firestore 호출과 공유되므로 not-found·
         // deadline-exceeded에 초대 코드 전용 의미를 얹을 수 없기 때문이다.
-        final failure = inviteLookupFailureOf(data['reason'] as String?);
-        if (failure == null) return null;
-        throw failure;
+        final reason = data['reason'] as String?;
+        final failure = inviteLookupFailureOf(reason);
+        if (failure != null) throw failure;
+        if (reason != 'notFound') {
+          logger.w('모르는 초대 코드 실패 사유라 코드가 없는 것으로 처리한다: $reason');
+        }
+        return null;
       }
 
       return InviteStorePreviewModel.fromJson(

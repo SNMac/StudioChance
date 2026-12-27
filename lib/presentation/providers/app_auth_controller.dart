@@ -35,7 +35,13 @@ Future<User?> currentUser(Ref ref) async {
   if (!user.storeInfos.any((info) => info.isScheduledForDeletion)) return user;
   final offset = await ref
       .watch(serverClockOffsetProvider.future)
-      .timeout(_serverClockTimeout, onTimeout: () => Duration.zero);
+      .timeout(
+        _serverClockTimeout,
+        onTimeout: () {
+          Logger().w('서버 시각이 늦어 삭제 예정 점포의 기한을 기기 시계로 판정한다');
+          return Duration.zero;
+        },
+      );
   return user.withoutExpiredStores(DateTime.now().add(offset));
 }
 

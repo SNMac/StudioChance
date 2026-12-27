@@ -40,7 +40,7 @@ final class CurrentUserProvider
   }
 }
 
-String _$currentUserHash() => r'40ade47ca586ca482d479b25ce12f1ab254be201';
+String _$currentUserHash() => r'2aa2820f97c346332b20d1966e12153f7ac98816';
 
 @ProviderFor(AppAuthController)
 final appAuthControllerProvider = AppAuthControllerProvider._();

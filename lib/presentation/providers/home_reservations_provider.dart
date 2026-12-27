@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
@@ -94,7 +95,14 @@ Stream<List<Reservation>> _buildMergedStream({
             emitIfReady();
             // Firestore snapshots() 스트림은 에러 후 종료됨
             // 네트워크 에러만 재연결, 그 외(권한 거부·파싱 오류 등)는 재연결 없이 종료
-            if (e is ReservationNetworkException && !controller.isClosed) {
+            final willReconnect =
+                e is ReservationNetworkException && !controller.isClosed;
+            // 화면에는 이 점포의 예약이 없는 것처럼 보인다
+            Logger().w(
+              '예약 실시간 조회 끊김 — storeId: $id, 재연결: $willReconnect',
+              error: e,
+            );
+            if (willReconnect) {
               Future.delayed(const Duration(seconds: 5), () {
                 if (!controller.isClosed) connectStore(id);
               });

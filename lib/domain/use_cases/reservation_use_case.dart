@@ -439,12 +439,20 @@ class ReservationUseCaseImpl implements ReservationUseCase {
         return left(error);
       },
       (store) {
-        if (store == null) return right(reservation);
+        if (store == null) {
+          _logger.w('점포가 없어 예약에 저장된 가격을 유지한다');
+          return right(reservation);
+        }
 
         final priceSetting = store.priceSettingForSpace(
           reservation.spaceOptionId,
         );
-        if (priceSetting == null) return right(reservation);
+        if (priceSetting == null) {
+          _logger.w(
+            '공간의 요금표가 없어 예약에 저장된 가격을 유지한다 — spaceOptionId: ${reservation.spaceOptionId}',
+          );
+          return right(reservation);
+        }
 
         return right(
           _applyPriceSetting(

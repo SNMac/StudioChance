@@ -196,15 +196,20 @@ class NotificationController extends _$NotificationController {
   void _handleMessage(PushMessage message) {
     final storeId = joinRequestStoreIdOf(message);
     final membershipLocation = membershipChangeLocationOf(message);
-    if (storeId == null && membershipLocation == null) return;
+    if (storeId == null && membershipLocation == null) {
+      _logger.d('누른 알림에서 옮겨 갈 화면이 없어 무시 — type: ${message.type}');
+      return;
+    }
 
     final status = ref.read(appAuthControllerProvider).value;
     if (status != AppStatus.authenticated) {
       // 스플래시·온보딩 중이면 이동할 수 없으므로 보류한다.
       _pendingMessage = message;
+      _logger.d('로그인을 마칠 때까지 누른 알림 보류 — type: ${message.type}');
       return;
     }
 
+    _logger.d('누른 알림의 화면으로 이동 — type: ${message.type}');
     _refreshMembership(message);
 
     final router = ref.read(goRouterProvider);
