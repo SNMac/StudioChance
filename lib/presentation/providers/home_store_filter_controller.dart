@@ -77,3 +77,15 @@ class HomeStoreFilterController extends _$HomeStoreFilterController {
     await prefs.setStringList(_kDeselectedStoreIdsKey, deselectedIds);
   }
 }
+
+/// 홈 캘린더에서 뺀 점포가 있는지. 사용자 정보를 불러오기 전에는 뺀 점포가 없는 것으로 본다
+@riverpod
+bool isHomeStoreFiltered(Ref ref) {
+  final selectedIds = ref.watch(homeStoreFilterControllerProvider);
+  final storeInfos = ref
+      .watch(currentUserProvider)
+      .asData
+      ?.value
+      ?.memberStoreInfos;
+  return storeInfos?.any((info) => !selectedIds.contains(info.id)) ?? false;
+}

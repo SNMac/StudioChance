@@ -20,6 +20,9 @@ class FakeReservationStatsRepository implements ReservationStatsRepository {
   /// 설정하면 이것이 끝날 때까지 예약 조회가 답하지 않는다
   Future<void>? reservationsGate;
 
+  /// 예약을 조회한 횟수. 점포마다 한 번씩 는다
+  int reservationsQueryCount = 0;
+
   Iterable<StatsReservation> _inRange(
     String storeId,
     DateTime start,
@@ -40,6 +43,7 @@ class FakeReservationStatsRepository implements ReservationStatsRepository {
     required DateTime start,
     required DateTime end,
   }) async {
+    reservationsQueryCount++;
     await reservationsGate;
     if (reservationsError case final error?) return left(error);
     return right((

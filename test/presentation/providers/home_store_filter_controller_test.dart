@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/home_store_filter_controller.dart';
+import 'package:studio_chance/presentation/providers/hour_height_preference_provider.dart';
 
 import '../../helpers/fake_entities.dart';
 
@@ -61,5 +62,22 @@ void main() {
 
     // 로딩 중 빈 선택이 되면 홈 캘린더가 빈 예약 목록을 내보낸다
     expect(container.read(homeStoreFilterControllerProvider), {'s1', 's2'});
+  });
+
+  test('뺀 점포가 있을 때만 필터 중이고 사용자 정보가 없으면 아니다', () async {
+    final container = buildContainer(storeIds: ['s1', 's2']);
+    final sub = container.listen(isHomeStoreFilteredProvider, (_, _) {});
+    addTearDown(sub.close);
+    expect(sub.read(), isFalse);
+
+    await container.read(currentUserProvider.future);
+    await container.read(sharedPreferencesProvider.future);
+    expect(sub.read(), isFalse);
+
+    container.read(homeStoreFilterControllerProvider.notifier).toggle('s1');
+    expect(sub.read(), isTrue);
+
+    container.read(homeStoreFilterControllerProvider.notifier).toggle('s1');
+    expect(sub.read(), isFalse);
   });
 }

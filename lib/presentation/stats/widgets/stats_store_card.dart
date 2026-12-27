@@ -8,6 +8,8 @@ import 'package:studio_chance/presentation/commons/extensions/store_color_extens
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_caption.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/store_color_dot.dart';
+import 'package:studio_chance/presentation/stats/widgets/rolling_number_text.dart';
+import 'package:studio_chance/presentation/stats/widgets/stats_motion.dart';
 
 /// 색 점(8)과 간격(8)만큼 들여써 점포명과 왼쪽을 맞춘다
 const double _contentIndent = 16;
@@ -31,7 +33,9 @@ class StatsStoreCard extends StatelessWidget {
       header: GroupedFormCaption.header(comparesRevenue ? '점포별 비교' : '점포별 방문자'),
       children: [
         for (final store in stats.stores)
+          // 점포를 빼거나 넣어도 남은 점포는 자기 값에서 이어서 움직이게 한다
           _StoreRow(
+            key: ValueKey(store.store.id),
             storeStats: store,
             comparesRevenue: comparesRevenue,
             total: total,
@@ -43,6 +47,7 @@ class StatsStoreCard extends StatelessWidget {
 
 class _StoreRow extends StatelessWidget {
   const _StoreRow({
+    super.key,
     required this.storeStats,
     required this.comparesRevenue,
     required this.total,
@@ -90,7 +95,7 @@ class _StoreRow extends StatelessWidget {
                     ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(
+                      child: RollingNumberText(
                         comparesRevenue
                             ? compared.formattedPrice
                             : visitorsText,
@@ -111,12 +116,17 @@ class _StoreRow extends StatelessWidget {
                 height: 6,
                 color: context.tertiarySystemFill,
                 alignment: AlignmentDirectional.centerStart,
-                child: FractionallySizedBox(
-                  widthFactor: total <= 0
-                      ? 0
-                      : (compared / total).clamp(0, 1).toDouble(),
-                  child: Container(
-                    color: Color(store.color.foregroundColorValue),
+                child: AnimatedStatsBars<String>(
+                  lengths: {
+                    store.id: total <= 0
+                        ? 0
+                        : (compared / total).clamp(0, 1).toDouble(),
+                  },
+                  builder: (context, lengths) => FractionallySizedBox(
+                    widthFactor: lengths[store.id] ?? 0,
+                    child: Container(
+                      color: Color(store.color.foregroundColorValue),
+                    ),
                   ),
                 ),
               ),
@@ -124,7 +134,7 @@ class _StoreRow extends StatelessWidget {
           if (comparesRevenue)
             Padding(
               padding: const EdgeInsetsDirectional.only(start: _contentIndent),
-              child: Text(
+              child: RollingNumberText(
                 '방문자 $visitorsText',
                 style: textTheme.labelMedium?.copyWith(
                   height: 1.2,

@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/domain/entities/reservation_stats.dart';
+import 'package:studio_chance/domain/entities/stats_period.dart';
 import 'package:studio_chance/domain/entities/user_store_info.dart';
 import 'package:studio_chance/domain/use_cases/reservation_stats_use_case_provider.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
@@ -13,9 +14,22 @@ part 'reservation_stats_provider.g.dart';
 /// 점포마다 여러 쿼리를 되풀이한다
 Duration? _noRetry(int retryCount, Object error) => null;
 
-/// 고른 기간과 점포의 예약 통계
-@Riverpod(retry: _noRetry)
-Future<ReservationStats> reservationStats(Ref ref) async {
+/// 예약 통계와 그것을 구한 조건.
+///
+/// 조건을 바꾸거나 탭에 다시 들어와 새로 불러오는 동안 이전 통계를 보여준다. 화면은 지금
+/// 고른 조건이 아니라 여기 담긴 조건을 써야 제목과 숫자의 기간이 어긋나지 않고, 계정을
+/// 바꿨을 때 이전 계정의 통계를 걸러낼 수 있다
+typedef LoadedReservationStats = ({
+  String? userId,
+  StatsPeriod period,
+  Set<String> storeIds,
+  ReservationStats stats,
+});
+
+/// 고른 기간과 점포의 예약 통계. 탭을 떠나도 버리지 않으며, 다시 들어올 때 화면이 새로
+/// 불러오게 한다
+@Riverpod(keepAlive: true, retry: _noRetry)
+Future<LoadedReservationStats> reservationStats(Ref ref) async {
   final useCase = ref.watch(reservationStatsUseCaseProvider);
   final period = ref.watch(statsPeriodControllerProvider);
   final selectedIds = ref.watch(statsSelectedStoreIdsProvider);
@@ -29,5 +43,9 @@ Future<ReservationStats> reservationStats(Ref ref) async {
     ],
     now: DateTime.now(),
   );
-  return result.fold((error) => throw error, (stats) => stats);
+  return result.fold(
+    (error) => throw error,
+    (stats) =>
+        (userId: user?.id, period: period, storeIds: selectedIds, stats: stats),
+  );
 }

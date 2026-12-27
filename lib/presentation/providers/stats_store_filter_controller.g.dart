@@ -10,11 +10,11 @@ part of 'stats_store_filter_controller.dart';
 // ignore_for_file: type=lint, type=warning
 /// 예약 통계에서 뺀 점포 ID 집합.
 ///
-/// 홈 필터와 달리 저장하지 않아 통계를 열 때마다 전체 점포로 시작한다. 전에 해제한
-/// 점포가 빠진 채 매출이 적게 보이는 것을 막기 위해서다.
+/// 탭을 떠나도 유지하지만, 홈 필터와 달리 저장하지 않아 앱을 새로 켜거나 계정을 바꾸면
+/// 전체 점포로 시작한다. 전에 해제한 점포가 빠진 채 매출이 적게 보이는 것을 막기 위해서다.
 ///
-/// 고른 점포가 아니라 뺀 점포를 가진다. 통계를 보는 도중 사용자 정보가 갱신돼도(멤버
-/// 구성 변화 알림 등) 다시 만들어지지 않아 해제한 점포가 그대로 빠져 있다.
+/// 고른 점포가 아니라 뺀 점포를 가진다. 사용자 정보가 갱신돼도(멤버 구성 변화 알림 등)
+/// 같은 계정이면 다시 만들어지지 않아 해제한 점포가 그대로 빠져 있다.
 
 @ProviderFor(StatsStoreFilterController)
 final statsStoreFilterControllerProvider =
@@ -22,27 +22,27 @@ final statsStoreFilterControllerProvider =
 
 /// 예약 통계에서 뺀 점포 ID 집합.
 ///
-/// 홈 필터와 달리 저장하지 않아 통계를 열 때마다 전체 점포로 시작한다. 전에 해제한
-/// 점포가 빠진 채 매출이 적게 보이는 것을 막기 위해서다.
+/// 탭을 떠나도 유지하지만, 홈 필터와 달리 저장하지 않아 앱을 새로 켜거나 계정을 바꾸면
+/// 전체 점포로 시작한다. 전에 해제한 점포가 빠진 채 매출이 적게 보이는 것을 막기 위해서다.
 ///
-/// 고른 점포가 아니라 뺀 점포를 가진다. 통계를 보는 도중 사용자 정보가 갱신돼도(멤버
-/// 구성 변화 알림 등) 다시 만들어지지 않아 해제한 점포가 그대로 빠져 있다.
+/// 고른 점포가 아니라 뺀 점포를 가진다. 사용자 정보가 갱신돼도(멤버 구성 변화 알림 등)
+/// 같은 계정이면 다시 만들어지지 않아 해제한 점포가 그대로 빠져 있다.
 final class StatsStoreFilterControllerProvider
     extends $NotifierProvider<StatsStoreFilterController, Set<String>> {
   /// 예약 통계에서 뺀 점포 ID 집합.
   ///
-  /// 홈 필터와 달리 저장하지 않아 통계를 열 때마다 전체 점포로 시작한다. 전에 해제한
-  /// 점포가 빠진 채 매출이 적게 보이는 것을 막기 위해서다.
+  /// 탭을 떠나도 유지하지만, 홈 필터와 달리 저장하지 않아 앱을 새로 켜거나 계정을 바꾸면
+  /// 전체 점포로 시작한다. 전에 해제한 점포가 빠진 채 매출이 적게 보이는 것을 막기 위해서다.
   ///
-  /// 고른 점포가 아니라 뺀 점포를 가진다. 통계를 보는 도중 사용자 정보가 갱신돼도(멤버
-  /// 구성 변화 알림 등) 다시 만들어지지 않아 해제한 점포가 그대로 빠져 있다.
+  /// 고른 점포가 아니라 뺀 점포를 가진다. 사용자 정보가 갱신돼도(멤버 구성 변화 알림 등)
+  /// 같은 계정이면 다시 만들어지지 않아 해제한 점포가 그대로 빠져 있다.
   StatsStoreFilterControllerProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
         name: r'statsStoreFilterControllerProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -64,15 +64,15 @@ final class StatsStoreFilterControllerProvider
 }
 
 String _$statsStoreFilterControllerHash() =>
-    r'98472d6aa08c65c480e89c8bdb04c9ab6316d3c0';
+    r'c411ba0c65edc059b76c49493b04c54065b04416';
 
 /// 예약 통계에서 뺀 점포 ID 집합.
 ///
-/// 홈 필터와 달리 저장하지 않아 통계를 열 때마다 전체 점포로 시작한다. 전에 해제한
-/// 점포가 빠진 채 매출이 적게 보이는 것을 막기 위해서다.
+/// 탭을 떠나도 유지하지만, 홈 필터와 달리 저장하지 않아 앱을 새로 켜거나 계정을 바꾸면
+/// 전체 점포로 시작한다. 전에 해제한 점포가 빠진 채 매출이 적게 보이는 것을 막기 위해서다.
 ///
-/// 고른 점포가 아니라 뺀 점포를 가진다. 통계를 보는 도중 사용자 정보가 갱신돼도(멤버
-/// 구성 변화 알림 등) 다시 만들어지지 않아 해제한 점포가 그대로 빠져 있다.
+/// 고른 점포가 아니라 뺀 점포를 가진다. 사용자 정보가 갱신돼도(멤버 구성 변화 알림 등)
+/// 같은 계정이면 다시 만들어지지 않아 해제한 점포가 그대로 빠져 있다.
 
 abstract class _$StatsStoreFilterController extends $Notifier<Set<String>> {
   Set<String> build();
@@ -109,7 +109,7 @@ final class StatsSelectedStoreIdsProvider
         argument: null,
         retry: null,
         name: r'statsSelectedStoreIdsProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -137,7 +137,54 @@ final class StatsSelectedStoreIdsProvider
 }
 
 String _$statsSelectedStoreIdsHash() =>
-    r'7e616e9f9ca3654d22bd195c26fe99b08351547e';
+    r'0e1c57f41f644736a4be8ebbeef6dff70d1f4b78';
+
+/// 예약 통계에서 뺀 점포가 있는지
+
+@ProviderFor(isStatsStoreFiltered)
+final isStatsStoreFilteredProvider = IsStatsStoreFilteredProvider._();
+
+/// 예약 통계에서 뺀 점포가 있는지
+
+final class IsStatsStoreFilteredProvider
+    extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// 예약 통계에서 뺀 점포가 있는지
+  IsStatsStoreFilteredProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'isStatsStoreFilteredProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$isStatsStoreFilteredHash();
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    return isStatsStoreFiltered(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$isStatsStoreFilteredHash() =>
+    r'f0820b2d63235057206858c31d9d20881cd44e40';
 
 @ProviderFor(_memberStoreIds)
 final _memberStoreIdsProvider = _MemberStoreIdsProvider._();
@@ -151,7 +198,7 @@ final class _MemberStoreIdsProvider
         argument: null,
         retry: null,
         name: r'_memberStoreIdsProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -178,4 +225,4 @@ final class _MemberStoreIdsProvider
   }
 }
 
-String _$_memberStoreIdsHash() => r'bac9f5a5f7990449fed207fb2479879f7bb5df01';
+String _$_memberStoreIdsHash() => r'89f034b73725ce98a5dff2e09e53000ef1848c6b';

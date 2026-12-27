@@ -8,6 +8,7 @@ import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/widgets/nav_bar_chevron.dart';
 import 'package:studio_chance/presentation/commons/widgets/picker_sheet.dart';
+import 'package:studio_chance/presentation/commons/widgets/store_filter_icon.dart';
 import 'package:studio_chance/presentation/commons/widgets/store_filter_modal.dart';
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_store_filter_controller.dart';
@@ -109,10 +110,8 @@ class HomeNavBar extends ConsumerWidget {
                   width: 44.0,
                   height: navBarHeight,
                   child: Center(
-                    child: Icon(
-                      CupertinoIcons.line_horizontal_3_decrease_circle,
-                      size: 28.0,
-                      color: context.label,
+                    child: StoreFilterIcon(
+                      isFiltered: ref.watch(isHomeStoreFilteredProvider),
                     ),
                   ),
                 ),

@@ -4,6 +4,7 @@ import 'package:studio_chance/domain/entities/reservation_stats.dart';
 import 'package:studio_chance/domain/entities/stats_period.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/stats/utils/stats_formatter.dart';
+import 'package:studio_chance/presentation/stats/widgets/rolling_number_text.dart';
 import 'package:studio_chance/presentation/stats/widgets/stats_bar_chart.dart';
 
 /// 고른 기간의 매출(금액을 볼 수 없으면 예약 건수)과 지난 기간 비교, 막대그래프
@@ -43,7 +44,7 @@ class StatsRevenueSection extends StatelessWidget {
             // 큰 금액과 글자 배율이 겹치면 한 줄에 들어가지 않으므로 줄여서 담는다
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
+              child: RollingNumberText(
                 stats.confirmed.primaryText,
                 style: textTheme.headlineLarge?.copyWith(
                   fontSize: 34,
@@ -57,7 +58,7 @@ class StatsRevenueSection extends StatelessWidget {
                 style: captionStyle,
               ),
             if (previous != null && !stats.isEmpty)
-              Text(
+              RollingNumberText(
                 '${period.previousTitle} ${previous.primaryText}',
                 style: captionStyle,
               ),
@@ -66,9 +67,9 @@ class StatsRevenueSection extends StatelessWidget {
         Stack(
           alignment: Alignment.center,
           children: [
-            // 새로 집계하면 누른 막대와 막대 수가 다른 이전 그래프의 상태를 버린다
+            // 단위가 바뀌면 막대의 뜻이 달라지므로 이어서 움직이지 않고 0에서 새로 그린다
             StatsBarChart(
-              key: ObjectKey(stats),
+              key: ValueKey(period.unit),
               bars: stats.bars,
               period: period,
               now: now,

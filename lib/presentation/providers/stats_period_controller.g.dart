@@ -8,22 +8,22 @@ part of 'stats_period_controller.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// 예약 통계에서 고른 기간. 올해의 월별로 시작한다
+/// 예약 통계에서 고른 기간. 올해의 월별로 시작하고, 탭을 떠나도 고른 기간을 유지한다
 
 @ProviderFor(StatsPeriodController)
 final statsPeriodControllerProvider = StatsPeriodControllerProvider._();
 
-/// 예약 통계에서 고른 기간. 올해의 월별로 시작한다
+/// 예약 통계에서 고른 기간. 올해의 월별로 시작하고, 탭을 떠나도 고른 기간을 유지한다
 final class StatsPeriodControllerProvider
     extends $NotifierProvider<StatsPeriodController, StatsPeriod> {
-  /// 예약 통계에서 고른 기간. 올해의 월별로 시작한다
+  /// 예약 통계에서 고른 기간. 올해의 월별로 시작하고, 탭을 떠나도 고른 기간을 유지한다
   StatsPeriodControllerProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
         name: r'statsPeriodControllerProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -45,9 +45,9 @@ final class StatsPeriodControllerProvider
 }
 
 String _$statsPeriodControllerHash() =>
-    r'df6181c73b0975ad30ace1b9ca83f8ba25398147';
+    r'e6abf024dac12f540b0d28a148ea408668868e75';
 
-/// 예약 통계에서 고른 기간. 올해의 월별로 시작한다
+/// 예약 통계에서 고른 기간. 올해의 월별로 시작하고, 탭을 떠나도 고른 기간을 유지한다
 
 abstract class _$StatsPeriodController extends $Notifier<StatsPeriod> {
   StatsPeriod build();

@@ -8,29 +8,34 @@ part of 'reservation_stats_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// 고른 기간과 점포의 예약 통계
+/// 고른 기간과 점포의 예약 통계. 탭을 떠나도 버리지 않으며, 다시 들어올 때 화면이 새로
+/// 불러오게 한다
 
 @ProviderFor(reservationStats)
 final reservationStatsProvider = ReservationStatsProvider._();
 
-/// 고른 기간과 점포의 예약 통계
+/// 고른 기간과 점포의 예약 통계. 탭을 떠나도 버리지 않으며, 다시 들어올 때 화면이 새로
+/// 불러오게 한다
 
 final class ReservationStatsProvider
     extends
         $FunctionalProvider<
-          AsyncValue<ReservationStats>,
-          ReservationStats,
-          FutureOr<ReservationStats>
+          AsyncValue<LoadedReservationStats>,
+          LoadedReservationStats,
+          FutureOr<LoadedReservationStats>
         >
-    with $FutureModifier<ReservationStats>, $FutureProvider<ReservationStats> {
-  /// 고른 기간과 점포의 예약 통계
+    with
+        $FutureModifier<LoadedReservationStats>,
+        $FutureProvider<LoadedReservationStats> {
+  /// 고른 기간과 점포의 예약 통계. 탭을 떠나도 버리지 않으며, 다시 들어올 때 화면이 새로
+  /// 불러오게 한다
   ReservationStatsProvider._()
     : super(
         from: null,
         argument: null,
         retry: _noRetry,
         name: r'reservationStatsProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -40,14 +45,14 @@ final class ReservationStatsProvider
 
   @$internal
   @override
-  $FutureProviderElement<ReservationStats> $createElement(
+  $FutureProviderElement<LoadedReservationStats> $createElement(
     $ProviderPointer pointer,
   ) => $FutureProviderElement(pointer);
 
   @override
-  FutureOr<ReservationStats> create(Ref ref) {
+  FutureOr<LoadedReservationStats> create(Ref ref) {
     return reservationStats(ref);
   }
 }
 
-String _$reservationStatsHash() => r'daa9190e7bf326e27c7405e672f22e6d4ab0d7e3';
+String _$reservationStatsHash() => r'0c99abf4aefe424e51f4eba2614e72d2fd0fdadf';

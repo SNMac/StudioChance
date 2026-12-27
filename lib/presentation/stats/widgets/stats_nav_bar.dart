@@ -8,6 +8,7 @@ import 'package:studio_chance/common/enums/stats_period_unit.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/widgets/nav_bar_chevron.dart';
+import 'package:studio_chance/presentation/commons/widgets/store_filter_icon.dart';
 import 'package:studio_chance/presentation/commons/widgets/store_filter_modal.dart';
 import 'package:studio_chance/presentation/providers/stats_period_controller.dart';
 import 'package:studio_chance/presentation/providers/stats_store_filter_controller.dart';
@@ -117,11 +118,8 @@ class StatsNavBar extends ConsumerWidget {
             child: SizedBox(
               width: 44,
               height: navBarHeight,
-              child: Icon(
-                CupertinoIcons.line_horizontal_3_decrease_circle,
-                size: 28,
-                color: context.label,
-                semanticLabel: '점포 필터',
+              child: StoreFilterIcon(
+                isFiltered: ref.watch(isStatsStoreFilteredProvider),
               ),
             ),
           ),

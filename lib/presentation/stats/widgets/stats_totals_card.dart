@@ -6,6 +6,7 @@ import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation_stats.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/stats/utils/stats_formatter.dart';
+import 'package:studio_chance/presentation/stats/widgets/rolling_number_text.dart';
 
 const double _cellPadding = 6;
 const double _dividerWidth = 0.5;
@@ -63,10 +64,8 @@ class StatsTotalsCard extends StatelessWidget {
                         ),
                       ),
                       // 배율은 fontSize에 이미 들어 있다
-                      Text(
+                      RollingNumberText(
                         cell.value,
-                        maxLines: 1,
-                        softWrap: false,
                         textScaler: TextScaler.noScaling,
                         style: valueStyle.copyWith(fontSize: fontSize),
                       ),

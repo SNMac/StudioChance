@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -14,10 +15,10 @@ import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/stats_reservation.dart';
+import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/domain/entities/user_store_info.dart';
 import 'package:studio_chance/domain/use_cases/reservation_stats_use_case.dart';
 import 'package:studio_chance/domain/use_cases/reservation_stats_use_case_provider.dart';
-import 'package:studio_chance/presentation/commons/extensions/string_extension.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/router/app_router.dart';
@@ -28,6 +29,7 @@ import '../../helpers/fake_reservation_stats_repository.dart';
 
 void main() {
   late FakeReservationStatsRepository repository;
+  late User user;
 
   /// 이번 달 오늘 0시. 화면이 올해·이번 달·오늘로 시작하므로 어느 단위에서도 보인다
   final today = DateUtils.dateOnly(DateTime.now());
@@ -58,13 +60,14 @@ void main() {
     Map<String, UserRole> roles = const {'s1': UserRole.admin},
     String initialLocation = '/stats',
     double textScale = 1,
+    bool reduceMotion = false,
     Size size = const Size(375, 2400),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final user = fakeUser.copyWith(
+    user = fakeUser.copyWith(
       storeInfos: [
         for (final MapEntry(key: id, value: role) in roles.entries)
           UserStoreInfo(
@@ -99,13 +102,68 @@ void main() {
             ],
           ),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              reduceMotion: reduceMotion,
+            ),
             child: child!,
           ),
         ),
       ),
     );
+  }
+
+  final indicator = find.byType(CircularProgressIndicator);
+  final staleToast = find.textContaining('최신 통계를 불러오지 못해');
+
+  /// 불러오기가 끝날 때까지 조회를 멈춰 둔다. 돌려준 함수를 부르면 이어서 진행한다
+  void Function() holdLoading() {
+    final gate = Completer<void>();
+    repository.reservationsGate = gate.future;
+    return () {
+      repository.reservationsGate = null;
+      gate.complete();
+    };
+  }
+
+  /// 화면 전환이 끝날 때까지. 인디케이터가 돌고 있으면 pumpAndSettle이 끝나지 않는다
+  Future<void> pumpTransition(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> openTab(WidgetTester tester, String label) async {
+    await tester.tap(
+      find.descendant(of: find.byType(HomeTabBar), matching: find.text(label)),
+    );
+    await pumpTransition(tester);
+  }
+
+  /// 앱처럼 사용자 정보를 계속 구독한다. 통계 탭 밖에서도 계정 변경이 바로 반영된다
+  ProviderContainer keepUserListened(WidgetTester tester) {
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomeTabBar)),
+    );
+    final subscription = container.listen(currentUserProvider, (_, _) {});
+    addTearDown(subscription.close);
+    return container;
+  }
+
+  /// 가장 높은 막대의 지금 높이
+  double tallestBar(WidgetTester tester) => tester
+      .widget<BarChart>(find.byType(BarChart))
+      .data
+      .barGroups
+      .map((group) => group.barRods.single.toY)
+      .reduce(max);
+
+  Future<void> toggleStore(WidgetTester tester, String name) async {
+    await tester.tap(find.bySemanticsLabel(RegExp('^점포 필터')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(name).last);
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.text('점포 선택'))).pop();
+    await tester.pumpAndSettle();
   }
 
   testWidgets('탭바의 예약 통계를 누르면 통계 화면이 열린다', (tester) async {
@@ -355,7 +413,7 @@ void main() {
       }
     }
 
-    final offlineToast = find.textContaining('인터넷에 연결할 수 없어'.insertZwj());
+    final offlineToast = find.textContaining('인터넷에 연결할 수 없어');
 
     testWidgets('오프라인이면 그래프를 보여주고 저장된 예약으로 계산했음을 토스트로 알린다', (tester) async {
       addReservation(totalPrice: 30000);
@@ -416,6 +474,254 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('선택한 점포가 없습니다'), findsOneWidget);
+    });
+  });
+
+  group('탭에 다시 들어올 때', () {
+    testWidgets('이전 통계 위에 로딩 표시를 띄우고 받으면 바꾼다', (tester) async {
+      addReservation(totalPrice: 30000);
+      await pumpStats(tester);
+      await tester.pumpAndSettle();
+      await openTab(tester, '홈');
+
+      addReservation(totalPrice: 5000);
+      final resume = holdLoading();
+      await openTab(tester, '예약 통계');
+
+      expect(find.text('30,000원'), findsWidgets);
+      expect(indicator, findsOneWidget);
+
+      resume();
+      await tester.pumpAndSettle();
+      expect(find.text('35,000원'), findsWidgets);
+      expect(find.text('30,000원'), findsNothing);
+      expect(indicator, findsNothing);
+    });
+
+    testWidgets('고른 기간과 뺀 점포가 그대로다', (tester) async {
+      addReservation(totalPrice: 30000);
+      addReservation(storeId: 's2', totalPrice: 5000);
+      await pumpStats(
+        tester,
+        roles: {'s1': UserRole.admin, 's2': UserRole.admin},
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('일'));
+      await tester.pumpAndSettle();
+      await toggleStore(tester, '점포 s2');
+
+      await openTab(tester, '홈');
+      await openTab(tester, '예약 통계');
+      await tester.pumpAndSettle();
+
+      expect(find.text('${today.year}년 ${today.month}월 매출'), findsOneWidget);
+      expect(find.text('30,000원'), findsWidgets);
+      expect(find.text('35,000원'), findsNothing);
+    });
+
+    testWidgets('새로 불러오지 못하면 이전 통계를 그대로 두고 토스트로 알린다', (tester) async {
+      addReservation(totalPrice: 30000);
+      await pumpStats(tester);
+      await tester.pumpAndSettle();
+      await openTab(tester, '홈');
+
+      repository.reservationsError = ReservationNetworkException(message: '');
+      await openTab(tester, '예약 통계');
+
+      expect(staleToast, findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(staleToast, findsNothing);
+      expect(find.text('30,000원'), findsWidgets);
+      expect(find.text('통계를 불러오지 못했습니다'), findsNothing);
+
+      // 다시 들어와 또 실패하면 또 알린다
+      await openTab(tester, '홈');
+      expect(staleToast, findsNothing);
+      await openTab(tester, '예약 통계');
+      expect(staleToast, findsOneWidget);
+      expect(find.text('30,000원'), findsWidgets);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('계정이 바뀌었으면 이전 계정의 통계와 필터를 쓰지 않는다', (tester) async {
+      addReservation(totalPrice: 30000);
+      addReservation(storeId: 's2', totalPrice: 5000);
+      await pumpStats(
+        tester,
+        roles: {'s1': UserRole.admin, 's2': UserRole.admin},
+      );
+      await tester.pumpAndSettle();
+      final container = keepUserListened(tester);
+      await toggleStore(tester, '점포 s2');
+      await openTab(tester, '홈');
+
+      user = user.copyWith(id: 'other-user');
+      container.invalidate(currentUserProvider);
+      await tester.pumpAndSettle();
+      final resume = holdLoading();
+      await openTab(tester, '예약 통계');
+
+      expect(find.textContaining('원'), findsNothing);
+      expect(indicator, findsOneWidget);
+
+      resume();
+      await tester.pumpAndSettle();
+      expect(find.text('35,000원'), findsWidgets);
+    });
+
+    testWidgets('떠나 있는 동안에는 조회하지 않고 들어오면 한 번만 조회한다', (tester) async {
+      addReservation();
+      await pumpStats(tester);
+      await tester.pumpAndSettle();
+      final container = keepUserListened(tester);
+      await openTab(tester, '홈');
+      expect(repository.reservationsQueryCount, 1);
+
+      container.invalidate(currentUserProvider);
+      await tester.pumpAndSettle();
+      expect(repository.reservationsQueryCount, 1);
+
+      await openTab(tester, '예약 통계');
+      await tester.pumpAndSettle();
+      expect(repository.reservationsQueryCount, 2);
+    });
+
+    testWidgets('여전히 오프라인이면 토스트로 다시 알린다', (tester) async {
+      repository.isOffline = true;
+      await pumpStats(tester);
+      await tester.pumpAndSettle();
+      await openTab(tester, '홈');
+      expect(find.textContaining('인터넷에 연결할 수 없어'), findsNothing);
+
+      await openTab(tester, '예약 통계');
+
+      expect(find.textContaining('인터넷에 연결할 수 없어'), findsOneWidget);
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('조건을 바꿔 불러오는 동안', () {
+    testWidgets('이전 통계를 그 기간의 제목과 함께 보여준다', (tester) async {
+      addReservation(totalPrice: 30000);
+      await pumpStats(tester);
+      await tester.pumpAndSettle();
+
+      final resume = holdLoading();
+      await tester.tap(find.text('년'));
+      await pumpTransition(tester);
+
+      expect(find.text('${today.year}년 매출'), findsOneWidget);
+      expect(find.text('30,000원'), findsWidgets);
+      expect(indicator, findsOneWidget);
+
+      resume();
+      await tester.pumpAndSettle();
+      expect(find.text('전체 기간 매출'), findsOneWidget);
+      expect(indicator, findsNothing);
+    });
+
+    testWidgets('불러오지 못하면 다른 기간의 숫자를 남기지 않고 알린다', (tester) async {
+      addReservation(totalPrice: 30000);
+      await pumpStats(tester);
+      await tester.pumpAndSettle();
+
+      repository.reservationsError = ReservationNetworkException(message: '');
+      await tester.tap(find.text('일'));
+      await pumpTransition(tester);
+
+      expect(staleToast, findsNothing);
+      expect(find.text('통계를 불러오지 못했습니다'), findsOneWidget);
+      expect(find.textContaining('30,000원'), findsNothing);
+    });
+  });
+
+  testWidgets('뺀 점포가 있으면 필터 아이콘이 그 사실을 알린다', (tester) async {
+    addReservation();
+    await pumpStats(
+      tester,
+      roles: {'s1': UserRole.admin, 's2': UserRole.admin},
+    );
+    await tester.pumpAndSettle();
+    final filtered = find.bySemanticsLabel('점포 필터, 뺀 점포 있음');
+    expect(filtered, findsNothing);
+
+    await toggleStore(tester, '점포 s2');
+    expect(filtered, findsOneWidget);
+
+    await toggleStore(tester, '점포 s2');
+    expect(filtered, findsNothing);
+  });
+
+  group('움직임', () {
+    /// 불러오기가 끝나 통계가 나타난 첫 프레임까지
+    Future<void> pumpUntilShown(WidgetTester tester) async {
+      while (indicator.evaluate().isNotEmpty ||
+          find.byType(BarChart).evaluate().isEmpty) {
+        await tester.pump();
+      }
+    }
+
+    testWidgets('처음 들어오면 막대가 0에서 자라고 글자는 바로 최종 값이다', (tester) async {
+      addReservation(totalPrice: 30000);
+      await pumpStats(tester);
+      await pumpUntilShown(tester);
+
+      expect(tallestBar(tester), 0);
+      expect(find.text('30,000원'), findsWidgets);
+      await tester.pump(const Duration(milliseconds: 100));
+      final growing = tallestBar(tester);
+      expect(growing, inExclusiveRange(0, 1));
+
+      await tester.pumpAndSettle();
+      expect(tallestBar(tester), 1);
+    });
+
+    testWidgets('다시 들어와 바뀐 값이 없으면 움직이지 않는다', (tester) async {
+      addReservation();
+      await pumpStats(tester);
+      await tester.pumpAndSettle();
+      await openTab(tester, '홈');
+
+      final resume = holdLoading();
+      await tester.tap(find.text('예약 통계'));
+      // 기다리면 0에서 다시 자랐더라도 이미 끝나 있다. 나타난 첫 프레임을 본다
+      while (find.byType(BarChart).evaluate().isEmpty) {
+        await tester.pump();
+      }
+      expect(tallestBar(tester), 1);
+      await pumpTransition(tester);
+
+      resume();
+      await pumpUntilShown(tester);
+      expect(tallestBar(tester), 1);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('단위를 바꾸면 막대가 0에서 새로 자란다', (tester) async {
+      addReservation();
+      await pumpStats(tester);
+      await tester.pumpAndSettle();
+
+      final resume = holdLoading();
+      await tester.tap(find.text('년'));
+      await pumpTransition(tester);
+      expect(tallestBar(tester), 1);
+
+      resume();
+      await pumpUntilShown(tester);
+      expect(tallestBar(tester), 0);
+      await tester.pumpAndSettle();
+      expect(tallestBar(tester), 1);
+    });
+
+    testWidgets('동작 줄이기를 켰으면 움직이지 않고 바로 바꾼다', (tester) async {
+      addReservation();
+      await pumpStats(tester, reduceMotion: true);
+      await pumpUntilShown(tester);
+
+      expect(tallestBar(tester), 1);
+      await tester.pump();
+      expect(tester.hasRunningAnimations, isFalse);
     });
   });
 
