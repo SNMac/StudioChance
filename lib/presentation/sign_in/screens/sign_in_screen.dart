@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/exceptions/app_exception.dart';
 import 'package:studio_chance/common/exceptions/auth_exceptions.dart';
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/social_provider_font.dart';
 import 'package:studio_chance/presentation/commons/support_email.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/error_dialog.dart';
@@ -104,7 +106,7 @@ class SignInScreen extends ConsumerWidget {
                         height: 48,
                       ),
                       label: 'Google로 로그인',
-                      fontFamily: 'GoogleSans',
+                      fontStyle: SocialProvider.google.fontStyle,
                       backgroundColor: isDarkMode
                           ? googleSignInBackgroundDarkColor
                           : googleSignInBackgroundColor,
@@ -131,6 +133,7 @@ class SignInScreen extends ConsumerWidget {
                         ),
                       ),
                       label: 'Apple로 로그인',
+                      fontStyle: SocialProvider.apple.fontStyle,
                       backgroundColor: isDarkMode
                           ? appleSignInBackgroundDarkColor
                           : appleSignInBackgroundColor,

@@ -8,6 +8,9 @@ import 'package:studio_chance/presentation/commons/extensions/context_colors.dar
 
 class TitleNavigationButton extends StatelessWidget {
   final String title;
+
+  /// 제목의 기본 스타일에 덧씌울 값 (예: 소셜 계정 행의 제공자 글꼴)
+  final TextStyle? titleStyle;
   final String? content;
 
   /// title 왼쪽에 표시할 위젯 (예: 마이페이지 점포 행의 점포 색상 점)
@@ -37,6 +40,7 @@ class TitleNavigationButton extends StatelessWidget {
   const TitleNavigationButton({
     super.key,
     required this.title,
+    this.titleStyle,
     this.content,
     this.titleLeading,
     this.contentLeading,
@@ -64,7 +68,7 @@ class TitleNavigationButton extends StatelessWidget {
           id: _Slot.title,
           child: Text(
             title,
-            style: textTheme.bodyLarge,
+            style: textTheme.bodyLarge?.merge(titleStyle),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

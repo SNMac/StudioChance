@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/social_provider_font.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
@@ -238,6 +239,7 @@ class _SocialProviderRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return TitleNavigationButton(
       title: provider.displayName,
+      titleStyle: provider.fontStyle,
       titleLeading: _ProviderLogo(provider),
       showChevron: false,
       trailing: isLinked

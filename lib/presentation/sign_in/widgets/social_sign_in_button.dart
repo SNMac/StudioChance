@@ -6,7 +6,7 @@ class SocialSignInButton extends StatelessWidget {
   /// 여백을 포함해 48×48로 그린 로고
   final Widget logo;
   final String label;
-  final String? fontFamily;
+  final TextStyle fontStyle;
   final Color backgroundColor;
   final Color textColor;
   final Color? borderColor;
@@ -16,7 +16,7 @@ class SocialSignInButton extends StatelessWidget {
     required this.onPressed,
     required this.logo,
     required this.label,
-    this.fontFamily,
+    required this.fontStyle,
     required this.backgroundColor,
     required this.textColor,
     this.borderColor,
@@ -43,13 +43,10 @@ class SocialSignInButton extends StatelessWidget {
             logo,
             Text(
               label,
-              style: TextStyle(
+              style: fontStyle.copyWith(
                 color: textColor,
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
-                fontFamily: fontFamily,
-                // Google Sans에는 한글이 없다
-                fontFamilyFallback: const ['Pretendard'],
               ),
             ),
           ],
