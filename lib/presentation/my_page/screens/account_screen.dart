@@ -183,7 +183,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       context: context,
       title: '$name 연결을 해제할까요?',
       content:
-          '$remaining 인증을 마치면 해제됩니다.\n'
+          '해제한 뒤에도 로그인할 수 있는지 확인하기 위해 $remaining 인증이 필요합니다.\n'
           '앞으로는 $remaining 계정으로 로그인해주세요.',
       confirmText: '해제',
       isDestructive: true,
