@@ -148,6 +148,7 @@ test('본인은 자신의 계정 정보를 만들고 읽고 고치고 지울 수
   await assertSucceeds(
     setDoc(ref, {
       ...account,
+      signUpProvider: 'google.com',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
       lastLoginAt: serverTimestamp(),
@@ -173,6 +174,7 @@ test('계정 정보에 정해지지 않은 필드나 잘못된 값을 넣지 못
   const ref = doc(dbOf('staff1'), 'users/staff1/private/account');
   await assertFails(updateDoc(ref, { extra: true }));
   await assertFails(updateDoc(ref, { email: 1 }));
+  await assertFails(updateDoc(ref, { signUpProvider: ['google.com'] }));
   await assertFails(updateDoc(ref, { name: '가'.repeat(1001) }));
 });
 

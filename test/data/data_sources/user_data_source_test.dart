@@ -3,6 +3,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/common/enums/consent_type.dart';
+import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/constants/data_constants.dart';
@@ -72,6 +73,27 @@ void main() {
       expect(account?['email'], user.email);
       expect(account?['name'], user.name);
       expect(account?['authProviders'], user.authProviders);
+    });
+
+    test('저장한 가입 수단을 읽고, 다른 소셜 계정으로 로그인해도 바뀌지 않는다', () async {
+      final user = _testUser().copyWith(signUpProvider: 'google.com');
+
+      await dataSource.createUser(user);
+      await dataSource.recordLogin(user.id, authProviders: ['apple.com']);
+
+      final result = await dataSource.getUser(user.id);
+      expect(result?.toEntity().signUpProvider, SocialProvider.google);
+    });
+
+    test('가입 수단을 모르면 필드를 남기지 않는다', () async {
+      final user = _testUser();
+
+      await dataSource.createUser(user);
+
+      final account = (await fakeFirestore.accountRef(user.id).get()).data();
+      expect(account, isNot(contains('signUpProvider')));
+      final result = await dataSource.getUser(user.id);
+      expect(result?.toEntity().signUpProvider, isNull);
     });
   });
 

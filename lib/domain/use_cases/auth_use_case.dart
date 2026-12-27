@@ -65,6 +65,7 @@ abstract interface class AuthUseCase {
   ///   로그인할 수 있는지 확인한 뒤에만 해제한다. 인증하지 못하면 아무것도 바뀌지 않는다
   /// - 하나만 남았으면 `AuthLastProviderException`. 다른 기기에서 먼저 해제했을 수 있어
   ///   서버의 최신 상태로 판단한다
+  /// - 가입할 때 쓴 소셜 계정이면 `AuthSignUpProviderException`
   Future<Either<Exception, void>> unlinkProvider(SocialProvider provider);
 }
 
@@ -280,11 +281,20 @@ class AuthUseCaseImpl implements AuthUseCase {
             return TaskEither.left(AuthLastProviderException());
           }
 
-          return TaskEither(
-            () => _authRepository.reauthenticate(provider: remaining),
-          ).flatMap(
-            (_) => TaskEither(() => _authRepository.unlinkProvider(provider)),
-          );
+          return _withCurrentUser<void>(
+                (user) => user.signUpProvider == provider
+                    ? TaskEither.left(AuthSignUpProviderException())
+                    : TaskEither.right(null),
+              )
+              .flatMap(
+                (_) => TaskEither(
+                  () => _authRepository.reauthenticate(provider: remaining),
+                ),
+              )
+              .flatMap(
+                (_) =>
+                    TaskEither(() => _authRepository.unlinkProvider(provider)),
+              );
         })
         .run();
   }

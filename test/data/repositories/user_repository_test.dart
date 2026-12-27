@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/repositories/user_repository_impl.dart';
+import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/domain/entities/auth_info.dart';
 
@@ -72,6 +73,43 @@ void main() {
       final result = await repository.fetchOrCreateUser(authInfo);
 
       expect(expectRight(result).id, 'user-123');
+    });
+  });
+
+  group('fetchOrCreateUser - 신규 사용자', () {
+    setUpAll(
+      () => registerFallbackValue(const UserModel(id: '', email: '', name: '')),
+    );
+
+    setUp(() {
+      when(() => mockUserDs.getUser(any())).thenAnswer((_) async => null);
+      when(() => mockUserDs.createUser(any())).thenAnswer((_) async {});
+    });
+
+    Future<SocialProvider?> signUpWith(List<String> authProviders) async {
+      final result = await repository.fetchOrCreateUser(
+        AuthInfo(
+          uid: 'user-123',
+          email: null,
+          displayName: null,
+          authProviders: authProviders,
+        ),
+      );
+      final created =
+          verify(() => mockUserDs.createUser(captureAny())).captured.single
+              as UserModel;
+      final user = expectRight(result);
+      expect(created.toEntity().signUpProvider, user.signUpProvider);
+      return user.signUpProvider;
+    }
+
+    test('가입할 때 쓴 소셜 계정을 남긴다', () async {
+      expect(await signUpWith(['apple.com']), SocialProvider.apple);
+    });
+
+    // 계정 삭제가 Auth 계정을 지우기 전에 멈추면 연동된 채로 새 사용자가 된다
+    test('이미 여러 소셜 계정이 연동되어 있으면 가입 수단을 모르는 것으로 둔다', () async {
+      expect(await signUpWith(['google.com', 'apple.com']), isNull);
     });
   });
 

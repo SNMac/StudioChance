@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'package:studio_chance/common/enums/consent_type.dart';
+import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/data/models/consent_model.dart';
 import 'package:studio_chance/data/models/user_store_info_model.dart';
 import 'package:studio_chance/domain/entities/user.dart';
@@ -18,6 +19,10 @@ abstract class UserModel with _$UserModel {
     required String name,
     String? nickname,
     @Default([]) List<String> authProviders,
+
+    /// 가입할 때 쓴 제공자 ID. 계정을 만들 때만 저장한다. [authProviders]는 로그인할 때마다
+    /// 바뀌어 나중에는 알아낼 수 없다
+    String? signUpProvider,
     @Default({}) Map<String, UserStoreInfoModel> storeById,
     ConsentModel? screenshotConsent,
     ConsentModel? usageDataConsent,
@@ -59,6 +64,7 @@ abstract class UserModel with _$UserModel {
     'email': email,
     'name': name,
     'authProviders': authProviders,
+    'signUpProvider': ?signUpProvider,
   };
 
   factory UserModel.fromEntity(User entity) {
@@ -68,6 +74,7 @@ abstract class UserModel with _$UserModel {
       name: entity.name,
       nickname: entity.nickname,
       authProviders: entity.authProviders,
+      signUpProvider: entity.signUpProvider?.id,
       storeById: {
         for (var info in entity.storeInfos)
           info.id: UserStoreInfoModel.fromEntity(info),
@@ -83,6 +90,7 @@ abstract class UserModel with _$UserModel {
       email: email,
       nickname: nickname,
       authProviders: authProviders,
+      signUpProvider: SocialProvider.fromIds([?signUpProvider]).firstOrNull,
       storeInfos: storeById.entries
           .map((entry) => entry.value.toEntity(storeId: entry.key))
           .toList(),

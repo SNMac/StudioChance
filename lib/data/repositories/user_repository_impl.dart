@@ -46,6 +46,8 @@ class UserRepositoryImpl implements UserRepository {
           email: authInfo.email ?? '',
           nickname: null,
           authProviders: authInfo.authProviders,
+          // 계정 삭제가 Auth 계정을 지우기 전에 멈췄으면 둘 이상일 수 있다. 그때는 알 수 없다
+          signUpProvider: authInfo.authProviders.singleOrNull,
           storeById: {},
         );
 

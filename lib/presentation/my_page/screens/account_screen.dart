@@ -52,7 +52,16 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final nickname = ref.watch(
       currentUserProvider.select((user) => user.asData?.value?.nickname),
     );
+    final signUpProvider = ref.watch(
+      currentUserProvider.select((user) => user.asData?.value?.signUpProvider),
+    );
     final linkedProviders = ref.watch(linkedProvidersProvider);
+    final canUnlink = linkedProviders.length > 1;
+    final unlinkCaption = linkedProviders.contains(signUpProvider)
+        ? '가입할 때 쓴 계정은 해제할 수 없습니다.'
+        : canUnlink
+        ? null
+        : '하나만 연결되어 있으면 해제할 수 없습니다.';
     final isChangingProvider = ref.watch(
       socialAccountControllerProvider.select((s) => s.isLoading),
     );
@@ -88,18 +97,17 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
 
                   GroupedFormContainer(
                     header: const GroupedFormCaption.header('소셜 로그인 연동'),
-                    footer: linkedProviders.length > 1
+                    footer: unlinkCaption == null
                         ? null
-                        : const GroupedFormCaption.footer(
-                            '하나만 연결되어 있으면 해제할 수 없습니다.',
-                          ),
+                        : GroupedFormCaption.footer(unlinkCaption),
                     children: [
                       for (final provider in SocialProvider.values)
                         _SocialProviderRow(
                           provider: provider,
                           isLinked: linkedProviders.contains(provider),
+                          isSignUpProvider: provider == signUpProvider,
                           onLink: () => _confirmLink(provider),
-                          onUnlink: linkedProviders.length > 1
+                          onUnlink: canUnlink
                               ? () => _confirmUnlink(provider, linkedProviders)
                               : null,
                         ),
@@ -219,17 +227,20 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   }
 }
 
-/// 소셜 계정 행. 연결되지 않았으면 '연결하기', 연결됐으면 '해제'를 보여준다
+/// 소셜 계정 행. 연결되지 않았으면 '연결하기', 연결됐으면 '해제'를 보여준다.
+/// 가입할 때 쓴 계정은 해제할 수 없어 버튼 대신 '가입한 계정'으로 표시한다
 class _SocialProviderRow extends StatelessWidget {
   const _SocialProviderRow({
     required this.provider,
     required this.isLinked,
+    required this.isSignUpProvider,
     required this.onLink,
     required this.onUnlink,
   });
 
   final SocialProvider provider;
   final bool isLinked;
+  final bool isSignUpProvider;
   final VoidCallback onLink;
 
   /// null이면 해제할 수 없다 (하나 남은 로그인 방법)
@@ -237,12 +248,18 @@ class _SocialProviderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLocked = isLinked && isSignUpProvider;
+
     return TitleNavigationButton(
       title: provider.displayName,
       titleStyle: provider.fontStyle,
       titleLeading: _ProviderLogo(provider),
+      content: isLocked ? '가입한 계정' : null,
+      contentColor: context.secondaryLabel,
       showChevron: false,
-      trailing: isLinked
+      trailing: isLocked
+          ? null
+          : isLinked
           ? RowTextButton(label: '해제', onPressed: onUnlink)
           : RowTextButton(label: '연결하기', onPressed: onLink),
     );

@@ -39,7 +39,7 @@ service cloud.firestore {
       allow create, update: if isSelf() && isValidProfile(request.resource.data);
 
       // 경로: users/{uid}/private/account
-      // 이메일·소셜 계정 이름·로그인 수단·전송과 수집 동의(ADR-0010). 본인만 읽고 쓴다
+      // 이메일·소셜 계정 이름·로그인 수단·가입 수단·전송과 수집 동의(ADR-0010). 본인만 읽고 쓴다
       match /private/account {
         // 동의하지 않았거나 철회했으면 필드가 없다.
         // 동의 시각은 타입만 본다. request.time과 비교하면 이미 동의한 사람의 로그인 기록까지 막힌다
@@ -66,12 +66,14 @@ service cloud.firestore {
 
         function isValidAccount(data) {
           return data.keys().hasOnly(
-                  ['email', 'name', 'authProviders', 'createdAt', 'updatedAt', 'lastLoginAt',
-                   'screenshotConsent', 'usageDataConsent', 'analyticsInstanceIds'])
+                  ['email', 'name', 'authProviders', 'signUpProvider',
+                   'createdAt', 'updatedAt', 'lastLoginAt', 'screenshotConsent',
+                   'usageDataConsent', 'analyticsInstanceIds'])
               && isText(data.email, 1000)
               && isText(data.name, 1000)
               && data.authProviders is list
               && data.authProviders.size() <= 20
+              && (!('signUpProvider' in data) || isText(data.signUpProvider, 100))
               && isValidConsent(data, 'screenshotConsent')
               && isValidConsent(data, 'usageDataConsent')
               && isValidInstanceIds(data);

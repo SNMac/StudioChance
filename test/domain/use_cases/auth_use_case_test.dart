@@ -604,6 +604,8 @@ void main() {
     setUp(() {
       when(() => mockAuthRepo.unlinkProvider(any()))
           .thenAnswer((_) async => right(null));
+      when(() => mockUserRepo.getCurrentUser())
+          .thenAnswer((_) async => right(fakeUser));
     });
 
     test('해제할 계정이 아니라 남는 계정으로 인증한 뒤 해제한다', () async {
@@ -638,6 +640,45 @@ void main() {
       verifyNever(
         () => mockAuthRepo.reauthenticate(provider: any(named: 'provider')),
       );
+      verifyNever(() => mockAuthRepo.unlinkProvider(any()));
+    });
+
+    test('가입할 때 쓴 계정이면 AuthSignUpProviderException으로 막고 인증도 하지 않는다', () async {
+      stubLinked([SocialProvider.google, SocialProvider.apple]);
+      when(() => mockUserRepo.getCurrentUser()).thenAnswer(
+        (_) async =>
+            right(fakeUser.copyWith(signUpProvider: SocialProvider.google)),
+      );
+
+      final result = await useCase.unlinkProvider(SocialProvider.google);
+
+      expect(expectLeft(result), isA<AuthSignUpProviderException>());
+      verifyNever(
+        () => mockAuthRepo.reauthenticate(provider: any(named: 'provider')),
+      );
+      verifyNever(() => mockAuthRepo.unlinkProvider(any()));
+    });
+
+    test('가입한 뒤에 연동한 계정은 해제한다', () async {
+      stubLinked([SocialProvider.google, SocialProvider.apple]);
+      stubReauthenticate(right(null));
+      when(() => mockUserRepo.getCurrentUser()).thenAnswer(
+        (_) async =>
+            right(fakeUser.copyWith(signUpProvider: SocialProvider.google)),
+      );
+
+      expectRight(await useCase.unlinkProvider(SocialProvider.apple));
+
+      verify(() => mockAuthRepo.unlinkProvider(SocialProvider.apple)).called(1);
+    });
+
+    test('가입 수단을 확인하지 못하면 해제하지 않는다', () async {
+      stubLinked([SocialProvider.google, SocialProvider.apple]);
+      when(() => mockUserRepo.getCurrentUser())
+          .thenAnswer((_) async => left(Exception('조회 실패')));
+
+      expectLeft(await useCase.unlinkProvider(SocialProvider.google));
+
       verifyNever(() => mockAuthRepo.unlinkProvider(any()));
     });
 

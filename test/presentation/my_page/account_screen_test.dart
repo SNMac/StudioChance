@@ -21,9 +21,10 @@ void main() {
   Future<MyPageHarness> pumpAccountScreen(
     WidgetTester tester, {
     required List<SocialProvider> linked,
+    SocialProvider? signUpProvider,
   }) async {
     final harness = MyPageHarness(
-      user: fakeUser,
+      user: fakeUser.copyWith(signUpProvider: signUpProvider),
       initialLocation: SCRoute.account.fullPath,
     )..linkedProviders = linked;
     await tester.pumpWidget(harness.build());
@@ -163,6 +164,37 @@ void main() {
       verify(() => harness.authUseCase.unlinkProvider(SocialProvider.google))
           .called(1);
       expect(find.text('연결하기'), findsOneWidget);
+    });
+
+    testWidgets('가입할 때 쓴 계정은 해제 버튼 없이 표시하고, 나중에 연동한 계정만 해제할 수 있다', (
+      tester,
+    ) async {
+      await pumpAccountScreen(
+        tester,
+        linked: SocialProvider.values,
+        signUpProvider: SocialProvider.google,
+      );
+
+      expect(find.text('가입한 계정'), findsOneWidget);
+      await tester.tap(find.text('해제'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Apple 연결을 해제할까요?'), findsOneWidget);
+    });
+
+    // Firebase가 가입할 때 쓴 계정의 연동을 같은 이메일의 다른 소셜 계정으로 바꾼 경우
+    testWidgets('가입할 때 쓴 계정이 연동되어 있지 않으면 다시 연결할 수 있다', (tester) async {
+      await pumpAccountScreen(
+        tester,
+        linked: [SocialProvider.apple],
+        signUpProvider: SocialProvider.google,
+      );
+
+      expect(find.text('가입한 계정'), findsNothing);
+      await tester.tap(find.text('연결하기'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Google 계정을 연결할까요?'), findsOneWidget);
     });
 
     testWidgets('연결에 실패하면 오류를 한 번만 알리고 상태를 그대로 둔다', (tester) async {
