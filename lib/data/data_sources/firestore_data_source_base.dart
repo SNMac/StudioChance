@@ -66,14 +66,18 @@ abstract class FirestoreDataSourceBase {
   );
 
   /// [stackTrace]는 오류를 잡은 자리의 것을 넘긴다. 파싱 오류는 스택에만 어느 필드에서
-  /// 실패했는지가 남는다
-  Exception handleFirestoreError(Object e, StackTrace stackTrace) {
+  /// 실패했는지가 남는다. [expectedCodes]에 든 코드는 Crashlytics에 남기지 않는다
+  Exception handleFirestoreError(
+    Object e,
+    StackTrace stackTrace, {
+    Set<String> expectedCodes = _expectedCodes,
+  }) {
     logger.e(errorLogTag, error: e, stackTrace: stackTrace);
 
     if (isDomainException(e)) return e as Exception;
 
     if (e is FirebaseException) {
-      if (!_expectedCodes.contains(e.code)) _recordFirebaseError(e);
+      if (!expectedCodes.contains(e.code)) _recordFirebaseError(e);
       return mapFirebaseCode(e.code, e.message ?? 'Cloud Firestore Error');
     }
 

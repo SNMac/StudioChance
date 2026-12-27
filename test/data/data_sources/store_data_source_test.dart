@@ -640,6 +640,83 @@ void main() {
   });
 
   // =========================================================================
+  // Callable 실패
+  // =========================================================================
+
+  group('Callable 실패', () {
+    late List<Object> recorded;
+
+    StoreFirestoreDataSource failingWith(
+      String code, {
+      bool isOffline = false,
+    }) {
+      recorded = [];
+      final callable = MockHttpsCallable();
+      when(
+        () => callable.call<dynamic>(any()),
+      ).thenThrow(FirebaseException(plugin: 'firebase_functions', code: code));
+      when(() => mockFunctions.httpsCallable(any())).thenReturn(callable);
+      return StoreFirestoreDataSource(
+        fakeFirestore,
+        mockFunctions,
+        isOffline: () async => isOffline,
+        recordNonFatalError: (error, _, _) async => recorded.add(error),
+      );
+    }
+
+    // iOS는 연결이 끊겨도 코드를 unknown으로 알린다
+    test('연결이 끊겼으면 네트워크 오류로 알리고 Crashlytics에 남기지 않는다', () async {
+      final dataSource = failingWith('unknown', isOffline: true);
+
+      await expectLater(
+        dataSource.lookupInviteCode('AB3D9F'),
+        throwsA(isA<StoreNetworkException>()),
+      );
+      await expectLater(
+        dataSource.issueInviteCode('store-1'),
+        throwsA(isA<StoreNetworkException>()),
+      );
+      expect(recorded, isEmpty);
+    });
+
+    test('연결돼 있는데 알 수 없는 오류면 남긴다', () async {
+      final dataSource = failingWith('unknown');
+
+      await expectLater(
+        dataSource.lookupInviteCode('AB3D9F'),
+        throwsA(isA<StoreUnknownException>()),
+      );
+      expect(recorded, hasLength(1));
+    });
+
+    // 조회의 도메인 실패는 판별 값으로 온다. 이 코드는 함수를 배포하지 않았거나 호출 권한이 없을 때 온다
+    test('초대 코드 조회가 거부되면 남긴다', () async {
+      for (final code in ['not-found', 'permission-denied']) {
+        final dataSource = failingWith(code);
+
+        await expectLater(
+          dataSource.lookupInviteCode('AB3D9F'),
+          throwsA(isA<StoreException>()),
+        );
+        expect(recorded, hasLength(1), reason: code);
+      }
+    });
+
+    // 그사이 관리자 권한을 잃거나 점포가 지워져도 같은 코드가 온다
+    test('초대 코드 발급이 거부되면 남기지 않는다', () async {
+      for (final code in ['not-found', 'permission-denied']) {
+        final dataSource = failingWith(code);
+
+        await expectLater(
+          dataSource.issueInviteCode('store-1'),
+          throwsA(isA<StoreException>()),
+        );
+        expect(recorded, isEmpty, reason: code);
+      }
+    });
+  });
+
+  // =========================================================================
   // approveMember
   // =========================================================================
 

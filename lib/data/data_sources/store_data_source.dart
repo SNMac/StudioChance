@@ -7,6 +7,7 @@ import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/data/data_sources/callable_helpers.dart';
 import 'package:studio_chance/data/data_sources/firestore_data_source_base.dart';
+import 'package:studio_chance/data/data_sources/offline_checker.dart';
 import 'package:studio_chance/data/models/invite_info_model.dart';
 import 'package:studio_chance/data/models/invite_store_preview_model.dart';
 import 'package:studio_chance/data/models/store_member_info_model.dart';
@@ -114,10 +115,12 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
     implements StoreDataSource {
   final FirebaseFirestore _firestore;
   final FirebaseFunctions _functions;
+  final OfflineChecker _isOffline;
 
   StoreFirestoreDataSource(
     this._firestore,
     this._functions, {
+    this._isOffline = isDeviceOffline,
     super.recordNonFatalError,
   });
 
@@ -600,10 +603,11 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
       // 클라이언트는 Rules상 inviteInfo를 쓸 수 없다. 발급 시각과 재사용 판정을
       // 서버 시각으로 정하기 위함이다 (functions/src/invite/issue_invite_code.ts, ADR-0006).
       // 권한 없음·점포 없음은 HttpsError로 와서 mapFirebaseCode가 그대로 옮긴다.
-      final data = await _functions.callForMap('issueInviteCode', {
-        'storeId': storeId,
-        'forceRegenerate': forceRegenerate,
-      });
+      final data = await _functions.callForMap(
+        'issueInviteCode',
+        parameters: {'storeId': storeId, 'forceRegenerate': forceRegenerate},
+        isOffline: _isOffline,
+      );
 
       return InviteInfoModel(
         inviteCode: data['inviteCode'] as String,
@@ -619,9 +623,11 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
     try {
       // stores read가 멤버 전용이라 클라이언트 쿼리로는 조회할 수 없다.
       // 서버가 만료 판정과 시도 한도까지 처리한다 (functions/src/invite/).
-      final data = await _functions.callForMap('lookupInviteCode', {
-        'code': inviteCode,
-      });
+      final data = await _functions.callForMap(
+        'lookupInviteCode',
+        parameters: {'code': inviteCode},
+        isOffline: _isOffline,
+      );
 
       if (data['ok'] != true) {
         // 도메인 실패는 HttpsError가 아니라 판별 값으로 온다. mapFirebaseCode는
@@ -640,7 +646,13 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         Map<String, dynamic>.from(data['store'] as Map),
       );
     } catch (e, stackTrace) {
-      throw handleFirestoreError(e, stackTrace);
+      // 도메인 실패는 판별 값으로 오므로 not-found나 permission-denied는 함수를 배포하지
+      // 않았거나 호출 권한이 빠졌다는 뜻이다. 연결이 끊긴 코드만 빼고 Crashlytics에 남긴다
+      throw handleFirestoreError(
+        e,
+        stackTrace,
+        expectedCodes: const {'unavailable', 'deadline-exceeded', 'cancelled'},
+      );
     }
   }
 }
