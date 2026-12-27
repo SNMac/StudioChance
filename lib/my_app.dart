@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:studio_chance/constants/app_constants.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 import 'package:studio_chance/presentation/providers/consent_sync_controller.dart';
@@ -110,7 +111,7 @@ class MyApp extends ConsumerWidget {
 
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: const [Locale('ko', 'KR')],
-        title: 'StudioChance',
+        title: appName,
         themeMode: ThemeMode.system,
         theme: ThemeData(
           useMaterial3: true,
