@@ -24,16 +24,7 @@ abstract interface class ReservationDataSource {
     String reservationId,
   );
 
-  /// 날짜 범위로 예약 목록 조회
-  ///
-  /// [start] 이상 [end] 미만의 startTime을 가진 예약을 반환합니다.
-  Future<List<ReservationModel>> getReservationsByDateRange(
-    String storeId,
-    DateTime start,
-    DateTime end,
-  );
-
-  /// [getReservationsByDateRange]와 같은 조회에 어디서 온 결과인지를 더한다
+  /// [start] 이상 [end] 미만에 시작하는 예약 목록과 어디서 온 결과인지를 조회
   ///
   /// 서버에 닿지 못하면 Firestore가 기기에 저장해 둔 예약으로 답하며 `isFromCache`가
   /// true다. 이 기기에서 불러온 적 없는 예약은 빠져 있다.
@@ -42,7 +33,7 @@ abstract interface class ReservationDataSource {
 
   /// 이용 시간이 [start]~[end]와 겹치는 예약 목록 조회
   ///
-  /// [getReservationsByDateRange]와 달리 [start] 전에 시작해 아직 끝나지 않은 예약도 반환한다.
+  /// [getReservationsWithSource]와 달리 [start] 전에 시작해 아직 끝나지 않은 예약도 반환한다.
   /// [start]에 끝나거나 [end]에 시작하는 예약은 겹치지 않는다.
   ///
   /// 겹치는 예약이 없다고 잘못 판단하지 않도록, 서버에 닿지 못하면 기기에 있는 예약으로 답하지
@@ -225,14 +216,6 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
       throw handleFirestoreError(e, stackTrace);
     }
   }
-
-  @override
-  Future<List<ReservationModel>> getReservationsByDateRange(
-    String storeId,
-    DateTime start,
-    DateTime end,
-  ) async =>
-      (await getReservationsWithSource(storeId, start, end)).reservations;
 
   @override
   Future<({List<ReservationModel> reservations, bool isFromCache})>

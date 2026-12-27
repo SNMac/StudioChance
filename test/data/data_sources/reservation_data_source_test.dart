@@ -175,92 +175,49 @@ void main() {
   });
 
   // =========================================================================
-  // getReservationsByDateRange
+  // 기간으로 예약 조회
   // =========================================================================
 
-  group('getReservationsByDateRange', () {
-    test('조회 범위 내 예약만 반환한다', () async {
-      final inRange = _testReservation(
-        storeId: storeId,
-        startTime: DateTime(2026, 6, 10),
-        endTime: DateTime(2026, 6, 10, 2),
-      );
-      final outOfRange = _testReservation(
-        storeId: storeId,
-        startTime: DateTime(2026, 7, 5),
-        endTime: DateTime(2026, 7, 5, 2),
-      );
-      await dataSource.createReservation(inRange);
-      await dataSource.createReservation(outOfRange);
+  // 홈은 구독하고 통계는 한 번 조회하지만 같은 기간 조건을 쓴다
+  final rangeQueries =
+      <
+        String,
+        Future<List<ReservationModel>> Function(DateTime start, DateTime end)
+      >{
+        'watchReservationsByDateRange': (start, end) =>
+            dataSource.watchReservationsByDateRange(storeId, start, end).first,
+        'getReservationsWithSource': (start, end) async =>
+            (await dataSource.getReservationsWithSource(
+              storeId,
+              start,
+              end,
+            )).reservations,
+      };
+  for (final MapEntry(key: name, value: query) in rangeQueries.entries) {
+    test('$name: start 이상 end 미만에 시작하는 예약만 시작 시각 순서로 준다', () async {
+      for (final startTime in [
+        DateTime(2026, 7),
+        DateTime(2026, 6, 30, 23, 59),
+        DateTime(2026, 6),
+        DateTime(2026, 5, 31, 23, 59),
+      ]) {
+        await dataSource.createReservation(
+          _testReservation(
+            storeId: storeId,
+            startTime: startTime,
+            endTime: startTime.add(const Duration(hours: 2)),
+          ),
+        );
+      }
 
-      final result = await dataSource.getReservationsByDateRange(
-        storeId,
-        DateTime(2026, 6, 1),
-        DateTime(2026, 7, 1),
-      );
+      final result = await query(DateTime(2026, 6), DateTime(2026, 7));
 
-      expect(result.length, 1);
-      expect(result.first.customerName, inRange.customerName);
+      expect(result.map((r) => r.startTime), [
+        DateTime(2026, 6),
+        DateTime(2026, 6, 30, 23, 59),
+      ]);
     });
-
-    test('start 경계(이상)의 예약을 포함하고 end 경계(미만)의 예약을 제외한다', () async {
-      final atStart = _testReservation(
-        storeId: storeId,
-        startTime: DateTime(2026, 6, 1),
-        endTime: DateTime(2026, 6, 1, 2),
-      );
-      final atEnd = _testReservation(
-        storeId: storeId,
-        startTime: DateTime(2026, 7, 1),
-        endTime: DateTime(2026, 7, 1, 2),
-      );
-      await dataSource.createReservation(atStart);
-      await dataSource.createReservation(atEnd);
-
-      final result = await dataSource.getReservationsByDateRange(
-        storeId,
-        DateTime(2026, 6, 1),
-        DateTime(2026, 7, 1),
-      );
-
-      expect(result.length, 1);
-      expect(result.first.startTime, DateTime(2026, 6, 1));
-    });
-
-    test('startTime 오름차순으로 정렬된 목록을 반환한다', () async {
-      final later = _testReservation(
-        storeId: storeId,
-        startTime: DateTime(2026, 6, 20),
-        endTime: DateTime(2026, 6, 20, 2),
-      );
-      final earlier = _testReservation(
-        storeId: storeId,
-        startTime: DateTime(2026, 6, 5),
-        endTime: DateTime(2026, 6, 5, 2),
-      );
-      await dataSource.createReservation(later);
-      await dataSource.createReservation(earlier);
-
-      final result = await dataSource.getReservationsByDateRange(
-        storeId,
-        DateTime(2026, 6, 1),
-        DateTime(2026, 7, 1),
-      );
-
-      expect(result.length, 2);
-      expect(result[0].startTime.isBefore(result[1].startTime), true);
-    });
-
-    test('범위 내 예약이 없으면 빈 목록을 반환한다', () async {
-      final result = await dataSource.getReservationsByDateRange(
-        storeId,
-        DateTime(2026, 6, 1),
-        DateTime(2026, 7, 1),
-      );
-
-      expect(result, isEmpty);
-    });
-  });
+  }
 
   // =========================================================================
   // getOverlappingReservations
@@ -312,36 +269,6 @@ void main() {
   // =========================================================================
 
   group('watchReservationsByDateRange', () {
-    test('범위 내 예약 목록을 스트림으로 방출한다', () async {
-      final reservation = _testReservation(
-        storeId: storeId,
-        startTime: DateTime(2026, 6, 10),
-        endTime: DateTime(2026, 6, 10, 2),
-      );
-      await dataSource.createReservation(reservation);
-
-      final stream = dataSource.watchReservationsByDateRange(
-        storeId,
-        DateTime(2026, 6, 1),
-        DateTime(2026, 7, 1),
-      );
-      final result = await stream.first;
-
-      expect(result.length, 1);
-      expect(result.first.customerName, reservation.customerName);
-    });
-
-    test('범위 내 예약이 없으면 빈 목록을 방출한다', () async {
-      final stream = dataSource.watchReservationsByDateRange(
-        storeId,
-        DateTime(2026, 6, 1),
-        DateTime(2026, 7, 1),
-      );
-      final result = await stream.first;
-
-      expect(result, isEmpty);
-    });
-
     test('파싱 실패 시 도메인 예외로 변환되어 스트림 에러로 방출된다', () async {
       // customerName 등 필수 필드가 없는 손상된 문서를 직접 주입하여
       // ReservationModel.fromJson이 TypeError를 던지도록 유도한다.

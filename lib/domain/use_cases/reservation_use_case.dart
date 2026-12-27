@@ -32,15 +32,6 @@ abstract interface class ReservationUseCase {
     required String reservationId,
   });
 
-  /// 날짜 범위로 예약 목록 조회
-  ///
-  /// [start] 이상 [end] 미만의 startTime을 가진 예약을 반환합니다.
-  Future<Either<Exception, List<Reservation>>> getReservationsByDateRange({
-    required String storeId,
-    required DateTime start,
-    required DateTime end,
-  });
-
   /// 날짜 범위 예약 실시간 구독
   ///
   /// 내부적으로 최초 구독 시점에 현재 로그인 유저를 1회 조회하여 이후
@@ -95,13 +86,6 @@ abstract interface class ReservationUseCase {
   Future<Either<Exception, void>> deleteReservation({
     required String storeId,
     required String reservationId,
-  });
-
-  /// 예약 상태 변경
-  Future<Either<Exception, void>> updateReservationStatus({
-    required String storeId,
-    required String reservationId,
-    required ReservationStatus status,
   });
 
   /// 동일 고객(예약자명 + 연락처)의 해당 점포 예약 수 조회
@@ -183,24 +167,6 @@ class ReservationUseCaseImpl implements ReservationUseCase {
           storeId: storeId,
           reservationId: reservationId,
           currentUid: currentUser.id,
-        ),
-      );
-    }).run();
-  }
-
-  @override
-  Future<Either<Exception, List<Reservation>>> getReservationsByDateRange({
-    required String storeId,
-    required DateTime start,
-    required DateTime end,
-  }) {
-    return getCurrentUserOrThrow(_userRepository).flatMap((currentUser) {
-      return TaskEither(
-        () => _reservationRepository.getReservationsByDateRange(
-          storeId: storeId,
-          currentUid: currentUser.id,
-          start: start,
-          end: end,
         ),
       );
     }).run();
@@ -325,19 +291,6 @@ class ReservationUseCaseImpl implements ReservationUseCase {
     return _reservationRepository.deleteReservation(
       storeId: storeId,
       reservationId: reservationId,
-    );
-  }
-
-  @override
-  Future<Either<Exception, void>> updateReservationStatus({
-    required String storeId,
-    required String reservationId,
-    required ReservationStatus status,
-  }) {
-    return _reservationRepository.updateReservationStatus(
-      storeId: storeId,
-      reservationId: reservationId,
-      status: status,
     );
   }
 

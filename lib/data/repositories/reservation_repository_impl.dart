@@ -11,7 +11,6 @@ import 'package:studio_chance/data/models/user_store_info_model.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/domain/entities/store_summary.dart';
-import 'package:studio_chance/common/enums/reservation_status.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/domain/repository_interfaces/reservation_repository.dart';
@@ -70,33 +69,6 @@ class ReservationRepositoryImpl implements ReservationRepository {
       return right(entity);
     } catch (e) {
       _logger.e('예약 조회 실패');
-      return left(toException(e));
-    }
-  }
-
-  @override
-  Future<Either<Exception, List<Reservation>>> getReservationsByDateRange({
-    required String storeId,
-    required String currentUid,
-    required DateTime start,
-    required DateTime end,
-  }) async {
-    try {
-      final models = await _reservationDataSource.getReservationsByDateRange(
-        storeId,
-        start,
-        end,
-      );
-
-      return right(
-        await _buildReservationEntities(
-          models: models,
-          storeId: storeId,
-          currentUid: currentUid,
-        ),
-      );
-    } catch (e) {
-      _logger.e('예약 목록 조회 실패');
       return left(toException(e));
     }
   }
@@ -225,24 +197,6 @@ class ReservationRepositoryImpl implements ReservationRepository {
       return right(null);
     } catch (e) {
       _logger.e('예약 삭제 실패');
-      return left(toException(e));
-    }
-  }
-
-  @override
-  Future<Either<Exception, void>> updateReservationStatus({
-    required String storeId,
-    required String reservationId,
-    required ReservationStatus status,
-  }) async {
-    try {
-      await _reservationDataSource.updateReservation(storeId, reservationId, {
-        'status': status.jsonValue,
-      });
-      _logger.i('예약 상태 변경 완료\nid: $reservationId, status: ${status.jsonValue}');
-      return right(null);
-    } catch (e) {
-      _logger.e('예약 상태 변경 실패');
       return left(toException(e));
     }
   }

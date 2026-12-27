@@ -64,103 +64,6 @@ void main() {
   });
 
   // =========================================================================
-  // getReservationsByDateRange
-  // =========================================================================
-
-  group('getReservationsByDateRange', () {
-    final start = DateTime(2026, 5, 1);
-    final end = DateTime(2026, 5, 31);
-
-    test('빈 목록이면 DataSource 추가 조회 없이 right([])를 반환한다', () async {
-      when(
-        () => mockReservationDs.getReservationsByDateRange(any(), any(), any()),
-      ).thenAnswer((_) async => []);
-
-      final result = await repository.getReservationsByDateRange(
-        storeId: 'store-123',
-        currentUid: 'user-123',
-        start: start,
-        end: end,
-      );
-
-      expectRight(result);
-      expect(expectRight(result), isEmpty);
-      verifyNever(() => mockUserDs.getStoreInfo(any(), any()));
-    });
-
-    test('정상 조회 시 엔티티 목록을 반환하고 StoreSummary와 writerRole을 올바르게 반영한다', () async {
-      when(
-        () => mockReservationDs.getReservationsByDateRange(any(), any(), any()),
-      ).thenAnswer((_) async => [fakeReservationModel]);
-      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
-          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
-      when(() => mockUserDs.getUserProfile('user-123'))
-          .thenAnswer((_) async => fakeUserModel);
-
-      final result = await repository.getReservationsByDateRange(
-        storeId: 'store-123',
-        currentUid: 'user-123',
-        start: start,
-        end: end,
-      );
-
-      expectRight(result);
-      final reservations = expectRight(result);
-      expect(reservations.length, 1);
-      expect(reservations.first.id, 'res-001');
-      expect(
-        reservations.first.storeSummary.color,
-        fakeUserModel.storeById['store-123']!.color,
-      );
-      expect(reservations.first.writer.role, fakeReservationModel.writerRole);
-    });
-
-    // 계정을 삭제해도 예약은 점포에 남는다 (ADR-0005)
-    test('작성자가 삭제된 계정이어도 목록 조회가 실패하지 않는다', () async {
-      final deletedWriterModel = fakeReservationModel.copyWith(
-        id: 'res-deleted-writer',
-        writerId: 'deleted-uid',
-      );
-      when(
-        () => mockReservationDs.getReservationsByDateRange(any(), any(), any()),
-      ).thenAnswer((_) async => [fakeReservationModel, deletedWriterModel]);
-      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
-          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
-      when(() => mockUserDs.getUserProfile('user-123'))
-          .thenAnswer((_) async => fakeUserModel);
-      when(() => mockUserDs.getUserProfile('deleted-uid')).thenAnswer(
-        (_) async => UserModel.deleted(id: 'deleted-uid', nickname: '떠난 직원'),
-      );
-
-      final result = await repository.getReservationsByDateRange(
-        storeId: 'store-123',
-        currentUid: 'user-123',
-        start: start,
-        end: end,
-      );
-
-      final writer = expectRight(result).last.writer.user;
-      expect(writer.isDeleted, true);
-      expect(writer.nickname, '떠난 직원');
-    });
-
-    test('ReservationDataSource 실패 시 left(exception)를 반환한다', () async {
-      when(
-        () => mockReservationDs.getReservationsByDateRange(any(), any(), any()),
-      ).thenThrow(Exception('Firestore 오류'));
-
-      final result = await repository.getReservationsByDateRange(
-        storeId: 'store-123',
-        currentUid: 'user-123',
-        start: start,
-        end: end,
-      );
-
-      expectLeft(result);
-    });
-  });
-
-  // =========================================================================
   // getOverlappingReservations
   // =========================================================================
 
@@ -461,43 +364,6 @@ void main() {
   });
 
   // =========================================================================
-  // updateReservationStatus
-  // =========================================================================
-
-  group('updateReservationStatus', () {
-    test('status를 대문자 JSON 값(jsonValue)으로 DataSource에 전달한다', () async {
-      Map<String, dynamic>? capturedData;
-      when(() => mockReservationDs.updateReservation(any(), any(), any()))
-          .thenAnswer((invocation) async {
-            capturedData =
-                invocation.positionalArguments[2] as Map<String, dynamic>;
-          });
-
-      final result = await repository.updateReservationStatus(
-        storeId: 'store-123',
-        reservationId: 'res-001',
-        status: ReservationStatus.confirmed,
-      );
-
-      expectRight(result);
-      expect(capturedData?['status'], 'CONFIRMED');
-    });
-
-    test('DataSource 실패 시 left(exception)를 반환한다', () async {
-      when(() => mockReservationDs.updateReservation(any(), any(), any()))
-          .thenThrow(Exception('상태 변경 실패'));
-
-      final result = await repository.updateReservationStatus(
-        storeId: 'store-123',
-        reservationId: 'res-001',
-        status: ReservationStatus.canceled,
-      );
-
-      expectLeft(result);
-    });
-  });
-
-  // =========================================================================
   // watchReservationsByDateRange
   // =========================================================================
 
@@ -532,6 +398,62 @@ void main() {
 
       expect(results.length, 2);
       verify(() => mockUserDs.getStoreInfo('user-123', 'store-123')).called(1);
+    });
+
+    test('점포 색상은 내 점포 항목에서, 작성자 역할은 예약에서 가져온다', () async {
+      when(
+        () =>
+            mockReservationDs.watchReservationsByDateRange(any(), any(), any()),
+      ).thenAnswer((_) => Stream.value([fakeReservationModel]));
+      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
+          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
+      when(() => mockUserDs.getUserProfile('user-123'))
+          .thenAnswer((_) async => fakeUserModel);
+
+      final result = await repository
+          .watchReservationsByDateRange(
+            storeId: 'store-123',
+            currentUid: 'user-123',
+            start: DateTime(2026, 5, 1),
+            end: DateTime(2026, 5, 31),
+          )
+          .first;
+
+      expect(
+        result.single.storeSummary.color,
+        fakeUserModel.storeById['store-123']!.color,
+      );
+      expect(result.single.writer.role, fakeReservationModel.writerRole);
+    });
+
+    // 계정을 삭제해도 예약은 점포에 남는다 (ADR-0005)
+    test('작성자가 삭제된 계정이면 남은 닉네임으로 채운다', () async {
+      when(
+        () =>
+            mockReservationDs.watchReservationsByDateRange(any(), any(), any()),
+      ).thenAnswer(
+        (_) => Stream.value([
+          fakeReservationModel.copyWith(writerId: 'deleted-uid'),
+        ]),
+      );
+      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
+          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
+      when(() => mockUserDs.getUserProfile('deleted-uid')).thenAnswer(
+        (_) async => UserModel.deleted(id: 'deleted-uid', nickname: '떠난 직원'),
+      );
+
+      final result = await repository
+          .watchReservationsByDateRange(
+            storeId: 'store-123',
+            currentUid: 'user-123',
+            start: DateTime(2026, 5, 1),
+            end: DateTime(2026, 5, 31),
+          )
+          .first;
+
+      final writer = result.single.writer.user;
+      expect(writer.isDeleted, true);
+      expect(writer.nickname, '떠난 직원');
     });
 
     // 건너뛰면 캘린더에서 예약이 사라진다

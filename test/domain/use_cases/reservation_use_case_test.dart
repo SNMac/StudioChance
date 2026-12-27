@@ -280,78 +280,6 @@ void main() {
   });
 
   // =========================================================================
-  // getReservationsByDateRange
-  // =========================================================================
-
-  group('getReservationsByDateRange', () {
-    final start = DateTime(2026, 5, 1);
-    final end = DateTime(2026, 5, 31);
-
-    test('currentUid를 자동으로 획득하여 Repository를 호출한다', () async {
-      when(() => mockUserRepo.getCurrentUser())
-          .thenAnswer((_) async => right(fakeUser));
-      when(
-        () => mockReservationRepo.getReservationsByDateRange(
-          storeId: any(named: 'storeId'),
-          currentUid: any(named: 'currentUid'),
-          start: any(named: 'start'),
-          end: any(named: 'end'),
-        ),
-      ).thenAnswer((_) async => right([fakeReservation]));
-
-      final result = await useCase.getReservationsByDateRange(
-        storeId: 'store-123',
-        start: start,
-        end: end,
-      );
-
-      expectRight(result);
-      verify(
-        () => mockReservationRepo.getReservationsByDateRange(
-          storeId: 'store-123',
-          currentUid: fakeUser.id,
-          start: start,
-          end: end,
-        ),
-      ).called(1);
-    });
-
-    test('유저 조회 실패 시 left를 반환한다', () async {
-      when(() => mockUserRepo.getCurrentUser())
-          .thenAnswer((_) async => left(Exception('유저 없음')));
-
-      final result = await useCase.getReservationsByDateRange(
-        storeId: 'store-123',
-        start: start,
-        end: end,
-      );
-
-      expectLeft(result);
-    });
-
-    test('Repository 실패 시 left를 전파한다', () async {
-      when(() => mockUserRepo.getCurrentUser())
-          .thenAnswer((_) async => right(fakeUser));
-      when(
-        () => mockReservationRepo.getReservationsByDateRange(
-          storeId: any(named: 'storeId'),
-          currentUid: any(named: 'currentUid'),
-          start: any(named: 'start'),
-          end: any(named: 'end'),
-        ),
-      ).thenAnswer((_) async => left(Exception('조회 실패')));
-
-      final result = await useCase.getReservationsByDateRange(
-        storeId: 'store-123',
-        start: start,
-        end: end,
-      );
-
-      expectLeft(result);
-    });
-  });
-
-  // =========================================================================
   // updateReservation
   // =========================================================================
 
@@ -1170,37 +1098,6 @@ void main() {
         () => mockReservationRepo.deleteReservation(
           storeId: 'store-123',
           reservationId: 'res-001',
-        ),
-      ).called(1);
-    });
-  });
-
-  // =========================================================================
-  // updateReservationStatus
-  // =========================================================================
-
-  group('updateReservationStatus', () {
-    test('올바른 파라미터로 Repository를 호출한다', () async {
-      when(
-        () => mockReservationRepo.updateReservationStatus(
-          storeId: any(named: 'storeId'),
-          reservationId: any(named: 'reservationId'),
-          status: any(named: 'status'),
-        ),
-      ).thenAnswer((_) async => right(null));
-
-      final result = await useCase.updateReservationStatus(
-        storeId: 'store-123',
-        reservationId: 'res-001',
-        status: ReservationStatus.canceled,
-      );
-
-      expectRight(result);
-      verify(
-        () => mockReservationRepo.updateReservationStatus(
-          storeId: 'store-123',
-          reservationId: 'res-001',
-          status: ReservationStatus.canceled,
         ),
       ).called(1);
     });
