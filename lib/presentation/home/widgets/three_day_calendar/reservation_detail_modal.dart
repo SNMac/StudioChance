@@ -33,6 +33,7 @@ import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar
 import 'package:studio_chance/presentation/home/widgets/screenshot_consent_dialog.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/holiday_price_note.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/price_breakdown_sheet.dart';
+import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_status_icon.dart';
 import 'package:studio_chance/presentation/providers/holiday_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_reservation_actions_controller.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
@@ -1160,7 +1161,15 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
         ),
         if (spaceName != null)
           TitleTextLabel(title: '예약 공간', content: spaceName),
-        TitleTextLabel(title: '예약 상태', content: _status.displayName),
+        TitleTextLabel(
+          title: '예약 상태',
+          content: _status.displayName,
+          leading: ReservationStatusIcon(
+            status: _status,
+            size: 16,
+            color: context.label,
+          ),
+        ),
       ],
     );
   }
@@ -1218,6 +1227,8 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
             selectedValue: _status,
             items: ReservationStatus.values,
             itemLabelBuilder: (s) => s.displayName,
+            itemLeadingBuilder: (s) =>
+                ReservationStatusIcon(status: s, size: 16),
             onSelected: (s) => setState(() => _status = s),
           ),
         ),

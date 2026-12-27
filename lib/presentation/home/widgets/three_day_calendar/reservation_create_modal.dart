@@ -35,6 +35,7 @@ import 'package:studio_chance/presentation/commons/widgets/safe_area_with_paddin
 import 'package:studio_chance/presentation/home/widgets/screenshot_consent_dialog.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/holiday_price_note.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/price_breakdown_sheet.dart';
+import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_status_icon.dart';
 import 'package:studio_chance/presentation/providers/consent_controller.dart';
 import 'package:studio_chance/presentation/providers/holiday_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_reservation_actions_controller.dart';
@@ -740,6 +741,8 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
             selectedValue: _status,
             items: ReservationStatus.values,
             itemLabelBuilder: (s) => s.displayName,
+            itemLeadingBuilder: (s) =>
+                ReservationStatusIcon(status: s, size: 16),
             onSelected: (s) => setState(() => _status = s),
           ),
         ),

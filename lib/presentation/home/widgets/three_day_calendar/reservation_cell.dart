@@ -1,11 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:studio_chance/domain/entities/reservation_summary.dart';
-import 'package:studio_chance/common/enums/reservation_status.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/phone_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/store_color_extensions.dart';
+import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_status_icon.dart';
 
 // ── 예약 셀 표시용 데이터 ─────────────────────────────────────────────────────
 
@@ -147,7 +145,11 @@ class ReservationCell extends StatelessWidget {
         SizedBox(
           height: 15.0,
           child: Center(
-            child: _StatusIcon(status: data.summary.status, color: lblColor),
+            child: ReservationStatusIcon(
+              status: data.summary.status,
+              size: 10,
+              color: lblColor,
+            ),
           ),
         ),
         const SizedBox(width: 2.5),
@@ -187,7 +189,11 @@ class ReservationCell extends StatelessWidget {
         SizedBox(
           height: 15.0,
           child: Center(
-            child: _StatusIcon(status: data.summary.status, color: lblColor),
+            child: ReservationStatusIcon(
+              status: data.summary.status,
+              size: 10,
+              color: lblColor,
+            ),
           ),
         ),
         const SizedBox(width: 2.5),
@@ -210,39 +216,4 @@ class ReservationCell extends StatelessWidget {
       ],
     );
   }
-}
-
-// ── 상태 아이콘 ───────────────────────────────────────────────────────────────
-
-class _StatusIcon extends StatelessWidget {
-  const _StatusIcon({required this.status, required this.color});
-
-  final ReservationStatus status;
-  final Color color;
-
-  static const double _size = 10.0;
-
-  /// CupertinoIcons의 원은 글리프 상자의 약 85%만 차지한다.
-  /// 상자를 꽉 채우는 점선 원과 지름을 맞추려고 그만큼 키워서 그린다.
-  static const double _glyphScale = 1 / 0.854;
-
-  @override
-  Widget build(BuildContext context) => switch (status) {
-    ReservationStatus.confirmed => _buildGlyph(
-      CupertinoIcons.checkmark_circle_fill,
-    ),
-    // CupertinoIcons에 점선 원이 없어 직접 그린 SVG를 쓴다.
-    ReservationStatus.pending => SvgPicture.asset(
-      'assets/images/icons/circle_dashed.svg',
-      width: _size,
-      height: _size,
-      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-    ),
-    ReservationStatus.canceled => _buildGlyph(CupertinoIcons.nosign),
-  };
-
-  Widget _buildGlyph(IconData icon) => Transform.scale(
-    scale: _glyphScale,
-    child: Icon(icon, size: _size, color: color),
-  );
 }

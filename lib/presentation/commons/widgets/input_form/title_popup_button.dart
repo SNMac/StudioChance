@@ -10,6 +10,8 @@ class TitlePopupButton<T> extends StatefulWidget {
   final List<T> items;
   final ValueChanged<T> onSelected;
   final String Function(T) itemLabelBuilder;
+
+  /// 값 왼쪽에 표시할 위젯. 색을 정하지 않은 아이콘은 옆 글자와 같은 색이 된다
   final Widget Function(T)? itemLeadingBuilder;
 
   const TitlePopupButton({
@@ -62,7 +64,10 @@ class _TitlePopupButtonState<T> extends State<TitlePopupButton<T>> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (widget.itemLeadingBuilder != null) ...[
-                      widget.itemLeadingBuilder!(widget.selectedValue),
+                      IconTheme.merge(
+                        data: IconThemeData(color: context.secondaryLabel),
+                        child: widget.itemLeadingBuilder!(widget.selectedValue),
+                      ),
                       const SizedBox(width: 8),
                     ],
 
@@ -109,17 +114,30 @@ class _TitlePopupButtonState<T> extends State<TitlePopupButton<T>> {
                                   : null,
                             ),
 
-                            if (widget.itemLeadingBuilder != null) ...[
-                              widget.itemLeadingBuilder!(item),
-                            ],
-
                             Flexible(
-                              child: Text(
-                                widget.itemLabelBuilder(item),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodyLarge
-                                    ?.copyWith(fontWeight: FontWeight.normal),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 8,
+                                children: [
+                                  if (widget.itemLeadingBuilder != null)
+                                    IconTheme.merge(
+                                      data: IconThemeData(color: context.label),
+                                      child: widget.itemLeadingBuilder!(item),
+                                    ),
+                                  Flexible(
+                                    child: Text(
+                                      widget.itemLabelBuilder(item),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.normal,
+                                          ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
