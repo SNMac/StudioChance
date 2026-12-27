@@ -256,6 +256,40 @@ void main() {
     expect(yearEnd.pricedYears, {2026, 2027});
   });
 
+  group('allDayRangeOf', () {
+    final day = DateTime(2026, 5, 31);
+    final nextDay = DateTime(2026, 6, 1);
+    final cases = <String, (DateTime, DateTime?, DateTime)>{
+      '같은 날 끝나면 그날 하루다': (
+        DateTime(2026, 5, 31, 9),
+        DateTime(2026, 5, 31, 22),
+        nextDay,
+      ),
+      '다음 날 자정에 끝나면 그날 하루다': (day, nextDay, nextDay),
+      '퇴실이 없으면 입실한 날 하루다': (DateTime(2026, 5, 31, 9), null, nextDay),
+      '퇴실이 입실보다 앞서면 입실한 날 하루다': (
+        DateTime(2026, 5, 31, 9),
+        DateTime(2026, 5, 30, 22),
+        nextDay,
+      ),
+      '여러 날이면 마지막 날까지다': (
+        DateTime(2026, 5, 31, 9),
+        DateTime(2026, 6, 2, 22),
+        DateTime(2026, 6, 3),
+      ),
+      '이미 하루 단위면 그대로다': (day, DateTime(2026, 6, 3), DateTime(2026, 6, 3)),
+    };
+    for (final MapEntry(key: name, value: (start, end, expectedEnd))
+        in cases.entries) {
+      test(name, () {
+        expect(allDayRangeOf(start: start, end: end), (
+          start: day,
+          end: expectedEnd,
+        ));
+      });
+    }
+  });
+
   group('시간이 겹치는 예약', () {
     final spaceOptions = [
       for (final id in ['space-a', 'space-b'])

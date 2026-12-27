@@ -194,11 +194,14 @@ void main() {
     priceSetting: fakeStore.spaceOptions.first.priceSetting,
   );
 
-  /// 시작 시간만 읽지 못한 자동 입력 결과를 예약 창에 넣는다
+  /// 자동 입력 결과를 예약 창에 넣는다. 따로 넘기지 않으면 일시·점포·공간은 읽지 못한 것이다
   Future<void> readScreenshot(
     WidgetTester tester, {
     String? storeName,
     String? spaceName,
+    DateTime? startTime,
+    DateTime? endTime,
+    bool? isAllDay,
   }) async {
     final container = ProviderScope.containerOf(
       tester.element(find.text('열기', skipOffstage: false)),
@@ -212,6 +215,9 @@ void main() {
         headCount: 2,
         storeName: storeName,
         spaceName: spaceName,
+        startTime: startTime,
+        endTime: endTime,
+        isAllDay: isAllDay,
       ),
     );
     await tester.pumpAndSettle();
@@ -472,6 +478,39 @@ void main() {
       });
     });
 
+    testWidgets('하루종일로 자동 입력하면 읽은 시각 대신 그날 하루 전체로 저장한다', (tester) async {
+      await openModal(
+        tester,
+        (context, actions) => showReservationCreateModal(
+          context,
+          fakeReservation,
+          initialSpaceOptions: fakeStore.spaceOptions,
+          onSaved: actions.createReservation,
+        ),
+      );
+      await readScreenshot(
+        tester,
+        startTime: DateTime(2026, 5, 24, 9),
+        endTime: DateTime(2026, 5, 24, 22),
+        isAllDay: true,
+      );
+      result.complete(true);
+      await tester.tap(find.text('저장'));
+      await tester.pumpAndSettle();
+
+      final saved =
+          verify(
+                () => reservationUseCase.createReservation(
+                  reservation: captureAny(named: 'reservation'),
+                  allowOverlap: any(named: 'allowOverlap'),
+                ),
+              ).captured.single
+              as Reservation;
+      expect(saved.isAllDay, isTrue);
+      expect(saved.startTime, DateTime(2026, 5, 24));
+      expect(saved.endTime, DateTime(2026, 5, 25));
+    });
+
     testWidgets('저장을 연달아 눌러도 한 번만 만들고, 끝날 때까지 닫히지 않는다', (tester) async {
       await openModal(
         tester,
@@ -708,6 +747,25 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('예약 정보'), findsOneWidget);
+    });
+
+    testWidgets('하루종일로 자동 입력하면 읽은 시각 대신 그날 하루 전체로 저장한다', (tester) async {
+      await openWithSpaces(tester, initialSpaceOptions: fakeStore.spaceOptions);
+      await edit(tester);
+      // 퇴실을 읽지 못하면 고치기 전 예약의 퇴실(5월 1일)이 아니라 입실한 날까지로 본다
+      await readScreenshot(
+        tester,
+        startTime: DateTime(2026, 4, 24, 9),
+        isAllDay: true,
+      );
+      result.complete(true);
+      await tester.tap(find.text('완료'));
+      await tester.pumpAndSettle();
+
+      final saved = savedReservation();
+      expect(saved.isAllDay, isTrue);
+      expect(saved.startTime, DateTime(2026, 4, 24));
+      expect(saved.endTime, DateTime(2026, 4, 25));
     });
 
     testWidgets('열 때 공간 목록이 비어 있어도 다시 불러올 수 있다', (tester) async {

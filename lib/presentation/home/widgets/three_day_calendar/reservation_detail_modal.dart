@@ -632,6 +632,16 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       }
       if (result.endTime != null) _endTime = result.endTime!;
       if (result.isAllDay != null) _isAllDay = result.isAllDay!;
+      if (_isAllDay) {
+        // 읽은 시각을 그대로 두면 하루종일인데 그 시간만 쓰는 예약으로 저장된다.
+        // 입실만 읽었으면 퇴실은 자동 입력하기 전 값이라 쓰지 않는다
+        final range = allDayRangeOf(
+          start: _startTime,
+          end: result.startTime == null ? _endTime : result.endTime,
+        );
+        _startTime = range.start;
+        _endTime = range.end;
+      }
       if (result.platform != null) _platform = result.platform!;
       if (result.memo != null) _memoController.text = result.memo!;
     });
@@ -766,18 +776,9 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     setState(() {
       _isAllDay = value;
       if (value) {
-        _startTime = DateTime(
-          _startTime.year,
-          _startTime.month,
-          _startTime.day,
-        );
-        // iCal 관례: 종일 이벤트 endTime = 다음날 자정(exclusive).
-        // _endTime.day 기준으로 설정하면 endTime이 이미 day+1일 때 2일짜리로 늘어나는 버그 발생.
-        _endTime = DateTime(
-          _startTime.year,
-          _startTime.month,
-          _startTime.day,
-        ).add(const Duration(days: 1));
+        final range = allDayRangeOf(start: _startTime);
+        _startTime = range.start;
+        _endTime = range.end;
       }
       _isStartPickerOpen = false;
       _isEndPickerOpen = false;

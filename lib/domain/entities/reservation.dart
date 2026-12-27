@@ -121,6 +121,28 @@ extension ReservationPriceSnapshot on Reservation {
   }
 }
 
+/// 하루종일 예약의 입실·퇴실 시각. [start]의 날짜부터 [end]까지 쓰는 날짜를 하루 단위로 잡는다.
+///
+/// 퇴실은 마지막 날의 다음 날 자정이다 (iCal 관례). [end]가 없거나 [start]의 날짜를 넘지 않으면
+/// 하루로 본다.
+({DateTime start, DateTime end}) allDayRangeOf({
+  required DateTime start,
+  DateTime? end,
+}) {
+  final firstDay = DateTime(start.year, start.month, start.day);
+  final nextDay = DateTime(start.year, start.month, start.day + 1);
+  if (end == null || !end.isAfter(nextDay)) {
+    return (start: firstDay, end: nextDay);
+  }
+  final endDay = DateTime(end.year, end.month, end.day);
+  return (
+    start: firstDay,
+    end: end.isAfter(endDay)
+        ? DateTime(end.year, end.month, end.day + 1)
+        : endDay,
+  );
+}
+
 /// 예약 시간이 겹치는지 판정하는 규칙.
 ///
 /// `spaceOptions`는 이 예약 점포의 공간 목록이다. 공간이 비어 있거나 점포에서 지운 공간의 예약은
