@@ -115,13 +115,19 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
   int _calculatedPrice = 0;
   String? _pendingSpaceNameFromOcr;
 
+  /// 자동 입력이 읽지 못해 사용자가 직접 확인해야 하는 항목. 공간 목록을 받으면 알린다
+  List<String> _pendingOcrUnmatched = const [];
+
   // ── 유효성 ───────────────────────────────────────────────────────────────
   bool get _isValid {
     final headCount = int.tryParse(_headCountController.text) ?? 0;
     return _nameController.text.trim().isNotEmpty &&
         headCount > 0 &&
         _phoneController.text.trim().isNotEmpty &&
-        (_isAllDay || _startTime.isBefore(_endTime));
+        (_isAllDay || _startTime.isBefore(_endTime)) &&
+        // 공간 목록을 받기 전에 저장하면 고르지 않은 공간의 예약이 된다
+        !_isLoadingSpaceOptions &&
+        _spaceOptions.isNotEmpty;
   }
 
   List<StoreSummary> get _availableStores =>
@@ -187,10 +193,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
 
   // ── 가격 계산 ─────────────────────────────────────────────────────────────
 
-  void _loadSpaceOptions(
-    String storeId, {
-    List<String> ocrUnmatched = const [],
-  }) {
+  void _loadSpaceOptions(String storeId) {
     ref
         .read(homeReservationActionsControllerProvider.notifier)
         .getStoreSpaceOptions(storeId)
@@ -204,27 +207,30 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
             listener = (status) {
               if (status == AnimationStatus.completed) {
                 animation.removeStatusListener(listener);
-                if (!mounted) return;
-                _applySpaceOptions(spaces, ocrUnmatched: ocrUnmatched);
+                _applySpaceOptions(storeId, spaces);
               }
             };
             animation.addStatusListener(listener);
           } else {
-            _applySpaceOptions(spaces, ocrUnmatched: ocrUnmatched);
+            _applySpaceOptions(storeId, spaces);
           }
         });
   }
 
-  void _applySpaceOptions(
-    List<SpaceOption>? spaces, {
-    List<String> ocrUnmatched = const [],
-  }) {
+  /// 공간 목록을 받지 못하면 저장할 수 없다. 창을 닫으면 입력한 내용이 사라지므로 여기서 다시 받는다
+  void _reloadSpaceOptions() {
+    setState(() => _isLoadingSpaceOptions = true);
+    _loadSpaceOptions(_storeSummary.id);
+  }
+
+  void _applySpaceOptions(String storeId, List<SpaceOption>? spaces) {
+    // 받는 사이 점포를 바꿨으면 버린다 — 새 점포의 예약에 이전 점포의 공간이 들어간다
+    if (!mounted || _storeSummary.id != storeId) return;
     final loaded = spaces ?? const [];
     if (loaded.isEmpty) {
       setState(() {
         _isLoadingSpaceOptions = false;
         _spaceOptionsLoadFailed = spaces == null;
-        _pendingSpaceNameFromOcr = null;
       });
       showCustomAlertDialog(
         context: context,
@@ -232,27 +238,38 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
         content: '예약 공간 정보를 불러오지 못했습니다.\n잠시 후 다시 시도해 주세요.',
         showCancel: false,
       );
+      // 앞서 받은 목록이 남아 있으면 저장할 수 있으므로 그 목록으로 마친다
+      if (_spaceOptions.isNotEmpty) _finishOcr(_spaceOptions);
       return;
     }
-    final pending = _pendingSpaceNameFromOcr;
-    final unmatched = List<String>.from(ocrUnmatched);
     setState(() {
       _isLoadingSpaceOptions = false;
       _spaceOptions = loaded;
-      if (pending != null) {
-        final matched = loaded.where((s) => s.name == pending).firstOrNull;
-        if (matched != null) {
-          _spaceOptionId = matched.id;
-        } else {
-          _spaceOptionId ??= loaded.first.id;
-          unmatched.add('공간');
-        }
-      } else if (!loaded.any((s) => s.id == _spaceOptionId)) {
+      if (!loaded.any((s) => s.id == _spaceOptionId)) {
         // 처음 불러왔거나, 요금 설정에서 선택했던 공간을 지우고 돌아온 경우
         _spaceOptionId = loaded.first.id;
       }
-      _pendingSpaceNameFromOcr = null;
     });
+    _finishOcr(loaded);
+  }
+
+  /// 자동 입력이 읽은 공간을 고르고, 직접 확인할 항목을 알린다.
+  ///
+  /// 공간 목록을 받은 뒤에만 부른다. 목록을 받지 못하면 저장할 수 없으므로, 받을 때까지 남겨 두어도
+  /// 알리지 않은 채 저장되지 않는다.
+  void _finishOcr(List<SpaceOption> spaces) {
+    final spaceName = _pendingSpaceNameFromOcr;
+    final unmatched = [..._pendingOcrUnmatched];
+    _pendingSpaceNameFromOcr = null;
+    _pendingOcrUnmatched = const [];
+    if (spaceName != null) {
+      final matched = spaces.where((s) => s.name == spaceName).firstOrNull;
+      if (matched != null) {
+        setState(() => _spaceOptionId = matched.id);
+      } else {
+        unmatched.add('공간');
+      }
+    }
     _recalculatePrice();
     _showOcrUnmatchedAlert(unmatched);
   }
@@ -330,8 +347,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
     final storeId = _storeSummary.id;
     final saved = await openStoreEdit(storeId, spaceOptionId: _spaceOptionId);
     if (!saved || !mounted || _storeSummary.id != storeId) return;
-    setState(() => _isLoadingSpaceOptions = true);
-    _loadSpaceOptions(storeId);
+    _reloadSpaceOptions();
   }
 
   void _showOcrUnmatchedAlert(List<String> unmatched) {
@@ -392,30 +408,18 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
       }
     }
 
+    _pendingSpaceNameFromOcr = result.spaceName;
+    _pendingOcrUnmatched = unmatched;
     if (matchedStore != null) {
-      _pendingSpaceNameFromOcr = result.spaceName;
-      _loadSpaceOptions(matchedStore.id, ocrUnmatched: unmatched);
-    } else {
-      final ocrSpaceName = result.spaceName;
-      if (ocrSpaceName != null && _isLoadingSpaceOptions) {
-        // 초기 공간 옵션 로딩이 아직 끝나지 않음 — 로딩 완료 시점에 매칭되도록 위임
-        _pendingSpaceNameFromOcr = ocrSpaceName;
-        _loadSpaceOptions(_storeSummary.id, ocrUnmatched: unmatched);
+      _loadSpaceOptions(matchedStore.id);
+    } else if (!_isLoadingSpaceOptions) {
+      if (_spaceOptions.isNotEmpty) {
+        _finishOcr(_spaceOptions);
       } else {
-        if (ocrSpaceName != null && _spaceOptions.isNotEmpty) {
-          final matched = _spaceOptions
-              .where((s) => s.name == ocrSpaceName)
-              .firstOrNull;
-          if (matched != null) {
-            setState(() => _spaceOptionId = matched.id);
-          } else {
-            unmatched.add('공간');
-          }
-        }
-        _recalculatePrice();
-        _showOcrUnmatchedAlert(unmatched);
+        _reloadSpaceOptions();
       }
     }
+    // 이미 받는 중이면 도착할 때 _applySpaceOptions가 마친다
   }
 
   // ── 액션 ─────────────────────────────────────────────────────────────────
@@ -701,13 +705,15 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
                 _isLoadingSpaceOptions = true;
                 _spaceOptionId = null;
               });
+              // 이전 점포의 공간 이름이다
+              _pendingSpaceNameFromOcr = null;
               _loadSpaceOptions(s.id);
             },
           ),
         ),
         // 로딩 중에도 행을 항상 렌더링해 레이아웃을 안정적으로 유지.
         // 애니메이션 완료 후 setState가 실행되므로 애니메이션 끊김 없음.
-        // 에러로 빈 배열이 되면 행을 숨김 (크래시 방지).
+        // 에러로 빈 배열이 되면 다시 불러오는 행으로 바꾼다.
         if (_isLoadingSpaceOptions)
           // TitleTextLabel은 좌우 여백을 스스로 가지므로 감싸지 않는다 — 감싸면 로딩 중에만
           // 여백이 두 번 들어가 '예약 공간'이 밀렸다가 돌아온다
@@ -731,6 +737,14 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
                 _recalculatePrice();
               },
             ),
+          )
+        else
+          TitleNavigationButton(
+            title: '예약 공간',
+            content: '다시 불러오기',
+            contentColor: context.systemBlue,
+            showChevron: false,
+            onPressed: _reloadSpaceOptions,
           ),
         Padding(
           padding: const EdgeInsetsDirectional.symmetric(

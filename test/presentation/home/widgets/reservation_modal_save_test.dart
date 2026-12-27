@@ -9,15 +9,25 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/domain/entities/holiday_calendar.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
+import 'package:studio_chance/domain/entities/reservation_ocr_result.dart';
+import 'package:studio_chance/domain/entities/space_option.dart';
+import 'package:studio_chance/domain/entities/store_summary.dart';
 import 'package:studio_chance/domain/use_cases/holiday_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/reservation_use_case_provider.dart';
+import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_create_modal.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_detail_modal.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/home_reservation_actions_controller.dart';
+import 'package:studio_chance/presentation/providers/reservation_ocr_controller.dart';
 
 import '../../../helpers/fake_entities.dart';
 import '../../../helpers/mocks.dart';
+
+/// 사진을 고르고 분석하는 대신 분석을 마친 결과를 바로 낸다
+class _FakeOcrController extends ReservationOcrController {
+  void emit(ReservationOcrResult result) => state = AsyncData(result);
+}
 
 /// 예약 모달이 저장·삭제 결과를 기다렸다가 닫히는지 확인한다.
 /// 오프라인에서는 저장할 수 없으므로 실패해도 입력한 내용이 남아야 한다.
@@ -25,6 +35,11 @@ void main() {
   /// 서버가 저장·삭제를 받아들였는지
   late Completer<bool> result;
   late MockReservationUseCase reservationUseCase;
+
+  /// 점포마다 공간 목록을 받는 요청. 요청할 때마다 하나씩 늘어난다
+  late Map<String, List<Completer<List<SpaceOption>?>>> spaceRequests;
+
+  setUp(() => spaceRequests = {});
 
   setUpAll(() => registerFallbackValue(FakeReservation()));
 
@@ -55,6 +70,15 @@ void main() {
     ).thenAnswer((_) async => right(1));
     Future<Either<Exception, T>> respond<T>(T value) async =>
         await result.future ? right(value) : left(Exception('저장 실패'));
+
+    final storeUseCase = MockStoreUseCase();
+    when(() => storeUseCase.getSpaceOptions(any()))
+        .thenAnswer((invocation) async {
+          final request = Completer<List<SpaceOption>?>();
+          final storeId = invocation.positionalArguments.single as String;
+          spaceRequests.putIfAbsent(storeId, () => []).add(request);
+          return right(await request.future);
+        });
     when(
       () => reservationUseCase.createReservation(
         reservation: any(named: 'reservation'),
@@ -83,6 +107,8 @@ void main() {
           ),
           holidayUseCaseProvider.overrideWithValue(holidayUseCase),
           reservationUseCaseProvider.overrideWithValue(reservationUseCase),
+          storeUseCaseProvider.overrideWithValue(storeUseCase),
+          reservationOcrControllerProvider.overrideWith(_FakeOcrController.new),
         ],
         // 공용 다이얼로그가 GoRouter로 닫힌다
         child: MaterialApp.router(
@@ -117,6 +143,53 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+  }
+
+  /// 예약 창 위에 뜬 창의 버튼. 예약 창에도 '저장'·'취소'가 있어 창 안에서 찾는다
+  Future<void> tapInDialog(WidgetTester tester, String text) async {
+    await tester.tap(
+      find.descendant(
+        of: find.bySubtype<AlertDialog>(),
+        matching: find.text(text),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  const ocrAlertTitle = '자동 입력 확인 필요';
+
+  final otherStore = StoreSummary(
+    id: 'other-store',
+    name: '다른 점포',
+    color: fakeStoreSummary.color,
+  );
+  SpaceOption space(String id) => SpaceOption(
+    id: id,
+    name: id,
+    priceSetting: fakeStore.spaceOptions.first.priceSetting,
+  );
+
+  /// 시작 시간만 읽지 못한 자동 입력 결과를 예약 창에 넣는다
+  Future<void> readScreenshot(
+    WidgetTester tester, {
+    String? storeName,
+    String? spaceName,
+  }) async {
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('열기', skipOffstage: false)),
+    );
+    (container.read(
+      reservationOcrControllerProvider.notifier,
+    ) as _FakeOcrController).emit(
+      ReservationOcrResult(
+        customerName: '김철수',
+        customerPhone: '01012345678',
+        headCount: 2,
+        storeName: storeName,
+        spaceName: spaceName,
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -158,6 +231,175 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('예약 등록'), findsNothing);
+    });
+
+    group('공간 목록을 받지 않았을 때', () {
+      Future<void> open(WidgetTester tester) => openModal(
+        tester,
+        (context, actions) => showReservationCreateModal(
+          context,
+          fakeReservation,
+          availableStores: [fakeStoreSummary, otherStore],
+          onSaved: actions.createReservation,
+        ),
+      );
+
+      List<Reservation> savedReservations() => verify(
+        () => reservationUseCase.createReservation(
+          reservation: captureAny(named: 'reservation'),
+        ),
+      ).captured.cast<Reservation>();
+
+      void verifyNotSaved() => verifyNever(
+        () => reservationUseCase.createReservation(
+          reservation: any(named: 'reservation'),
+        ),
+      );
+
+      testWidgets('받을 때까지 저장할 수 없고, 받으면 첫 번째 공간으로 저장한다', (tester) async {
+        await open(tester);
+        await tester.tap(find.text('저장'));
+        await tester.pumpAndSettle();
+        verifyNotSaved();
+
+        spaceRequests[fakeStoreSummary.id]!.single.complete([space('A홀')]);
+        result.complete(true);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('저장'));
+        await tester.pumpAndSettle();
+
+        expect(savedReservations().single.spaceOptionId, 'A홀');
+      });
+
+      testWidgets('받지 못하면 저장할 수 없고, 다시 불러와 저장할 수 있다', (tester) async {
+        await open(tester);
+        spaceRequests[fakeStoreSummary.id]!.single.complete(null);
+        await tester.pumpAndSettle();
+        await tapInDialog(tester, '확인');
+        await tester.tap(find.text('저장'));
+        await tester.pumpAndSettle();
+        verifyNotSaved();
+
+        await tester.tap(find.text('다시 불러오기'));
+        await tester.pump();
+        spaceRequests[fakeStoreSummary.id]!.last.complete([space('A홀')]);
+        result.complete(true);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('저장'));
+        await tester.pumpAndSettle();
+
+        expect(savedReservations().single.spaceOptionId, 'A홀');
+      });
+
+      testWidgets('점포를 바꾼 뒤 도착한 이전 점포의 공간으로는 저장하지 않는다', (tester) async {
+        await open(tester);
+        await tester.tap(find.text(fakeStoreSummary.name));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(otherStore.name));
+        await tester.pumpAndSettle();
+
+        spaceRequests[fakeStoreSummary.id]!.single.complete([space('A홀')]);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('저장'));
+        await tester.pumpAndSettle();
+        verifyNotSaved();
+
+        spaceRequests[otherStore.id]!.single.complete([space('B홀')]);
+        result.complete(true);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('저장'));
+        await tester.pumpAndSettle();
+
+        final reservation = savedReservations().single;
+        expect(reservation.storeSummary.id, otherStore.id);
+        expect(reservation.spaceOptionId, 'B홀');
+      });
+
+      testWidgets('자동 입력한 점포의 목록을 받지 못해도, 다시 불러오면 읽은 공간을 고르고 확인할 항목을 알린다', (
+        tester,
+      ) async {
+        await open(tester);
+        await readScreenshot(
+          tester,
+          storeName: otherStore.name,
+          spaceName: 'B2홀',
+        );
+        spaceRequests[otherStore.id]!.single.complete(null);
+        await tester.pumpAndSettle();
+        await tapInDialog(tester, '확인');
+
+        await tester.tap(find.text('다시 불러오기'));
+        await tester.pump();
+        spaceRequests[otherStore.id]!.last.complete([
+          space('B1홀'),
+          space('B2홀'),
+        ]);
+        result.complete(true);
+        await tester.pumpAndSettle();
+        expect(find.text(ocrAlertTitle), findsOneWidget);
+        expect(find.textContaining('시작 시간'), findsOneWidget);
+        await tapInDialog(tester, '확인');
+        await tester.tap(find.text('저장'));
+        await tester.pumpAndSettle();
+
+        expect(savedReservations().single.spaceOptionId, 'B2홀');
+      });
+
+      testWidgets('이미 받지 못한 상태에서 자동 입력하면 다시 불러와 읽은 공간을 고른다', (tester) async {
+        await open(tester);
+        spaceRequests[fakeStoreSummary.id]!.single.complete(null);
+        await tester.pumpAndSettle();
+        await tapInDialog(tester, '확인');
+
+        await readScreenshot(tester, storeName: '모르는 점포', spaceName: 'A2홀');
+        expect(spaceRequests[fakeStoreSummary.id], hasLength(2));
+        spaceRequests[fakeStoreSummary.id]!.last.complete([
+          space('A1홀'),
+          space('A2홀'),
+        ]);
+        result.complete(true);
+        await tester.pumpAndSettle();
+        await tapInDialog(tester, '확인');
+        await tester.tap(find.text('저장'));
+        await tester.pumpAndSettle();
+
+        expect(savedReservations().single.spaceOptionId, 'A2홀');
+      });
+
+      testWidgets('자동 입력한 점포를 바꾸면 읽은 공간은 버리고, 확인할 항목은 새 점포의 목록을 받은 뒤 알린다', (
+        tester,
+      ) async {
+        await open(tester);
+        await readScreenshot(
+          tester,
+          storeName: otherStore.name,
+          spaceName: '2홀',
+        );
+        await tester.tap(find.text(otherStore.name));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(fakeStoreSummary.name));
+        await tester.pumpAndSettle();
+
+        spaceRequests[otherStore.id]!.single.complete([space('2홀')]);
+        await tester.pumpAndSettle();
+        expect(find.text(ocrAlertTitle), findsNothing);
+
+        spaceRequests[fakeStoreSummary.id]!.last.complete([
+          space('1홀'),
+          space('2홀'),
+        ]);
+        result.complete(true);
+        await tester.pumpAndSettle();
+        expect(find.text(ocrAlertTitle), findsOneWidget);
+        expect(find.textContaining('시작 시간'), findsOneWidget);
+        await tapInDialog(tester, '확인');
+        await tester.tap(find.text('저장'));
+        await tester.pumpAndSettle();
+
+        final reservation = savedReservations().single;
+        expect(reservation.storeSummary.id, fakeStoreSummary.id);
+        expect(reservation.spaceOptionId, '1홀');
+      });
     });
 
     testWidgets('저장을 연달아 눌러도 한 번만 만들고, 끝날 때까지 닫히지 않는다', (tester) async {
@@ -288,6 +530,153 @@ void main() {
       expect(find.text('예약 정보'), findsOneWidget);
       expect(find.text('홍길동'), findsWidgets);
       expect(find.text('김철수'), findsNothing);
+    });
+
+    /// 공간 목록이 [initialSpaceOptions]인 채로 예약을 고친다. null이면 창이 직접 받는다
+    Future<void> openWithSpaces(
+      WidgetTester tester, {
+      Reservation? reservation,
+      List<SpaceOption>? initialSpaceOptions,
+    }) async {
+      await openModal(
+        tester,
+        (context, actions) => showReservationDetailModal(
+          context,
+          reservation ?? fakeReservation,
+          availableStores: [fakeStoreSummary, otherStore],
+          initialSpaceOptions: initialSpaceOptions,
+          onSaved: (updated, {required original, required applyCurrentPrice}) =>
+              actions.updateReservation(updated, original: original),
+          onDeleted: actions.deleteReservation,
+        ),
+      );
+    }
+
+    Future<void> edit(WidgetTester tester) async {
+      await tester.tap(find.text('편집'));
+      await tester.pumpAndSettle();
+    }
+
+    Reservation savedReservation() =>
+        verify(
+              () => reservationUseCase.updateReservation(
+                original: any(named: 'original'),
+                reservation: captureAny(named: 'reservation'),
+                applyCurrentPrice: any(named: 'applyCurrentPrice'),
+              ),
+            ).captured.single
+            as Reservation;
+
+    testWidgets('공간 목록을 받지 못하면 저장할 수 없고, 다시 불러와 저장할 수 있다', (tester) async {
+      await openWithSpaces(tester);
+      spaceRequests[fakeStoreSummary.id]!.single.complete(null);
+      await tester.pumpAndSettle();
+      await edit(tester);
+      await tester.tap(find.text('완료'));
+      await tester.pumpAndSettle();
+      expect(find.text('예약 수정'), findsOneWidget);
+
+      await tester.tap(find.text('다시 불러오기'));
+      await tester.pump();
+      spaceRequests[fakeStoreSummary.id]!.last.complete(fakeStore.spaceOptions);
+      result.complete(true);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('완료'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('예약 정보'), findsOneWidget);
+    });
+
+    testWidgets('열 때 공간 목록이 비어 있어도 다시 불러올 수 있다', (tester) async {
+      await openWithSpaces(tester, initialSpaceOptions: []);
+      await edit(tester);
+
+      await tester.tap(find.text('다시 불러오기'));
+      await tester.pump();
+      spaceRequests[fakeStoreSummary.id]!.single.complete([space('1홀')]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('다시 불러오기'), findsNothing);
+    });
+
+    testWidgets('자동 입력한 점포의 공간 목록을 받는 사이 취소하면 예약의 공간이 그대로다', (tester) async {
+      final spaces = [space('1홀'), space('2홀')];
+      await openWithSpaces(
+        tester,
+        reservation: fakeReservation.copyWith(spaceOptionId: '1홀'),
+        initialSpaceOptions: spaces,
+      );
+      await edit(tester);
+      await readScreenshot(tester, storeName: otherStore.name, spaceName: '2홀');
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+      spaceRequests[otherStore.id]!.single.complete([space('2홀')]);
+      spaceRequests[fakeStoreSummary.id]!.single.complete(spaces);
+      result.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.text(ocrAlertTitle), findsNothing);
+
+      await edit(tester);
+      await tester.tap(find.text('완료'));
+      await tester.pumpAndSettle();
+
+      final saved = savedReservation();
+      expect(saved.storeSummary.id, fakeStoreSummary.id);
+      expect(saved.spaceOptionId, '1홀');
+    });
+
+    testWidgets('자동 입력한 점포의 목록을 받지 못해도, 다시 불러오면 읽은 공간을 고르고 확인할 항목을 알린다', (
+      tester,
+    ) async {
+      await openWithSpaces(tester, initialSpaceOptions: [space('1홀')]);
+      await edit(tester);
+      await readScreenshot(
+        tester,
+        storeName: otherStore.name,
+        spaceName: 'B2홀',
+      );
+      spaceRequests[otherStore.id]!.single.complete(null);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('다시 불러오기'));
+      await tester.pump();
+      spaceRequests[otherStore.id]!.last.complete([space('B1홀'), space('B2홀')]);
+      result.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.text(ocrAlertTitle), findsOneWidget);
+      expect(find.textContaining('시작 시간'), findsOneWidget);
+      await tapInDialog(tester, '확인');
+      await tester.tap(find.text('완료'));
+      await tester.pumpAndSettle();
+
+      expect(savedReservation().spaceOptionId, 'B2홀');
+    });
+
+    testWidgets('자동 입력한 점포를 바꾸면 읽은 공간은 버리고, 확인할 항목은 새 점포의 목록을 받은 뒤 알린다', (
+      tester,
+    ) async {
+      final spaces = [space('1홀'), space('2홀')];
+      await openWithSpaces(tester, initialSpaceOptions: spaces);
+      await edit(tester);
+      await readScreenshot(tester, storeName: otherStore.name, spaceName: '2홀');
+      await tester.tap(find.text(otherStore.name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(fakeStoreSummary.name));
+      await tester.pumpAndSettle();
+      await tapInDialog(tester, '변경');
+      spaceRequests[otherStore.id]!.single.complete([space('2홀')]);
+      await tester.pumpAndSettle();
+      expect(find.text(ocrAlertTitle), findsNothing);
+
+      spaceRequests[fakeStoreSummary.id]!.last.complete(spaces);
+      result.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('시작 시간'), findsOneWidget);
+      await tapInDialog(tester, '확인');
+      await tester.tap(find.text('완료'));
+      await tester.pumpAndSettle();
+
+      expect(savedReservation().spaceOptionId, '1홀');
     });
 
     testWidgets('삭제에 성공하면 닫힌다', (tester) async {
