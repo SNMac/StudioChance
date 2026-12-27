@@ -44,10 +44,11 @@
   dev 콘솔이나 오류 링크로 만든 인덱스는 `firebase firestore:indexes -P dev`로 내보내 이 파일에 반영한다.
   파일에 없는 인덱스가 프로젝트에 있으면 배포가 지울지 묻는다 — 콘솔에서 만든 것이면 먼저 이 파일에 옮긴다
 - **인덱스를 빠뜨렸는지 알아차리기**: 앱은 Firestore의 `failed-precondition` 오류를 Crashlytics에 비치명적 오류로 남긴다. 인덱스가 없으면 메시지에 `The query requires an index`와 만드는 링크가 있다.
-  새 비치명적 오류의 알림은 기본으로 꺼져 있으므로 Firebase 콘솔 → 설정 → 알림 → Crashlytics에서 켠다 (dev·prod 각각)
+  처음 생겼을 때 Discord로 알림이 온다 (아래 "Crashlytics 알림")
 - **배포 전 Secret 설정**(dev·prod 각각, 최초 1회): `firebase functions:secrets:set DATA_GO_KR_SERVICE_KEY -P dev`
 - **Google Analytics 속성 번호**: `functions/.env.<프로젝트 ID>`의 `GA_PROPERTY_ID`. 비밀 값이 아니라 저장소에 둔다. Firebase 콘솔 → 프로젝트 설정 → 통합 → Google Analytics에서 볼 수 있다
 - **`deleteAnalyticsData` 배포 전 준비**(dev·prod 각각, 최초 1회): 아래 "Analytics 데이터 삭제"
+- **Discord 웹훅 등록**(dev·prod 각각, 최초 1회): 아래 "Crashlytics 알림". 등록하지 않고 배포하면 CLI가 값을 묻거나 실패한다
 - **`syncHolidays` 첫 배포 직후 1회 수동 실행**: 스케줄 첫 실행이 다음 날 새벽이므로 Cloud Scheduler 콘솔에서 `syncHolidays` 작업을 "강제 실행"한다
 
 ## Analytics 데이터 삭제
@@ -65,6 +66,16 @@
   `403`이면 위 준비가 빠진 것이다
 - **요청이 계속 실패하면** 24시간쯤 재시도하다 멈추고, 지우지 못한 앱 설치 ID는 오류 로그의 `appInstanceId`에만 남는다. 원인을 고친 뒤 그 ID로 직접 요청한다
   ([submitUserDeletion](https://developers.google.com/analytics/devguides/config/admin/v1/rest/v1alpha/properties/submitUserDeletion)의 "Try it!")
+
+## Crashlytics 알림
+
+처음 보는 오류가 생기면 `notifyNewFatalIssue`(치명적)와 `notifyNewNonfatalIssue`(비치명적)가 Discord 채널에 알린다. 이미 알린 이슈가 다시 발생해도 알리지 않는다.
+
+- **준비**(dev·prod 각각, 최초 1회): 알림을 받을 채널에서 웹훅을 만들고 주소를 `firebase functions:secrets:set DISCORD_WEBHOOK_URL -P dev`에 붙여 넣는다.
+  주소를 아는 사람은 누구나 채널에 글을 쓸 수 있으므로 저장소나 이슈에 적지 않는다
+- 채널을 옮기거나 주소가 새어 나갔으면 새 웹훅으로 같은 명령을 실행하고 두 함수를 다시 배포한다. 예전 웹훅은 Discord에서 지운다
+- 예외 메시지는 사용자 정보가 섞일 수 있어 보내지 않는다. 알림의 링크로 콘솔을 열어 본다
+- **알림이 오지 않으면** `firebase functions:log --only notifyNewNonfatalIssue -P dev`를 본다. `Discord HTTP 404`면 웹훅이 지워진 것이다
 
 ## 문의한 사용자의 충돌 기록 찾기
 
