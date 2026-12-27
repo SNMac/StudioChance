@@ -56,6 +56,20 @@ void main() {
       expect(recordedReasons, hasLength(3));
     });
 
+    test('Firebase가 앱을 거부한 오류도 기록한다', () async {
+      const codes = [
+        'app-not-authorized',
+        'invalid-cert-hash',
+        'invalid-api-key',
+        'internal-error',
+      ];
+      for (final code in codes) {
+        await failGoogleWith(AuthUnknownException(message: '', code: code));
+      }
+
+      expect(recordedReasons, hasLength(codes.length));
+    });
+
     test('사용자나 네트워크 때문에 나는 오류는 기록하지 않는다', () async {
       await failGoogleWith(AuthCancelledException(message: '취소'));
       await failGoogleWith(AuthNetworkException(message: '네트워크 오류'));

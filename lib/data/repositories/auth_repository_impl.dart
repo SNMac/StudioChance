@@ -16,6 +16,18 @@ import 'package:studio_chance/domain/repository_interfaces/auth_repository.dart'
 
 part 'auth_repository_impl.g.dart';
 
+/// [AuthUnknownException]으로 오는 오류 중 콘솔이나 앱 설정을 고쳐야 풀리는 코드
+final _misconfiguredCodes = {
+  GoogleSignInExceptionCode.clientConfigurationError.name,
+  GoogleSignInExceptionCode.providerConfigurationError.name,
+  // Firebase에 등록한 앱 ID나 서명 지문, API 키 제한이 앱과 맞지 않는다
+  'app-not-authorized',
+  'invalid-cert-hash',
+  'invalid-api-key',
+  // 서버가 거부한 이유를 SDK가 분류하지 못했다
+  'internal-error',
+};
+
 class AuthRepositoryImpl implements AuthRepository {
   final Logger _logger = Logger();
 
@@ -66,9 +78,7 @@ class AuthRepositoryImpl implements AuthRepository {
       AuthOperationNotAllowedException() ||
       AuthInvalidCredentialException() ||
       AuthMethodNotSupportedException() => true,
-      AuthUnknownException(:final code) =>
-        code == GoogleSignInExceptionCode.clientConfigurationError.name ||
-            code == GoogleSignInExceptionCode.providerConfigurationError.name,
+      AuthUnknownException(:final code) => _misconfiguredCodes.contains(code),
       _ => false,
     };
     if (!isMisconfigured) return;
