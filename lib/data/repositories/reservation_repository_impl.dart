@@ -88,31 +88,42 @@ class ReservationRepositoryImpl implements ReservationRepository {
         end,
       );
 
-      if (models.isEmpty) return right([]);
-
-      // 현재 사용자의 점포 항목 조회 (StoreSummary name/color)
-      final storeInfo = await _userDataSource.getStoreInfo(currentUid, storeId);
-
-      final storeSummary = _buildStoreSummary(
-        storeId: storeId,
-        storeInfo: storeInfo,
+      return right(
+        await _buildReservationEntities(
+          models: models,
+          storeId: storeId,
+          currentUid: currentUid,
+        ),
       );
-
-      final writerById = await _getWritersById(models);
-
-      final reservations = models.map((model) {
-        return model.toEntity(
-          storeSummary,
-          _buildWriter(
-            writerUserModel: writerById[model.writerId]!,
-            writerRole: model.writerRole,
-          ),
-        );
-      }).toList();
-
-      return right(reservations);
     } catch (e) {
       _logger.e('예약 목록 조회 실패');
+      return left(toException(e));
+    }
+  }
+
+  @override
+  Future<Either<Exception, List<Reservation>>> getOverlappingReservations({
+    required String storeId,
+    required String currentUid,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    try {
+      final models = await _reservationDataSource.getOverlappingReservations(
+        storeId,
+        start,
+        end,
+      );
+
+      return right(
+        await _buildReservationEntities(
+          models: models,
+          storeId: storeId,
+          currentUid: currentUid,
+        ),
+      );
+    } catch (e) {
+      _logger.e('겹치는 예약 조회 실패');
       return left(toException(e));
     }
   }
@@ -290,6 +301,35 @@ class ReservationRepositoryImpl implements ReservationRepository {
         writerRole: model.writerRole,
       ),
     );
+  }
+
+  /// 한 점포의 ReservationModel 목록 → Reservation 엔티티 목록으로 변환
+  Future<List<Reservation>> _buildReservationEntities({
+    required List<ReservationModel> models,
+    required String storeId,
+    required String currentUid,
+  }) async {
+    if (models.isEmpty) return [];
+
+    // 현재 사용자의 점포 항목 조회 (StoreSummary name/color)
+    final storeInfo = await _userDataSource.getStoreInfo(currentUid, storeId);
+
+    final storeSummary = _buildStoreSummary(
+      storeId: storeId,
+      storeInfo: storeInfo,
+    );
+
+    final writerById = await _getWritersById(models);
+
+    return models.map((model) {
+      return model.toEntity(
+        storeSummary,
+        _buildWriter(
+          writerUserModel: writerById[model.writerId]!,
+          writerRole: model.writerRole,
+        ),
+      );
+    }).toList();
   }
 
   /// StoreSummary 구성

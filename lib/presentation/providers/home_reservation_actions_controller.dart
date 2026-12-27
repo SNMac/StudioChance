@@ -20,11 +20,13 @@ class HomeReservationActionsController
 
   /// [original]은 예약 창을 열 때의 예약이다. [reservation]과 점포가 다르면 예약을 옮긴다.
   ///
-  /// 저장·삭제 메서드는 성공했는지를 돌려주고, 실패한 이유는 상태의 오류로 알린다.
+  /// 저장·삭제 메서드는 성공했는지를 돌려주고, 실패한 이유는 상태의 오류로 알린다. 시간이 겹치는
+  /// 예약이 있어 저장하지 않은 것도 실패이며, [allowOverlap]이 true면 겹쳐도 저장한다.
   Future<bool> updateReservation(
     Reservation reservation, {
     required Reservation original,
     bool applyCurrentPrice = false,
+    bool allowOverlap = false,
   }) {
     return runAction(
       '예약 수정',
@@ -34,16 +36,23 @@ class HomeReservationActionsController
             original: original,
             reservation: reservation,
             applyCurrentPrice: applyCurrentPrice,
+            allowOverlap: allowOverlap,
           ),
     );
   }
 
-  Future<bool> createReservation(Reservation reservation) {
+  Future<bool> createReservation(
+    Reservation reservation, {
+    bool allowOverlap = false,
+  }) {
     return runAction(
       '예약 생성',
       () => ref
           .read(reservationUseCaseProvider)
-          .createReservation(reservation: reservation),
+          .createReservation(
+            reservation: reservation,
+            allowOverlap: allowOverlap,
+          ),
     );
   }
 

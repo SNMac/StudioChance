@@ -20,6 +20,7 @@ sealed class ReservationException extends AppException {
     ReservationTransactionException() => '처리에 실패했습니다',
     ReservationAlreadyModifiedException() => '이미 등록된 예약입니다',
     ReservationUpdateConflictException() => '예약이 이미 수정되었습니다',
+    ReservationOverlapException() => '예약 시간이 겹칩니다',
     ReservationCancelledException() => '작업이 취소되었습니다',
 
     // 5. 앱 버전/파싱 문제
@@ -50,6 +51,10 @@ sealed class ReservationException extends AppException {
       '앞서 등록된 예약을 다른 멤버가 수정했습니다.\n이 화면을 닫고 캘린더에서 예약을 확인해 주세요.',
     ReservationUpdateConflictException() =>
       '이 화면을 연 뒤에 예약이 수정되어 저장하지 않았습니다.\n화면을 닫고 캘린더에서 예약을 다시 열어 주세요.',
+    ReservationOverlapException(:final customerName, :final overlapCount) =>
+      overlapCount > 1
+          ? '동일 시간대에 $customerName 님 외 ${overlapCount - 1}건의 예약이 있습니다.\n그래도 저장할까요?'
+          : '동일 시간대에 $customerName 님의 예약이 있습니다.\n그래도 저장할까요?',
     ReservationCancelledException() => '작업이 중단되었습니다.',
 
     // 5. 파싱 에러
@@ -63,7 +68,9 @@ sealed class ReservationException extends AppException {
 
   @override
   bool get isSilentable => switch (this) {
-    ReservationCancelledException() => true,
+    ReservationCancelledException() ||
+    // 실패를 알리는 대신 예약 창이 그래도 저장할지 묻는다
+    ReservationOverlapException() => true,
     ReservationPermissionDeniedException() ||
     ReservationNotFoundException() ||
     ReservationNetworkException() ||
@@ -128,6 +135,23 @@ class ReservationAlreadyModifiedException extends ReservationException {
 class ReservationUpdateConflictException extends ReservationException {
   ReservationUpdateConflictException({required String message, String? code})
     : super(message, code: code);
+}
+
+/// 같은 점포·공간에 시간이 겹치는 예약이 있어 저장하지 않았을 때 발생하는 예외
+///
+/// 입금 대기 예약을 여러 건 받아 두는 운영도 있어 막지는 않는다. 예약 창이 [content]로 그래도
+/// 저장할지 묻고, 저장하겠다고 하면 겹쳐도 저장하도록 다시 부른다
+class ReservationOverlapException extends ReservationException {
+  /// 겹치는 예약 중 하나의 예약자명
+  final String customerName;
+
+  /// 겹치는 예약의 전체 건수
+  final int overlapCount;
+
+  ReservationOverlapException({
+    required this.customerName,
+    required this.overlapCount,
+  }) : super('시간이 겹치는 예약이 있습니다. $overlapCount건');
 }
 
 /// DB 데이터와 앱의 예약 모델 구조가 일치하지 않을 때 발생하는 예외

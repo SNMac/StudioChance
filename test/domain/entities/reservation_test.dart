@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studio_chance/common/enums/reservation_status.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/domain/entities/holiday_calendar.dart';
 import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
+import 'package:studio_chance/domain/entities/space_option.dart';
 
 import '../../helpers/fake_entities.dart';
 
@@ -252,5 +254,164 @@ void main() {
     );
 
     expect(yearEnd.pricedYears, {2026, 2027});
+  });
+
+  group('시간이 겹치는 예약', () {
+    final spaceOptions = [
+      for (final id in ['space-a', 'space-b'])
+        SpaceOption(id: id, name: id, priceSetting: PriceSetting.empty()),
+    ];
+    // 공간 A, 6월 10일 10:00~12:00
+    final saved = fakeReservation.copyWith(
+      spaceOptionId: 'space-a',
+      startTime: DateTime(2026, 6, 10, 10),
+      endTime: DateTime(2026, 6, 10, 12),
+    );
+    final other = saved.copyWith(id: 'other');
+
+    group('overlapsWith', () {
+      final cases = <String, (Reservation, bool)>{
+        '시간이 같으면 겹친다': (other, true),
+        '일부만 겹쳐도 겹친다': (
+          other.copyWith(
+            startTime: DateTime(2026, 6, 10, 11),
+            endTime: DateTime(2026, 6, 10, 13),
+          ),
+          true,
+        ),
+        '앞 예약이 끝나는 시각에 시작하면 겹치지 않는다': (
+          other.copyWith(
+            startTime: DateTime(2026, 6, 10, 12),
+            endTime: DateTime(2026, 6, 10, 14),
+          ),
+          false,
+        ),
+        '뒤 예약이 시작하는 시각에 끝나면 겹치지 않는다': (
+          other.copyWith(
+            startTime: DateTime(2026, 6, 10, 8),
+            endTime: DateTime(2026, 6, 10, 10),
+          ),
+          false,
+        ),
+        '전날 시작해 자정을 넘긴 예약과 겹친다': (
+          other.copyWith(
+            startTime: DateTime(2026, 6, 9, 22),
+            endTime: DateTime(2026, 6, 10, 11),
+          ),
+          true,
+        ),
+        '그날의 하루종일 예약과 겹친다': (
+          other.copyWith(
+            isAllDay: true,
+            startTime: DateTime(2026, 6, 10),
+            endTime: DateTime(2026, 6, 11),
+          ),
+          true,
+        ),
+        '전날의 하루종일 예약과는 겹치지 않는다': (
+          other.copyWith(
+            isAllDay: true,
+            startTime: DateTime(2026, 6, 9),
+            endTime: DateTime(2026, 6, 10),
+          ),
+          false,
+        ),
+        '입금 대기 예약과도 겹친다': (
+          other.copyWith(status: ReservationStatus.pending),
+          true,
+        ),
+        '취소한 예약과는 겹치지 않는다': (
+          other.copyWith(status: ReservationStatus.canceled),
+          false,
+        ),
+        '다른 공간의 예약과는 겹치지 않는다': (
+          other.copyWith(spaceOptionId: 'space-b'),
+          false,
+        ),
+        '공간이 비어 있으면 첫 번째 공간의 예약으로 본다': (
+          other.copyWith(spaceOptionId: null),
+          true,
+        ),
+        '점포에서 지운 공간이면 첫 번째 공간의 예약으로 본다': (
+          other.copyWith(spaceOptionId: 'deleted-space'),
+          true,
+        ),
+        '다른 점포의 예약과는 겹치지 않는다': (
+          other.copyWith(
+            storeSummary: other.storeSummary.copyWith(id: 'other-store'),
+          ),
+          false,
+        ),
+        '자기 자신과는 겹치지 않는다': (saved.copyWith(memo: '새 메모'), false),
+      };
+      for (final MapEntry(key: name, value: (target, expected))
+          in cases.entries) {
+        test(name, () {
+          expect(saved.overlapsWith(target, spaceOptions), expected);
+          expect(target.overlapsWith(saved, spaceOptions), expected);
+        });
+      }
+
+      test('공간이 비어 있어도 첫 번째가 아닌 공간의 예약과는 겹치지 않는다', () {
+        expect(
+          other
+              .copyWith(spaceOptionId: null)
+              .overlapsWith(
+                saved.copyWith(spaceOptionId: 'space-b'),
+                spaceOptions,
+              ),
+          false,
+        );
+      });
+    });
+
+    group('needsOverlapCheckFrom', () {
+      final canceled = saved.copyWith(status: ReservationStatus.canceled);
+      final cases = <String, (Reservation, Reservation, bool)>{
+        '시간·점포·공간이 그대로면 확인하지 않는다': (
+          saved,
+          saved.copyWith(
+            memo: '새 메모',
+            headCount: 9,
+            status: ReservationStatus.pending,
+          ),
+          false,
+        ),
+        '시작 시간을 바꾸면 확인한다': (
+          saved,
+          saved.copyWith(startTime: DateTime(2026, 6, 10, 9)),
+          true,
+        ),
+        '종료 시간을 바꾸면 확인한다': (
+          saved,
+          saved.copyWith(endTime: DateTime(2026, 6, 10, 13)),
+          true,
+        ),
+        '공간을 바꾸면 확인한다': (saved, saved.copyWith(spaceOptionId: 'space-b'), true),
+        '점포를 바꾸면 확인한다': (
+          saved,
+          saved.copyWith(
+            storeSummary: saved.storeSummary.copyWith(id: 'other-store'),
+          ),
+          true,
+        ),
+        '취소한 예약을 되살리면 확인한다': (canceled, saved, true),
+        // 상세 화면은 공간이 비어 있으면 첫 번째 공간을 골라 둔다
+        '비어 있던 공간이 첫 번째 공간으로 채워지기만 하면 확인하지 않는다': (
+          saved.copyWith(spaceOptionId: null),
+          saved,
+          false,
+        ),
+      };
+      for (final MapEntry(key: name, value: (original, edited, expected))
+          in cases.entries) {
+        test(name, () {
+          expect(
+            edited.needsOverlapCheckFrom(original, spaceOptions),
+            expected,
+          );
+        });
+      }
+    });
   });
 }

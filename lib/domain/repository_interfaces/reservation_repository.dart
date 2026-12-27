@@ -31,6 +31,18 @@ abstract interface class ReservationRepository {
     required DateTime end,
   });
 
+  /// 이용 시간이 [start]~[end]와 겹치는 예약 목록 조회
+  ///
+  /// [start] 전에 시작해 아직 끝나지 않은 예약도 반환한다. [start]에 끝나거나 [end]에 시작하는
+  /// 예약은 겹치지 않는다. 서버에 닿지 못하면 기기에 있는 예약으로 답하지 않고 실패한다.
+  /// [currentUid]: StoreSummary의 color를 조회하기 위한 현재 사용자 ID
+  Future<Either<Exception, List<Reservation>>> getOverlappingReservations({
+    required String storeId,
+    required String currentUid,
+    required DateTime start,
+    required DateTime end,
+  });
+
   /// 날짜 범위 예약 실시간 구독
   ///
   /// 에러는 스트림 에러로 전파됩니다.

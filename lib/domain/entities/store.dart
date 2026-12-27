@@ -44,14 +44,6 @@ abstract class Store with _$Store {
 
   /// spaceOptionId에 해당하는 PriceSetting 반환.
   /// null이거나 찾지 못하면 첫 번째 공간의 PriceSetting 반환.
-  PriceSetting? priceSettingForSpace(String? spaceOptionId) {
-    if (spaceOptions.isEmpty) return null;
-    if (spaceOptionId != null) {
-      final matched = spaceOptions
-          .where((s) => s.id == spaceOptionId)
-          .firstOrNull;
-      if (matched != null) return matched.priceSetting;
-    }
-    return spaceOptions.first.priceSetting;
-  }
+  PriceSetting? priceSettingForSpace(String? spaceOptionId) =>
+      spaceOptions.spaceFor(spaceOptionId)?.priceSetting;
 }

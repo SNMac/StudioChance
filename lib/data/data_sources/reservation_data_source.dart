@@ -40,6 +40,20 @@ abstract interface class ReservationDataSource {
   Future<({List<ReservationModel> reservations, bool isFromCache})>
   getReservationsWithSource(String storeId, DateTime start, DateTime end);
 
+  /// 이용 시간이 [start]~[end]와 겹치는 예약 목록 조회
+  ///
+  /// [getReservationsByDateRange]와 달리 [start] 전에 시작해 아직 끝나지 않은 예약도 반환한다.
+  /// [start]에 끝나거나 [end]에 시작하는 예약은 겹치지 않는다.
+  ///
+  /// 겹치는 예약이 없다고 잘못 판단하지 않도록, 서버에 닿지 못하면 기기에 있는 예약으로 답하지
+  /// 않고 [ReservationNetworkException]을 던진다.
+  /// `firestore.indexes.json`의 reservations 복합 인덱스가 필요하다.
+  Future<List<ReservationModel>> getOverlappingReservations(
+    String storeId,
+    DateTime start,
+    DateTime end,
+  );
+
   /// 날짜 범위 예약 실시간 구독
   ///
   /// Firestore 변경 시 즉시 방출됩니다.
@@ -242,6 +256,32 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
         }).toList(),
         isFromCache: querySnapshot.metadata.isFromCache,
       );
+    } catch (e) {
+      throw handleFirestoreError(e);
+    }
+  }
+
+  @override
+  Future<List<ReservationModel>> getOverlappingReservations(
+    String storeId,
+    DateTime start,
+    DateTime end,
+  ) async {
+    try {
+      final querySnapshot = await _reservationsRef(storeId)
+          .where('endTime', isGreaterThan: Timestamp.fromDate(start))
+          .where('startTime', isLessThan: Timestamp.fromDate(end))
+          // 인덱스에서 훑는 양은 첫 정렬 필드의 조건만 줄인다. startTime을 앞에 두면 계속 쌓이는
+          // 지난 예약을 저장할 때마다 모두 훑는다
+          .orderBy('endTime')
+          .orderBy('startTime')
+          .get(const GetOptions(source: Source.server));
+
+      return querySnapshot.docs.map((doc) {
+        final data = doc.data();
+        data['id'] = doc.id;
+        return ReservationModel.fromJson(data);
+      }).toList();
     } catch (e) {
       throw handleFirestoreError(e);
     }
