@@ -11,7 +11,7 @@ Flutter는 한글을 글자 단위로 줄바꿈하고, 단어 단위로 바꾸�
   - 한 줄로 끝나는 라벨과 `maxLines: 1`인 글은 `Text`를 그대로 쓴다
 - `showCustomAlertDialog`, `showAppToast`, `GroupedFormCaption`은 안에서 적용하므로 원문을 그대로 넘긴다
 - 메모와 입금·확정 안내문에는 입력하는 곳과 미리 보는 화면 모두 적용하지 않는다. 사용자가 쓰거나 복사해 보내는 글이라 ZWJ가 섞이면 안 된다
-- `AppText`를 쓸 수 없는 곳(`TextSpan`, `TextPainter`)에서는 `toZwjSpan()`을 쓴다. `insertZwj()`로 만든 문자열을 그대로 그리면 자간이 ZWJ에도 붙어 한글 사이만 벌어진다. ZWJ가 들어간 글은 저장·비교·검색·복사할 값에 쓰지 않는다
+- `AppText`를 쓸 수 없는 곳(`TextSpan`, `TextPainter`)에서는 `toZwjSpan()`을 쓴다. ZWJ를 직접 넣은 문자열을 그리면 자간이 ZWJ에도 붙어 한글 사이만 벌어진다. ZWJ가 들어간 글은 저장·비교·검색·복사할 값에 쓰지 않는다
 - ZWJ는 앞뒤 글자 중 하나라도 한글일 때만 넣는다. 영문·주소·오류 코드에 넣으면 `/`나 `-`에서 줄이 바뀌지 못해 오히려 단어 중간에서 끊긴다
 
 ## 토스트 알림

@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:studio_chance/presentation/commons/extensions/string_extension.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 
 void main() {
@@ -12,7 +11,10 @@ void main() {
     await pumpText(tester, '예약을 삭제할까요');
 
     final drawn = tester.widget<RichText>(find.byType(RichText));
-    expect(drawn.text.toPlainText(), '예약을 삭제할까요'.insertZwj());
+    expect(
+      drawn.text.toPlainText(),
+      '예\u200D약\u200D을 삭\u200D제\u200D할\u200D까\u200D요',
+    );
   });
 
   testWidgets('자간이 있어도 글자 사이가 Text보다 벌어지지 않는다', (tester) async {

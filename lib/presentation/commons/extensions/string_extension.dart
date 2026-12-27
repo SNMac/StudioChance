@@ -1,18 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-const String _zwj = '\u200D';
 final RegExp _hangulPattern = RegExp(r'\p{Script=Hangul}', unicode: true);
 
 extension StringExtension on String {
-  /// 한글이 단어 중간에서 줄바꿈되지 않게 한글과 붙어 있는 글자 사이에 ZWJ를 넣는다.
-  /// 문자열이 바뀌므로 화면에 표시할 때만 쓴다
+  /// 한글이 단어 중간에서 줄바꿈되지 않게 한글과 붙어 있는 글자 사이에 ZWJ를 넣은 [TextSpan]
   ///
   /// 영문·주소·오류 코드는 원래 단어나 기호에서 줄이 바뀌므로 그대로 둔다. ZWJ를 넣으면
   /// 오히려 단어 중간에서 끊긴다. 이모지는 여러 코드로 이루어지기도 해서 쪼개지지 않게
   /// 눈에 보이는 글자 단위로 다룬다
-  String insertZwj() => _zwjPieces().join(_zwj);
-
-  /// [insertZwj]한 글을 그릴 [TextSpan].
   ///
   /// 자간은 ZWJ에도 붙어 한글 사이만 두 배로 벌어지므로, ZWJ를 자간이 없는 조각으로 나눈다
   TextSpan toZwjSpan({TextStyle? style}) => TextSpan(
@@ -20,7 +15,7 @@ extension StringExtension on String {
     children: [
       for (final (index, piece) in _zwjPieces().indexed) ...[
         if (index > 0)
-          const TextSpan(text: _zwj, style: TextStyle(letterSpacing: 0)),
+          const TextSpan(text: '\u200D', style: TextStyle(letterSpacing: 0)),
         TextSpan(text: piece),
       ],
     ],
