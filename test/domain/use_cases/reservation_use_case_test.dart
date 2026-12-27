@@ -156,32 +156,56 @@ void main() {
   // =========================================================================
 
   group('createReservation', () {
-    test(
-      'writer.user만 현재 로그인 유저로 교체하고 writer.role은 유지하여 Repository를 호출한다',
-      () async {
-        when(() => mockUserRepo.getCurrentUser())
-            .thenAnswer((_) async => right(fakeUser));
-
-        Reservation? capturedReservation;
-        when(
-          () => mockReservationRepo.createReservation(
-            reservation: any(named: 'reservation'),
+    test('작성자를 현재 로그인 유저와 예약 점포에서의 역할로 바꿔 Repository를 호출한다', () async {
+      // 등록 창은 첫 점포에서의 역할(관리자)을 담아 보내고, 점포를 바꿔도 역할은 그대로다
+      when(() => mockUserRepo.getCurrentUser()).thenAnswer(
+        (_) async => right(
+          fakeUser.copyWith(
+            storeInfos: [
+              fakeUser.storeInfos.first.copyWith(
+                id: fakeReservation.storeSummary.id,
+                role: UserRole.staff,
+              ),
+            ],
           ),
-        ).thenAnswer((invocation) async {
-          capturedReservation =
-              invocation.namedArguments[#reservation] as Reservation;
-          return right(capturedReservation!);
-        });
+        ),
+      );
 
-        final result = await useCase.createReservation(
-          reservation: fakeReservation,
-        );
+      Reservation? capturedReservation;
+      when(
+        () => mockReservationRepo.createReservation(
+          reservation: any(named: 'reservation'),
+        ),
+      ).thenAnswer((invocation) async {
+        capturedReservation =
+            invocation.namedArguments[#reservation] as Reservation;
+        return right(capturedReservation!);
+      });
 
-        expectRight(result);
-        expect(capturedReservation?.writer.user.id, fakeUser.id);
-        expect(capturedReservation?.writer.role, UserRole.admin);
-      },
-    );
+      final result = await useCase.createReservation(
+        reservation: fakeReservation,
+      );
+
+      expectRight(result);
+      expect(capturedReservation?.writer.user.id, fakeUser.id);
+      expect(capturedReservation?.writer.role, UserRole.staff);
+    });
+
+    test('예약 점포의 멤버가 아니면 저장하지 않고 권한 오류로 알린다', () async {
+      when(() => mockUserRepo.getCurrentUser())
+          .thenAnswer((_) async => right(fakeUser.copyWith(storeInfos: [])));
+
+      final result = await useCase.createReservation(
+        reservation: fakeReservation,
+      );
+
+      expect(expectLeft(result), isA<ReservationPermissionDeniedException>());
+      verifyNever(
+        () => mockReservationRepo.createReservation(
+          reservation: any(named: 'reservation'),
+        ),
+      );
+    });
 
     test('유저 조회 실패 시 left를 반환하고 Repository를 호출하지 않는다', () async {
       when(() => mockUserRepo.getCurrentUser())

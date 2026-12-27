@@ -126,8 +126,18 @@ class ReservationUseCaseImpl implements ReservationUseCase {
     return pricedResult.fold(
       (error) => Future.value(left(error)),
       (priced) => getCurrentUserOrThrow(_userRepository).flatMap((currentUser) {
+        // 등록 창에서 점포를 바꿨을 수 있으므로 역할은 예약 점포에서 다시 구한다
+        final role = currentUser.roleIn(priced.storeSummary.id);
+        if (role == null) {
+          return TaskEither<Exception, Reservation>.left(
+            ReservationPermissionDeniedException(
+              message: '예약할 점포의 멤버가 아닙니다. storeId: ${priced.storeSummary.id}',
+            ),
+          );
+        }
+
         final reservationWithWriter = priced.copyWith(
-          writer: priced.writer.copyWith(user: currentUser),
+          writer: StoreMemberInfo(user: currentUser, role: role),
         );
 
         return TaskEither(
