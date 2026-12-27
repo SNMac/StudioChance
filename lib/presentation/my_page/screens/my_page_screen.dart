@@ -11,13 +11,13 @@ import 'package:studio_chance/presentation/commons/extensions/context_colors.dar
 import 'package:studio_chance/presentation/commons/extensions/store_deletion_formatter.dart';
 import 'package:studio_chance/presentation/commons/nickname_input/screens/nickname_save_screen.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
+import 'package:studio_chance/presentation/commons/widgets/error_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_caption.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_navigation_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/my_page/widgets/app_info_section.dart';
-import 'package:studio_chance/presentation/my_page/widgets/my_page_error_dialog.dart';
 import 'package:studio_chance/presentation/my_page/widgets/pending_member_badge.dart';
 import 'package:studio_chance/presentation/my_page/widgets/row_text_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/store_color_dot.dart';
@@ -58,7 +58,7 @@ class MyPageScreen extends ConsumerWidget {
       inviteCodeControllerProvider,
     ]) {
       ref.listen(provider, (_, next) {
-        next.whenOrNull(error: (e, _) => showMyPageErrorDialog(context, e));
+        next.whenOrNull(error: (e, _) => showErrorDialog(context, e));
       });
     }
     ref.listen(accountDeletionControllerProvider, (_, next) {
@@ -66,7 +66,7 @@ class MyPageScreen extends ConsumerWidget {
         error: (e, _) {
           // 삭제 직전에 막히면 계정 삭제 화면이 그 점포를 안내한다
           if (e is StoreAdminHandoverRequiredException) return;
-          showMyPageErrorDialog(context, e);
+          showErrorDialog(context, e);
         },
       );
     });
@@ -283,7 +283,7 @@ class MyPageNicknameScreen extends ConsumerWidget {
     return NicknameSaveScreen(
       initialNickname: user?.nickname,
       title: '닉네임 변경',
-      onError: (error) => showMyPageErrorDialog(context, error),
+      onError: (error) => showErrorDialog(context, error),
       onSaved: () {
         ref.invalidate(currentUserProvider);
         if (context.mounted) context.pop();
