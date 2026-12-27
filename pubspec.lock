@@ -961,10 +961,10 @@ packages:
     dependency: "direct main"
     description:
       name: kpostal
-      sha256: b5d40c975400ea675581cb8d6d2403b8c7d58dc3dc1887fa0446947d6d02d4ca
+      sha256: "228e28d63d4917f37896c5816df24f7ca8b52693883fa6133ed11f3ac03e0063"
       url: "https://pub.dev"
     source: hosted
-    version: "2.0.0"
+    version: "2.0.1"
   leak_tracker:
     dependency: transitive
     description:
