@@ -119,37 +119,38 @@ void main() {
     expect(find.text('김철수'), findsOneWidget);
   });
 
-  testWidgets('승인 처리 중에는 버튼이 비활성화되어 중복 제출을 막는다', (tester) async {
+  // =========================================================================
+  // 승인·거절
+  // =========================================================================
+
+  /// 신청자 둘(홍길동·김철수)이 있는 모달을 띄운다. [readStore]는 점포를 읽을 때마다 불린다.
+  ///
+  /// showCustomAlertDialog의 확인 버튼은 go_router의 context.pop()을 사용하므로
+  /// (custom_alert_dialog.dart) 순수 MaterialApp이 아닌 GoRouter 하네스가 필요하다.
+  Future<void> pumpWithApplicants(
+    WidgetTester tester,
+    MockStoreUseCase mockStoreUseCase, {
+    Future<Store?> Function(Store store)? readStore,
+  }) async {
     final store = storeWithWaiting([
       StoreMemberInfo(
         user: fakeUser.copyWith(id: 'applicant-1', nickname: '홍길동'),
         role: UserRole.staff,
       ),
-    ]);
-
-    final mockStoreUseCase = MockStoreUseCase();
-    final completer = Completer<Either<Exception, void>>();
-    when(
-      () => mockStoreUseCase.approveMember(
-        storeId: any(named: 'storeId'),
-        targetUid: any(named: 'targetUid'),
-        role: any(named: 'role'),
+      StoreMemberInfo(
+        user: fakeUser.copyWith(id: 'applicant-2', nickname: '김철수'),
+        role: UserRole.viewer,
       ),
-    ).thenAnswer((_) => completer.future);
-
-    // showCustomAlertDialog의 확인 버튼은 go_router의 context.pop()을 사용하므로
-    // (custom_alert_dialog.dart) 순수 MaterialApp이 아닌 GoRouter 하네스가 필요하다.
+    ]);
     final router = GoRouter(
       initialLocation: '/',
       routes: [
         GoRoute(
           path: '/',
           builder: (_, _) => Scaffold(
-            body: LayoutBuilder(
-              builder: (_, constraints) => PendingMemberModal(
-                storeId: store.id,
-                maxAvailableHeight: 600,
-              ),
+            body: PendingMemberModal(
+              storeId: store.id,
+              maxAvailableHeight: 600,
             ),
           ),
         ),
@@ -159,27 +160,74 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          storeDetailProvider(store.id).overrideWith((ref) async => store),
+          storeDetailProvider(store.id).overrideWith(
+            (ref) => readStore == null ? Future.value(store) : readStore(store),
+          ),
           storeUseCaseProvider.overrideWith((ref) => mockStoreUseCase),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
     );
     await tester.pumpAndSettle();
+  }
 
-    // 승인 → 확인 다이얼로그 → 확인 (approve() 시작, 아직 완료 안 됨)
-    await tester.tap(find.text('승인'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('확인'));
-    await tester.pumpAndSettle();
+  /// 로딩 인디케이터는 멈추지 않아 pumpAndSettle이 끝나지 않는다. 창이 여닫히는 시간만 보낸다
+  Future<void> pumpDialog(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
 
-    // 처리 중 다시 탭해도 버튼이 비활성화되어 있어 확인 다이얼로그가 다시 뜨지 않는다
-    await tester.tap(find.text('승인'), warnIfMissed: false);
-    await tester.pumpAndSettle();
-    expect(find.text('확인'), findsNothing);
+  /// [index]번째 신청의 [label] 버튼을 누르고 확인 창에서 [confirmLabel]을 누른다
+  Future<void> tapAndConfirm(
+    WidgetTester tester,
+    String label, {
+    required int index,
+    String confirmLabel = '확인',
+  }) async {
+    await tester.tap(find.text(label).at(index));
+    await pumpDialog(tester);
+    await tester.tap(find.text(confirmLabel).last);
+    await pumpDialog(tester);
+  }
 
-    completer.complete(left(Exception('테스트 예외')));
+  /// 승인을 [results]의 신청자별 결과가 나올 때까지 붙잡아 둔다
+  void holdApprovals(
+    MockStoreUseCase mockStoreUseCase,
+    Map<String, Completer<Either<Exception, void>>> results,
+  ) {
+    when(
+      () => mockStoreUseCase.approveMember(
+        storeId: any(named: 'storeId'),
+        targetUid: any(named: 'targetUid'),
+        role: any(named: 'role'),
+      ),
+    ).thenAnswer(
+      (invocation) =>
+          results[invocation.namedArguments[#targetUid] as String]!.future,
+    );
+  }
+
+  testWidgets('처리 중인 신청은 다시 누를 수 없고, 실패하면 다시 누를 수 있다', (tester) async {
+    final mockStoreUseCase = MockStoreUseCase();
+    final result = Completer<Either<Exception, void>>();
+    holdApprovals(mockStoreUseCase, {'applicant-1': result});
+    await pumpWithApplicants(tester, mockStoreUseCase);
+
+    await tapAndConfirm(tester, '승인', index: 0);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    for (final label in ['승인', '거절']) {
+      await tester.tap(find.text(label).first, warnIfMissed: false);
+      await pumpDialog(tester);
+      expect(find.text('취소'), findsNothing, reason: '$label 확인 창이 떴다');
+    }
+
+    result.complete(left(Exception('테스트 예외')));
     await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.tap(find.text('승인').first);
+    await tester.pumpAndSettle();
+    expect(find.text('홍길동 님을 승인할까요?'), findsOneWidget);
 
     verify(
       () => mockStoreUseCase.approveMember(
@@ -188,6 +236,74 @@ void main() {
         role: any(named: 'role'),
       ),
     ).called(1);
+  });
+
+  testWidgets('한 신청을 처리하는 동안 다른 신청을 승인하거나 거절할 수 있다', (tester) async {
+    final mockStoreUseCase = MockStoreUseCase();
+    final approval = Completer<Either<Exception, void>>();
+    final rejection = Completer<Either<Exception, void>>();
+    holdApprovals(mockStoreUseCase, {'applicant-1': approval});
+    when(
+      () => mockStoreUseCase.removeMember(
+        storeId: any(named: 'storeId'),
+        targetUid: any(named: 'targetUid'),
+      ),
+    ).thenAnswer((_) => rejection.future);
+    await pumpWithApplicants(tester, mockStoreUseCase);
+
+    await tapAndConfirm(tester, '승인', index: 0);
+    await tapAndConfirm(tester, '거절', index: 1, confirmLabel: '거절');
+
+    expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
+    verify(
+      () => mockStoreUseCase.removeMember(
+        storeId: any(named: 'storeId'),
+        targetUid: 'applicant-2',
+      ),
+    ).called(1);
+
+    // 먼저 끝난 쪽만 처리 중 표시가 풀린다
+    rejection.complete(left(Exception('테스트 예외')));
+    await pumpDialog(tester);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    approval.complete(right(null));
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('승인한 뒤 명단을 다시 읽는 동안에도 그 신청을 누를 수 없다', (tester) async {
+    final mockStoreUseCase = MockStoreUseCase();
+    final result = Completer<Either<Exception, void>>();
+    holdApprovals(mockStoreUseCase, {'applicant-1': result});
+    final refetch = Completer<void>();
+    await pumpWithApplicants(
+      tester,
+      mockStoreUseCase,
+      readStore: (store) async {
+        if (!result.isCompleted) return store;
+        await refetch.future;
+        return store.copyWith(
+          waitingMemberInfos: store.waitingMemberInfos.sublist(1),
+        );
+      },
+    );
+
+    await tapAndConfirm(tester, '승인', index: 0);
+    result.complete(right(null));
+    await pumpDialog(tester);
+
+    expect(find.text('홍길동'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tap(find.text('승인').first, warnIfMissed: false);
+    await pumpDialog(tester);
+    expect(find.text('취소'), findsNothing);
+
+    refetch.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('홍길동'), findsNothing);
+    expect(find.text('김철수'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
   // =========================================================================

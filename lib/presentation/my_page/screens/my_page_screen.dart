@@ -60,7 +60,7 @@ class MyPageScreen extends ConsumerWidget {
       socialAccountControllerProvider,
       storeMembershipControllerProvider,
       myStoreSettingsControllerProvider,
-      pendingMemberControllerProvider,
+      pendingMemberFailureProvider,
       inviteCodeControllerProvider,
       consentControllerProvider,
       onboardingNicknameControllerProvider,

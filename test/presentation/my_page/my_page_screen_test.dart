@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/constants/app_constants.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
+import 'package:studio_chance/presentation/my_page/widgets/pending_member_modal.dart';
 
 import '../../helpers/fake_entities.dart';
 import 'my_page_test_harness.dart';
@@ -215,6 +216,50 @@ void main() {
     // 실패는 뒤에 깔린 마이페이지가 한 번만 알린다
     expect(find.text('오류'), findsOneWidget);
     expect(find.text('잠시 후 다시 시도해 주세요.'), findsOneWidget);
+  });
+
+  testWidgets('승인이 끝나기 전에 모달을 닫아도 실패를 알린다', (tester) async {
+    final harness = MyPageHarness(user: fakeUser);
+    final store = fakeStore.copyWith(
+      waitingMemberInfos: [
+        StoreMemberInfo(
+          user: fakeUser.copyWith(id: 'applicant-1', nickname: '홍길동'),
+          role: UserRole.staff,
+        ),
+      ],
+    );
+    final result = Completer<Either<Exception, void>>();
+    when(() => harness.storeUseCase.getStore(any()))
+        .thenAnswer((_) async => right(store));
+    when(
+      () => harness.storeUseCase.approveMember(
+        storeId: any(named: 'storeId'),
+        targetUid: any(named: 'targetUid'),
+        role: any(named: 'role'),
+      ),
+    ).thenAnswer((_) => result.future);
+
+    await tester.pumpWidget(harness.build());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('테스트 점포'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('승인 대기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('승인'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('확인'));
+    // 로딩 인디케이터가 도는 동안은 pumpAndSettle이 끝나지 않는다
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    Navigator.of(tester.element(find.byType(PendingMemberModal))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(PendingMemberModal), findsNothing);
+
+    result.complete(left(Exception('네트워크 오류')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('오류'), findsOneWidget);
   });
 
   testWidgets('프로필을 탭하면 계정 화면을 연다', (tester) async {

@@ -108,12 +108,13 @@ class _PendingMemberModalState extends ConsumerState<PendingMemberModal>
       content: '${info.role.displayName} 역할로 점포에 참여하게 됩니다.',
       onConfirmAfterPop: () {
         ref
-            .read(pendingMemberControllerProvider.notifier)
-            .approve(
-              storeId: widget.storeId,
-              uid: info.user.id,
-              role: info.role,
-            );
+            .read(
+              pendingMemberControllerProvider(
+                widget.storeId,
+                info.user.id,
+              ).notifier,
+            )
+            .approve(role: info.role);
       },
     );
   }
@@ -127,8 +128,13 @@ class _PendingMemberModalState extends ConsumerState<PendingMemberModal>
       isDestructive: true,
       onConfirmAfterPop: () {
         ref
-            .read(pendingMemberControllerProvider.notifier)
-            .reject(storeId: widget.storeId, uid: info.user.id);
+            .read(
+              pendingMemberControllerProvider(
+                widget.storeId,
+                info.user.id,
+              ).notifier,
+            )
+            .reject();
       },
     );
   }
@@ -145,10 +151,6 @@ class _PendingMemberModalState extends ConsumerState<PendingMemberModal>
     // storeDetailProvider는 조회 실패도 null로 흡수하므로(store_detail_provider.dart),
     // value == null && !isLoading은 "정말 대기자가 없음"과 구분되는 조회 실패/미존재 상태다.
     final hasLoadFailed = store == null && !storeAsync.isLoading;
-    // 승인/거절 처리 중에는 버튼을 비활성화해 같은 신청의 중복 제출을 막는다.
-    final isMutating = ref.watch(
-      pendingMemberControllerProvider.select((s) => s.isLoading),
-    );
 
     return AnimatedBuilder(
       animation: _sheetController,
@@ -244,9 +246,8 @@ class _PendingMemberModalState extends ConsumerState<PendingMemberModal>
                           children: [
                             for (final info in waitingInfos)
                               _PendingMemberRow(
-                                name: info.user.displayName,
-                                roleLabel: info.role.displayName,
-                                disabled: isMutating,
+                                storeId: widget.storeId,
+                                info: info,
                                 onApprove: () => _onApprove(info),
                                 onReject: () => _onReject(info),
                               ),
@@ -518,25 +519,32 @@ class _InviteCodeSectionState extends ConsumerState<_InviteCodeSection> {
 }
 
 /// 대기 멤버 한 줄: (닉네임) (신청 역할) (거절) (승인)
-class _PendingMemberRow extends StatelessWidget {
+///
+/// 이 신청을 처리하는 동안에는 버튼 대신 로딩 인디케이터를 보여준다. 다른 신청의 행은
+/// 그대로 두어 동시에 처리할 수 있다.
+class _PendingMemberRow extends ConsumerWidget {
   const _PendingMemberRow({
-    required this.name,
-    required this.roleLabel,
+    required this.storeId,
+    required this.info,
     required this.onApprove,
     required this.onReject,
-    this.disabled = false,
   });
 
-  final String name;
-  final String roleLabel;
+  final String storeId;
+  final StoreMemberInfo info;
   final VoidCallback onApprove;
   final VoidCallback onReject;
-  final bool disabled;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
+    final isProcessing = ref.watch(
+      pendingMemberControllerProvider(
+        storeId,
+        info.user.id,
+      ).select((s) => s.isLoading),
+    );
 
     // 큰 글자 배율에서 승인/거절 캡슐이 48보다 커지면 행이 함께 늘어난다 (#58)
     return ConstrainedBox(
@@ -549,32 +557,59 @@ class _PendingMemberRow extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                name,
+                info.user.displayName,
                 style: textTheme.bodyLarge,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             Text(
-              roleLabel,
+              info.role.displayName,
               style: textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.normal,
                 color: context.secondaryLabel,
               ),
             ),
             const SizedBox(width: 12),
-            _ActionCapsule(
-              label: '거절',
-              background: colorScheme.errorContainer,
-              foreground: colorScheme.onErrorContainer,
-              onPressed: disabled ? null : onReject,
-            ),
-            const SizedBox(width: 8),
-            _ActionCapsule(
-              label: '승인',
-              background: colorScheme.primaryContainer,
-              foreground: colorScheme.onPrimaryContainer,
-              onPressed: disabled ? null : onApprove,
+            Stack(
+              children: [
+                // 버튼을 숨겨도 자리는 남겨 역할 글자와 행 높이가 바뀌지 않게 한다
+                Visibility(
+                  visible: !isProcessing,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: [
+                      _ActionCapsule(
+                        label: '거절',
+                        background: colorScheme.errorContainer,
+                        foreground: colorScheme.onErrorContainer,
+                        onPressed: onReject,
+                      ),
+                      _ActionCapsule(
+                        label: '승인',
+                        background: colorScheme.primaryContainer,
+                        foreground: colorScheme.onPrimaryContainer,
+                        onPressed: onApprove,
+                      ),
+                    ],
+                  ),
+                ),
+                if (isProcessing)
+                  const Positioned.fill(
+                    child: Center(
+                      child: SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator.adaptive(
+                          strokeWidth: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ],
         ),

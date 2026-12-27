@@ -23,6 +23,8 @@
 - 폰트를 추가하면 라이선스 원문을 `assets/licenses/`에 넣고 `registerFontLicenses`에 등록한다. Flutter는 패키지의 라이선스만 자동으로 모은다
 - 마이페이지 아래 화면(계정·계정 삭제·개인정보 설정·점포 상세·멤버·위임·내 설정·승인 대기 모달)은 실패를 스스로 알리지 않는다. 뒤에 깔린 `MyPageScreen`이 한 번만 알린다 — 아래 화면도 들으면 다이얼로그가 두 번 뜬다 (그 리스너 주석)
 - 승인 대기 멤버 관리는 `showPendingMemberModal(context, storeId)` 모달이며, 점포 상세의 '승인 대기' 행과 가입 신청 알림 딥링크 두 곳에서 같은 모달을 연다.
+  - 승인·거절은 신청자마다 따로 처리한다 (`pendingMemberControllerProvider(storeId, uid)`). 처리 중인 행만 버튼 자리에 로딩 인디케이터를 보여주고, 다른 행은 그대로 누를 수 있다
+  - 실패는 `pendingMemberFailureProvider`로 모아 `MyPageScreen`이 알린다. 신청자별 컨트롤러는 한꺼번에 들을 수 없다
 - 점포 수정은 최상위 `/store-edit` 라우트(`pushStoreEdit`)다. 점포 상세의 '점포 정보 수정' 행과 예약 계산 내역 시트의 '요금 설정' 버튼이 `StoreEditLauncher` mixin으로 연다. 시트에서 열 때는 예약 모달을 닫지 않고 그 위에 쌓는다.
 - 점포 색상·점포 메모는 멤버마다 따로 두는 값이라 점포 상세 '내 설정'에서 고친다. 점포 수정 폼에는 없고 생성 폼에만 있다.
 - 승인 시 역할은 **신청자가 초대 코드 단계에서 고른 값을 그대로** 쓴다. 관리자는 승인 후 멤버 화면(`StoreMemberScreen`, 점포 상세의 멤버 행에서 연다)에서 역할을 바꾼다.
