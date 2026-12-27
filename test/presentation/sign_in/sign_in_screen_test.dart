@@ -51,6 +51,7 @@ void main() {
           deviceSummaryProvider.overrideWith(
             (ref) async => (os: 'Android 12', model: 'samsung SM-G977N'),
           ),
+          installationIdProvider.overrideWith((ref) async => null),
         ],
         child: MaterialApp.router(
           routerConfig: GoRouter(

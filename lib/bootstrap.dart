@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:firebase_app_installations/firebase_app_installations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
@@ -23,6 +26,7 @@ Future<void> bootstrap({
 
   await Firebase.initializeApp(options: firebaseOptions);
   _reportUncaughtErrorsToCrashlytics();
+  unawaited(_attachInstallationIdToCrashlytics());
 
   await configureFlavor();
 
@@ -46,6 +50,19 @@ void _reportUncaughtErrorsToCrashlytics() {
     FirebaseCrashlytics.instance.recordError(error, stackTrace, fatal: true);
     return true;
   };
+}
+
+/// 문의한 사용자의 충돌 기록을 찾을 수 있게 FID를 붙인다. 문의 메일의 '기기 ID'와 같은 값이다
+///
+/// 콘솔에서 사용자 ID는 기록마다 보이기만 하고, 검색은 커스텀 키로 한다
+Future<void> _attachInstallationIdToCrashlytics() async {
+  try {
+    final fid = await FirebaseInstallations.instance.getId();
+    await FirebaseCrashlytics.instance.setUserIdentifier(fid);
+    await FirebaseCrashlytics.instance.setCustomKey('fid', fid);
+  } catch (e) {
+    Logger().w('충돌 기록에 FID를 붙이지 못함', error: e);
+  }
 }
 
 Future<void> _setPreferredOrientations() {

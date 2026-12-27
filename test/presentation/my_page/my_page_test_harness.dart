@@ -80,6 +80,7 @@ class MyPageHarness {
         deviceSummaryProvider.overrideWith(
           (ref) async => (os: 'iOS 27.3', model: 'iPhone Air'),
         ),
+        installationIdProvider.overrideWith((ref) async => 'fid-123'),
       ],
       child: MaterialApp.router(
         routerConfig: router,

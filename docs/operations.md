@@ -64,6 +64,13 @@
 - **요청이 계속 실패하면** 24시간쯤 재시도하다 멈추고, 지우지 못한 앱 설치 ID는 오류 로그의 `appInstanceId`에만 남는다. 원인을 고친 뒤 그 ID로 직접 요청한다
   ([submitUserDeletion](https://developers.google.com/analytics/devguides/config/admin/v1/rest/v1alpha/properties/submitUserDeletion)의 "Try it!")
 
+## 문의한 사용자의 충돌 기록 찾기
+
+문의 메일의 '기기 ID'는 FID이고, 앱이 켜질 때 Crashlytics에 커스텀 키 `fid`와 사용자 ID로 붙인다.
+
+- Firebase 콘솔 → Crashlytics에서 커스텀 키 `fid`가 메일의 값과 같은 이슈를 검색한다. 이슈 안에서는 이벤트를 같은 키로 거른다
+- 앱을 다시 설치하면 FID가 바뀌므로 그 전의 기록은 나오지 않는다
+
 ## 출시 빌드 확인
 
 PR CI의 앱 빌드(`ios.yml`·`android.yml`)는 dev debug라 릴리스에서만 나는 실패(Dart AOT 컴파일, Swift 최적화·R8, prod 빌드 설정)를 거르지 못한다.

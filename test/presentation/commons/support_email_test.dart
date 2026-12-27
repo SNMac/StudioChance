@@ -13,6 +13,7 @@ void main() {
         buildNumber: '45',
       ),
       device: (os: 'iOS 27.3', model: 'iPhone Air'),
+      installationId: 'fid-123',
     );
 
     expect(uri.scheme, 'mailto');
@@ -27,7 +28,7 @@ void main() {
     };
     expect(fields.keys, ['subject', 'body']);
     expect(fields['subject'], 'Studio & Chance 문의 사항');
-    for (final value in ['1.2.3', '45', 'iOS 27.3', 'iPhone Air']) {
+    for (final value in ['1.2.3', '45', 'iOS 27.3', 'iPhone Air', 'fid-123']) {
       expect(fields['body'], contains(value));
     }
   });

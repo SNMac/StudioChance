@@ -24,6 +24,7 @@ Future<void> openSupportEmail(
     final uri = supportEmailUri(
       packageInfo: await ref.read(packageInfoProvider.future),
       device: await ref.read(deviceSummaryProvider.future),
+      installationId: await ref.read(installationIdProvider.future),
       error: error,
     );
     isOpened = await launchUrl(uri);
@@ -47,11 +48,15 @@ Future<void> openSupportEmail(
 }
 
 /// 앱·기기 정보와 오류 코드를 본문에 채운 문의 메일 주소(`mailto:`)
+///
+/// 기기 ID([installationId])로 Crashlytics에서 이 사용자의 충돌 기록을 찾는다 (docs/operations.md)
 Uri supportEmailUri({
   required PackageInfo packageInfo,
   required DeviceSummary device,
+  required String? installationId,
   Object? error,
 }) {
+  final deviceIdLine = installationId == null ? '' : '기기 ID: $installationId\n';
   final errorLine = error == null ? '' : '오류 코드: ${_errorCodeOf(error)}\n';
   final body =
       '''
@@ -60,7 +65,7 @@ Uri supportEmailUri({
 앱 빌드: ${packageInfo.buildNumber}
 OS 버전: ${device.os}
 기기 모델: ${device.model}
-$errorLine
+$deviceIdLine$errorLine
 점선 아래에 내용을 입력해 주세요. (위 정보가 정확하지 않으면 수정해 주세요.)
 --------------------------------------
 
