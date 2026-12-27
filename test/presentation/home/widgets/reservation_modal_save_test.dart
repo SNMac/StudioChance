@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/domain/entities/holiday_calendar.dart';
+import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/use_cases/holiday_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/reservation_use_case_provider.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_create_modal.dart';
@@ -60,8 +61,8 @@ void main() {
     ).thenAnswer((_) => respond(fakeReservation));
     when(
       () => reservationUseCase.updateReservation(
+        original: any(named: 'original'),
         reservation: any(named: 'reservation'),
-        fromStoreId: any(named: 'fromStoreId'),
         applyCurrentPrice: any(named: 'applyCurrentPrice'),
       ),
     ).thenAnswer((_) => respond<void>(null));
@@ -194,13 +195,12 @@ void main() {
           context,
           fakeReservation,
           initialSpaceOptions: fakeStore.spaceOptions,
-          onSaved:
-              (updated, {required fromStoreId, required applyCurrentPrice}) =>
-                  actions.updateReservation(
-                    updated,
-                    fromStoreId: fromStoreId,
-                    applyCurrentPrice: applyCurrentPrice,
-                  ),
+          onSaved: (updated, {required original, required applyCurrentPrice}) =>
+              actions.updateReservation(
+                updated,
+                original: original,
+                applyCurrentPrice: applyCurrentPrice,
+              ),
           onDeleted: actions.deleteReservation,
         ),
       );
@@ -234,6 +234,29 @@ void main() {
 
       expect(find.text('예약 정보'), findsOneWidget);
       expect(find.text('김철수'), findsWidgets);
+    });
+
+    // 마지막으로 저장한 값이 아니면 내가 고친 것을 다른 멤버가 고친 것으로 잘못 안다
+    testWidgets('한 창에서 다시 고치면 방금 저장한 예약을 고치기 전 예약으로 넘긴다', (tester) async {
+      await editAndComplete(tester);
+      result.complete(true);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('편집'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, '김철수'), '박민수');
+      await tester.pump();
+      await tester.tap(find.text('완료'));
+      await tester.pumpAndSettle();
+
+      final originals = verify(
+        () => reservationUseCase.updateReservation(
+          original: captureAny(named: 'original'),
+          reservation: any(named: 'reservation'),
+          applyCurrentPrice: any(named: 'applyCurrentPrice'),
+        ),
+      ).captured.cast<Reservation>();
+      expect(originals.map((r) => r.customerName), ['홍길동', '김철수']);
     });
 
     testWidgets('저장에 실패하면 고친 내용을 둔 채 편집에 머물고, 취소하면 저장된 값으로 돌아간다', (

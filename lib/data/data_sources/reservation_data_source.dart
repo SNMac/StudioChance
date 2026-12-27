@@ -50,11 +50,15 @@ abstract interface class ReservationDataSource {
   );
 
   /// 예약 정보 수정
+  ///
+  /// [canOverwrite]는 지금 저장된 예약에 덮어써도 되는지 판단한다. false면 다른 멤버가 먼저
+  /// 고친 것이므로 [ReservationUpdateConflictException]을 던지고 쓰지 않는다. null이면 확인하지 않는다.
   Future<void> updateReservation(
     String storeId,
     String reservationId,
-    Map<String, dynamic> data,
-  );
+    Map<String, dynamic> data, {
+    bool Function(ReservationModel current)? canOverwrite,
+  });
 
   /// 예약을 다른 점포로 이동
   ///
@@ -63,10 +67,13 @@ abstract interface class ReservationDataSource {
   ///
   /// 원래 문서가 없고 옮길 점포에 있으면, 옮겼는데 응답만 받지 못해 다시 부른 것으로 보고
   /// 새 내용만 저장한다. 둘 다 없으면 [ReservationNotFoundException]을 던진다.
+  ///
+  /// [canOverwrite]는 [updateReservation]과 같고, 원래 문서가 있을 때만 확인한다.
   Future<void> moveReservation(
     String fromStoreId,
-    ReservationModel reservation,
-  );
+    ReservationModel reservation, {
+    required bool Function(ReservationModel current) canOverwrite,
+  });
 
   /// 예약 삭제
   Future<void> deleteReservation(String storeId, String reservationId);
@@ -132,6 +139,25 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
         .collection('stores')
         .doc(storeId)
         .collection('reservations');
+  }
+
+  /// 고치거나 옮기려는 예약이 있고 [canOverwrite]가 받아들이는지 확인한다
+  void _checkOverwritable(
+    DocumentSnapshot<Map<String, dynamic>> snapshot,
+    bool Function(ReservationModel current) canOverwrite,
+  ) {
+    final data = snapshot.data();
+    if (data == null) {
+      throw ReservationNotFoundException(
+        message: '수정할 예약을 찾을 수 없습니다. id: ${snapshot.id}',
+      );
+    }
+    data['id'] = snapshot.id;
+    if (!canOverwrite(ReservationModel.fromJson(data))) {
+      throw ReservationUpdateConflictException(
+        message: '예약 창을 연 뒤 예약이 바뀌었습니다. id: ${snapshot.id}',
+      );
+    }
   }
 
   @override
@@ -248,14 +274,20 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
   Future<void> updateReservation(
     String storeId,
     String reservationId,
-    Map<String, dynamic> data,
-  ) async {
+    Map<String, dynamic> data, {
+    bool Function(ReservationModel current)? canOverwrite,
+  }) async {
     try {
       final updates = Map<String, dynamic>.from(data);
       updates['updatedAt'] = FieldValue.serverTimestamp();
 
       final docRef = _reservationsRef(storeId).doc(reservationId);
-      await writeToServer(_firestore, (tx) => tx.update(docRef, updates));
+      await _firestore.runTransaction((tx) async {
+        if (canOverwrite != null) {
+          _checkOverwritable(await tx.get(docRef), canOverwrite);
+        }
+        tx.update(docRef, updates);
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -264,8 +296,9 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
   @override
   Future<void> moveReservation(
     String fromStoreId,
-    ReservationModel reservation,
-  ) async {
+    ReservationModel reservation, {
+    required bool Function(ReservationModel current) canOverwrite,
+  }) async {
     try {
       final fromRef = _reservationsRef(fromStoreId).doc(reservation.id);
       final toRef = _reservationsRef(reservation.storeId).doc(reservation.id);
@@ -279,6 +312,8 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
             message: '이동할 예약을 찾을 수 없습니다. id: ${reservation.id}',
           );
         }
+
+        if (fromDoc.exists) _checkOverwritable(fromDoc, canOverwrite);
 
         final json = reservation.toJson();
         json['createdAt'] = currentDoc.data()?['createdAt'];

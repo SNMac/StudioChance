@@ -192,12 +192,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       reservation,
       availableStores: availableStores,
       initialSpaceOptions: spaceOptions,
-      onSaved: (updated, {required fromStoreId, required applyCurrentPrice}) {
+      onSaved: (updated, {required original, required applyCurrentPrice}) {
         return ref
             .read(homeReservationActionsControllerProvider.notifier)
             .updateReservation(
               updated,
-              fromStoreId: fromStoreId,
+              original: original,
               applyCurrentPrice: applyCurrentPrice,
             );
       },

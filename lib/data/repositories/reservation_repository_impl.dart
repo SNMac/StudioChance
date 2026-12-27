@@ -157,6 +157,7 @@ class ReservationRepositoryImpl implements ReservationRepository {
 
   @override
   Future<Either<Exception, void>> updateReservation({
+    required Reservation original,
     required Reservation reservation,
   }) async {
     try {
@@ -167,6 +168,7 @@ class ReservationRepositoryImpl implements ReservationRepository {
         reservation.storeSummary.id,
         reservation.id,
         json,
+        canOverwrite: _canOverwrite(original, model),
       );
 
       _logger.i('예약 수정 완료\nid: ${reservation.id}');
@@ -179,18 +181,20 @@ class ReservationRepositoryImpl implements ReservationRepository {
 
   @override
   Future<Either<Exception, void>> moveReservation({
+    required Reservation original,
     required Reservation reservation,
-    required String fromStoreId,
   }) async {
     try {
+      final model = ReservationModel.fromEntity(reservation);
       await _reservationDataSource.moveReservation(
-        fromStoreId,
-        ReservationModel.fromEntity(reservation),
+        original.storeSummary.id,
+        model,
+        canOverwrite: _canOverwrite(original, model),
       );
 
       _logger.i(
         '예약 이동 완료\nid: ${reservation.id}, '
-        '$fromStoreId → ${reservation.storeSummary.id}',
+        '${original.storeSummary.id} → ${reservation.storeSummary.id}',
       );
       return right(null);
     } catch (e) {
@@ -254,6 +258,19 @@ class ReservationRepositoryImpl implements ReservationRepository {
   // ===========================================================================
   // Private Helpers
   // ===========================================================================
+
+  /// 지금 저장된 예약에 [updated]를 덮어써도 되는지 판단하는 함수
+  ///
+  /// 예약 창을 열 때([original])와 같으면 그 사이 고친 사람이 없는 것이다. [updated]와 같으면
+  /// 저장은 됐는데 응답만 받지 못해 다시 저장하는 것이므로 충돌로 보지 않는다.
+  bool Function(ReservationModel current) _canOverwrite(
+    Reservation original,
+    ReservationModel updated,
+  ) {
+    final opened = ReservationModel.fromEntity(original);
+    return (current) =>
+        current.hasSameInputAs(opened) || current.hasSameInputAs(updated);
+  }
 
   /// 단일 ReservationModel → Reservation 엔티티로 변환
   Future<Reservation> _buildReservationEntity({

@@ -197,11 +197,7 @@ void main() {
               fakeReservation,
               initialSpaceOptions: fakeStore.spaceOptions,
               onSaved:
-                  (
-                    _, {
-                    required fromStoreId,
-                    required applyCurrentPrice,
-                  }) async {
+                  (_, {required original, required applyCurrentPrice}) async {
                     actionCount++;
                     return true;
                   },

@@ -66,12 +66,15 @@ abstract interface class ReservationUseCase {
   ///
   /// 요금표를 유지하더라도 저장된 예약 기간 밖으로 옮긴 날짜는 현재 공휴일 달력으로 판정한다.
   ///
-  /// [fromStoreId]가 [reservation]의 점포와 다르면 예약을 그 점포에서 새 점포로 이동한다.
+  /// [original]은 예약 창을 열 때의 예약이다. 그 뒤 다른 멤버가 예약을 고쳤으면 저장하지 않고
+  /// [ReservationUpdateConflictException]을 반환한다.
+  ///
+  /// [original]과 [reservation]의 점포가 다르면 예약을 새 점포로 이동한다.
   /// 이때 작성자는 현재 사용자와 새 점포에서의 역할로 바뀌며, 새 점포의 멤버가 아니면
-  /// [ReservationPermissionDeniedException]을 반환한다. null이면 이동 없이 수정한다.
+  /// [ReservationPermissionDeniedException]을 반환한다.
   Future<Either<Exception, void>> updateReservation({
+    required Reservation original,
     required Reservation reservation,
-    String? fromStoreId,
     bool applyCurrentPrice = false,
   });
 
@@ -205,11 +208,11 @@ class ReservationUseCaseImpl implements ReservationUseCase {
 
   @override
   Future<Either<Exception, void>> updateReservation({
+    required Reservation original,
     required Reservation reservation,
-    String? fromStoreId,
     bool applyCurrentPrice = false,
   }) {
-    final storedStoreId = fromStoreId ?? reservation.storeSummary.id;
+    final storedStoreId = original.storeSummary.id;
     final isMoving = storedStoreId != reservation.storeSummary.id;
 
     return getCurrentUserOrThrow(_userRepository).flatMap((currentUser) {
@@ -263,17 +266,18 @@ class ReservationUseCaseImpl implements ReservationUseCase {
             (priced) => isMoving
                 ? TaskEither(
                     () => _reservationRepository.moveReservation(
+                      original: original,
                       reservation: priced.copyWith(
                         writer: StoreMemberInfo(
                           user: currentUser,
                           role: roleInTarget!,
                         ),
                       ),
-                      fromStoreId: storedStoreId,
                     ),
                   )
                 : TaskEither(
                     () => _reservationRepository.updateReservation(
+                      original: original,
                       reservation: priced,
                     ),
                   ),

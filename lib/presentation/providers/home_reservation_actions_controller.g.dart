@@ -36,7 +36,7 @@ final class HomeReservationActionsControllerProvider
 }
 
 String _$homeReservationActionsControllerHash() =>
-    r'5be16bc3a9974502aab1b7c3c6012f19bcde7e0a';
+    r'f49d6014b0676c45b4213728e15fb6a23a227da2';
 
 abstract class _$HomeReservationActionsController extends $AsyncNotifier<void> {
   FutureOr<void> build();

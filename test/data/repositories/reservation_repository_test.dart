@@ -3,7 +3,10 @@ import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/data/models/reservation_model.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/repositories/reservation_repository_impl.dart';
+import 'package:studio_chance/common/enums/payment_method.dart';
+import 'package:studio_chance/common/enums/reservation_platform.dart';
 import 'package:studio_chance/common/enums/reservation_status.dart';
+import 'package:studio_chance/domain/entities/reservation.dart';
 
 import '../../helpers/fake_data.dart';
 import '../../helpers/either_expectations.dart';
@@ -16,6 +19,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(FakeReservationModel());
+    registerFallbackValue((ReservationModel _) => true);
   });
 
   setUp(() {
@@ -161,10 +165,17 @@ void main() {
 
   group('updateReservation', () {
     test('올바른 storeId와 reservationId로 DataSource를 호출한다', () async {
-      when(() => mockReservationDs.updateReservation(any(), any(), any()))
-          .thenAnswer((_) async {});
+      when(
+        () => mockReservationDs.updateReservation(
+          any(),
+          any(),
+          any(),
+          canOverwrite: any(named: 'canOverwrite'),
+        ),
+      ).thenAnswer((_) async {});
 
       final result = await repository.updateReservation(
+        original: fakeReservation,
         reservation: fakeReservation,
       );
 
@@ -174,15 +185,23 @@ void main() {
           fakeReservation.storeSummary.id,
           fakeReservation.id,
           any(),
+          canOverwrite: any(named: 'canOverwrite'),
         ),
       ).called(1);
     });
 
     test('DataSource 실패 시 left(exception)를 반환한다', () async {
-      when(() => mockReservationDs.updateReservation(any(), any(), any()))
-          .thenThrow(Exception('업데이트 실패'));
+      when(
+        () => mockReservationDs.updateReservation(
+          any(),
+          any(),
+          any(),
+          canOverwrite: any(named: 'canOverwrite'),
+        ),
+      ).thenThrow(Exception('업데이트 실패'));
 
       final result = await repository.updateReservation(
+        original: fakeReservation,
         reservation: fakeReservation,
       );
 
@@ -195,13 +214,24 @@ void main() {
   // =========================================================================
 
   group('moveReservation', () {
+    final inOldStore = fakeReservation.copyWith(
+      storeSummary: fakeReservation.storeSummary.copyWith(id: 'store-old'),
+    );
+
+    When<Future<void>> stubMove() => when(
+      () => mockReservationDs.moveReservation(
+        any(),
+        any(),
+        canOverwrite: any(named: 'canOverwrite'),
+      ),
+    );
+
     test('원래 점포 id와 이동할 점포·작성자가 담긴 모델로 DataSource를 호출한다', () async {
-      when(() => mockReservationDs.moveReservation(any(), any()))
-          .thenAnswer((_) async {});
+      stubMove().thenAnswer((_) async {});
 
       final result = await repository.moveReservation(
+        original: inOldStore,
         reservation: fakeReservation,
-        fromStoreId: 'store-old',
       );
 
       expectRight(result);
@@ -210,6 +240,7 @@ void main() {
                 () => mockReservationDs.moveReservation(
                   'store-old',
                   captureAny(),
+                  canOverwrite: any(named: 'canOverwrite'),
                 ),
               ).captured.single
               as ReservationModel;
@@ -220,16 +251,132 @@ void main() {
     });
 
     test('DataSource 실패 시 left(exception)를 반환한다', () async {
-      when(() => mockReservationDs.moveReservation(any(), any()))
-          .thenThrow(Exception('이동 실패'));
+      stubMove().thenThrow(Exception('이동 실패'));
 
       final result = await repository.moveReservation(
+        original: inOldStore,
         reservation: fakeReservation,
-        fromStoreId: 'store-old',
       );
 
       expectLeft(result);
     });
+  });
+
+  // =========================================================================
+  // 다른 멤버가 먼저 고친 예약
+  // =========================================================================
+
+  group('저장된 예약에 덮어써도 되는지', () {
+    final original = fakeReservation;
+    final edited = original.copyWith(memo: '내가 고친 메모');
+    final movedAndEdited = edited.copyWith(
+      storeSummary: edited.storeSummary.copyWith(id: 'store-new'),
+    );
+
+    /// 예약을 고치거나 옮길 때 DataSource에 넘긴 판단
+    Future<bool Function(ReservationModel current)> judgementOf(
+      Reservation reservation,
+    ) async {
+      late bool Function(ReservationModel current) judgement;
+      Future<void> capture(Invocation invocation) async {
+        judgement =
+            invocation.namedArguments[#canOverwrite]
+                as bool Function(ReservationModel current);
+      }
+
+      when(
+        () => mockReservationDs.updateReservation(
+          any(),
+          any(),
+          any(),
+          canOverwrite: any(named: 'canOverwrite'),
+        ),
+      ).thenAnswer(capture);
+      when(
+        () => mockReservationDs.moveReservation(
+          any(),
+          any(),
+          canOverwrite: any(named: 'canOverwrite'),
+        ),
+      ).thenAnswer(capture);
+      expectRight(
+        reservation.storeSummary.id == original.storeSummary.id
+            ? await repository.updateReservation(
+                original: original,
+                reservation: reservation,
+              )
+            : await repository.moveReservation(
+                original: original,
+                reservation: reservation,
+              ),
+      );
+      return judgement;
+    }
+
+    ReservationModel saved(Reservation reservation) =>
+        ReservationModel.fromEntity(reservation);
+
+    for (final (name, reservation) in [
+      ('수정', edited),
+      ('점포 이동', movedAndEdited),
+    ]) {
+      test('$name: 창을 열 때와 같으면 덮어쓴다', () async {
+        final canOverwrite = await judgementOf(reservation);
+
+        expect(canOverwrite(saved(original)), true);
+      });
+
+      test('$name: 다른 멤버가 고쳤으면 덮어쓰지 않는다', () async {
+        final canOverwrite = await judgementOf(reservation);
+
+        for (final changed in [
+          original.copyWith(status: ReservationStatus.canceled),
+          original.copyWith(customerName: '김영희'),
+          original.copyWith(headCount: original.headCount + 1),
+          original.copyWith(customerPhone: '01099998888'),
+          original.copyWith(memo: '다른 멤버가 고친 메모'),
+          original.copyWith(isAllDay: !original.isAllDay),
+          original.copyWith(
+            startTime: original.startTime.subtract(const Duration(hours: 1)),
+          ),
+          original.copyWith(
+            endTime: original.endTime.add(const Duration(hours: 1)),
+          ),
+          original.copyWith(platform: ReservationPlatform.yanolja),
+          original.copyWith(paymentMethod: PaymentMethod.onSite),
+          original.copyWith(priceAdjustment: original.priceAdjustment + 1000),
+          original.copyWith(spaceOptionId: 'other-space'),
+        ]) {
+          expect(canOverwrite(saved(changed)), false, reason: '$changed');
+        }
+      });
+
+      // 요금은 저장할 때 서버의 요금표로 다시 계산하므로 달라져도 사라지는 내용이 없다. 비교하면
+      // 한 창에서 두 번 저장할 때 화면과 서버의 계산 결과가 달라 충돌로 잘못 판정한다
+      test('$name: 계산한 요금만 다르면 덮어쓴다', () async {
+        final canOverwrite = await judgementOf(reservation);
+
+        expect(
+          canOverwrite(
+            saved(
+              original.copyWith(
+                calculatedPrice: original.calculatedPrice + 1000,
+                totalPrice: original.totalPrice + 1000,
+                holidayDates: ['2026-05-01'],
+              ),
+            ),
+          ),
+          true,
+        );
+      });
+
+      // 서버에는 저장됐는데 응답만 받지 못해 다시 저장하는 경우
+      test('$name: 이미 같은 내용이 저장되어 있으면 덮어쓴다', () async {
+        final canOverwrite = await judgementOf(reservation);
+
+        expect(canOverwrite(saved(edited)), true);
+      });
+    }
   });
 
   // =========================================================================

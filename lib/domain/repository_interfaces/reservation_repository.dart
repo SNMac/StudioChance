@@ -42,16 +42,21 @@ abstract interface class ReservationRepository {
   });
 
   /// 예약 정보 수정
+  ///
+  /// [original]은 예약 창을 열 때의 예약이다. 그 뒤 다른 멤버가 예약을 고쳤으면 저장하지 않고
+  /// `ReservationUpdateConflictException`으로 실패한다.
   Future<Either<Exception, void>> updateReservation({
+    required Reservation original,
     required Reservation reservation,
   });
 
-  /// 예약을 [fromStoreId] 점포에서 [reservation]의 점포로 이동
+  /// 예약을 [original]의 점포에서 [reservation]의 점포로 이동
   ///
   /// 원래 문서 삭제와 새 문서 생성이 함께 반영된다. 작성자는 [reservation].writer로 기록된다.
+  /// 다른 멤버가 먼저 고쳤으면 [updateReservation]처럼 실패한다.
   Future<Either<Exception, void>> moveReservation({
+    required Reservation original,
     required Reservation reservation,
-    required String fromStoreId,
   });
 
   /// 예약 삭제

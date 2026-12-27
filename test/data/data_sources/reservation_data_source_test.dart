@@ -372,6 +372,45 @@ void main() {
       expect(updated?.memo, reservation.memo);
       expect(updated?.totalPrice, reservation.totalPrice);
     });
+
+    test('덮어써도 되는지를 지금 저장된 예약으로 판단하고, 안 되면 저장하지 않고 알린다', () async {
+      final created = await dataSource.createReservation(
+        _testReservation(storeId: storeId),
+      );
+      await dataSource.updateReservation(storeId, created.id, {
+        'customerName': '다른 멤버가 고친 이름',
+      });
+      ReservationModel? judged;
+
+      await expectLater(
+        dataSource.updateReservation(
+          storeId,
+          created.id,
+          {'customerName': '김철수'},
+          canOverwrite: (current) {
+            judged = current;
+            return false;
+          },
+        ),
+        throwsA(isA<ReservationUpdateConflictException>()),
+      );
+
+      expect(judged?.id, created.id);
+      expect(judged?.customerName, '다른 멤버가 고친 이름');
+      final saved = await dataSource.getReservation(storeId, created.id);
+      expect(saved?.customerName, '다른 멤버가 고친 이름');
+    });
+
+    test('그 사이 지워진 예약이면 ReservationNotFoundException을 던지고 만들지 않는다', () async {
+      await expectLater(
+        dataSource.updateReservation(storeId, 'deleted', {
+          'customerName': '김철수',
+        }, canOverwrite: (_) => true),
+        throwsA(isA<ReservationNotFoundException>()),
+      );
+
+      expect(await dataSource.getReservation(storeId, 'deleted'), isNull);
+    });
   });
 
   // =========================================================================
@@ -405,6 +444,7 @@ void main() {
           writerRole: UserRole.staff,
           memo: '이동 후 메모',
         ),
+        canOverwrite: (_) => true,
       );
 
       expect((await docRef(storeId, created.id).get()).exists, false);
@@ -427,11 +467,17 @@ void main() {
         created.id,
       ).get()).data()!['createdAt'];
       final moving = created.copyWith(storeId: toStoreId);
-      await dataSource.moveReservation(storeId, moving);
+      await dataSource.moveReservation(
+        storeId,
+        moving,
+        canOverwrite: (_) => true,
+      );
 
       await dataSource.moveReservation(
         storeId,
         moving.copyWith(memo: '다시 저장한 메모'),
+        // 옮긴 뒤에는 원래 문서가 없어 확인하지 않는다
+        canOverwrite: (_) => false,
       );
 
       expect((await docRef(storeId, created.id).get()).exists, false);
@@ -440,13 +486,41 @@ void main() {
       expect(moved['createdAt'], originalCreatedAt);
     });
 
+    test('덮어쓰면 안 되는 예약이면 옮기지 않고 알린다', () async {
+      final created = await dataSource.createReservation(
+        _testReservation(storeId: storeId),
+      );
+      ReservationModel? judged;
+
+      await expectLater(
+        dataSource.moveReservation(
+          storeId,
+          created.copyWith(storeId: toStoreId, memo: '이동 후 메모'),
+          canOverwrite: (current) {
+            judged = current;
+            return false;
+          },
+        ),
+        throwsA(isA<ReservationUpdateConflictException>()),
+      );
+
+      expect(judged?.memo, created.memo);
+      final kept = await dataSource.getReservation(storeId, created.id);
+      expect(kept?.memo, created.memo);
+      expect((await docRef(toStoreId, created.id).get()).exists, false);
+    });
+
     test(
       '두 점포 모두에 문서가 없으면 ReservationNotFoundException을 던지고 아무것도 만들지 않는다',
       () async {
         final missing = _testReservation(storeId: toStoreId);
 
         await expectLater(
-          dataSource.moveReservation(storeId, missing),
+          dataSource.moveReservation(
+            storeId,
+            missing,
+            canOverwrite: (_) => true,
+          ),
           throwsA(isA<ReservationNotFoundException>()),
         );
         expect((await docRef(toStoreId, missing.id).get()).exists, false);
@@ -609,6 +683,7 @@ void main() {
       '점포 이동': () => dataSource.moveReservation(
         storeId,
         saved.copyWith(storeId: 'other-store'),
+        canOverwrite: (_) => true,
       ),
     };
     for (final MapEntry(key: name, value: write) in writes.entries) {

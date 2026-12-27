@@ -54,12 +54,13 @@ import 'package:studio_chance/presentation/providers/reservation_ocr_controller.
 
 /// 예약 수정 완료 콜백.
 ///
-/// [fromStoreId]는 저장 전 예약이 있던 점포다. [updated]의 점포와 다르면 예약을 옮긴다.
+/// [original]은 고치기 전 예약이다. 다른 멤버가 먼저 고쳤는지 확인하는 기준이며, [updated]와
+/// 점포가 다르면 예약을 옮긴다.
 /// [applyCurrentPrice]가 true면 사용자가 '현재 요금 적용'을 눌렀다는 뜻이다.
 /// 저장에 성공했는지를 돌려준다. 실패를 사용자에게 알리는 것은 호출한 쪽이 한다.
 typedef ReservationSavedCallback = Future<bool> Function(
   Reservation updated, {
-  required String fromStoreId,
+  required Reservation original,
   required bool applyCurrentPrice,
 });
 
@@ -152,7 +153,8 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
   String? _spaceOptionId;
   int _calculatedPrice = 0;
 
-  /// 마지막으로 저장된 예약. 저장된 요금표 판단과 편집 취소 시 복원 기준이다.
+  /// 마지막으로 저장된 예약. 저장된 요금표 판단, 편집 취소 시 복원, 다른 멤버가 먼저 고쳤는지
+  /// 확인하는 기준이다.
   /// 모달을 연 채 저장하면 [widget.reservation]과 달라진다.
   late Reservation _saved;
 
@@ -698,7 +700,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     );
     final succeeded = await widget.onSaved(
       updated,
-      fromStoreId: _saved.storeSummary.id,
+      original: _saved,
       applyCurrentPrice: _applyCurrentPrice,
     );
     // 오프라인 등으로 실패하면 고친 내용을 잃지 않도록 편집 모드에 머문다

@@ -73,33 +73,46 @@ abstract class ReservationModel with _$ReservationModel {
     );
   }
 
+  /// 사용자가 예약 창에서 입력하는 필드
+  static const _inputFields = {
+    'status',
+    'customerName',
+    'headCount',
+    'customerPhone',
+    'memo',
+    'isAllDay',
+    'startTime',
+    'endTime',
+    'platform',
+    'paymentMethod',
+    'priceAdjustment',
+    'spaceOptionId',
+  };
+
+  /// 저장할 때 입력값과 저장된 요금표·공휴일 스냅샷으로 다시 계산하는 필드
+  static const _computedFields = {
+    'calculatedPrice',
+    'totalPrice',
+    'priceSettings',
+    'holidayDates',
+  };
+
   /// 예약 수정 가능 필드만 반환 (allowlist 방식)
-  /// - 새 불변 필드가 추가되어도 여기 명시하지 않는 한 자동으로 제외된다.
-  Map<String, dynamic> toUpdateJson() {
-    final json = toJson();
-    const editableFields = {
-      'status',
-      'customerName',
-      'headCount',
-      'customerPhone',
-      'memo',
-      'isAllDay',
-      'startTime',
-      'endTime',
-      'platform',
-      'paymentMethod',
-      'calculatedPrice',
-      'priceAdjustment',
-      'totalPrice',
-      'spaceOptionId',
-      'priceSettings',
-      'holidayDates',
-    };
-    return {
-      for (final entry in json.entries)
-        if (editableFields.contains(entry.key)) entry.key: entry.value,
-    };
-  }
+  /// - 새 불변 필드가 추가되어도 [_inputFields]·[_computedFields]에 넣지 않는 한 자동으로 제외된다.
+  Map<String, dynamic> toUpdateJson() =>
+      _pickFields({..._inputFields, ..._computedFields});
+
+  /// 사용자가 입력한 내용이 [other]와 같은지 여부. 다른 멤버가 먼저 고쳤는지 확인할 때 쓴다
+  ///
+  /// 다시 계산하는 필드는 비교하지 않는다. 덮어써도 사라지는 내용이 없고, 화면과 서버의 계산
+  /// 결과가 다르면 한 창에서 두 번 저장할 때 충돌로 잘못 판정한다.
+  bool hasSameInputAs(ReservationModel other) => const DeepCollectionEquality()
+      .equals(_pickFields(_inputFields), other._pickFields(_inputFields));
+
+  Map<String, dynamic> _pickFields(Set<String> fields) => {
+    for (final entry in toJson().entries)
+      if (fields.contains(entry.key)) entry.key: entry.value,
+  };
 
   Reservation toEntity(StoreSummary storeSummary, StoreMemberInfo writer) {
     return Reservation(

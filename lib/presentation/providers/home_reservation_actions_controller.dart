@@ -18,12 +18,12 @@ class HomeReservationActionsController
   @override
   FutureOr<void> build() {}
 
-  /// [fromStoreId]가 [reservation]의 점포와 다르면 예약을 그 점포에서 옮긴다.
+  /// [original]은 예약 창을 열 때의 예약이다. [reservation]과 점포가 다르면 예약을 옮긴다.
   ///
   /// 저장·삭제 메서드는 성공했는지를 돌려주고, 실패한 이유는 상태의 오류로 알린다.
   Future<bool> updateReservation(
     Reservation reservation, {
-    String? fromStoreId,
+    required Reservation original,
     bool applyCurrentPrice = false,
   }) {
     return runAction(
@@ -31,8 +31,8 @@ class HomeReservationActionsController
       () => ref
           .read(reservationUseCaseProvider)
           .updateReservation(
+            original: original,
             reservation: reservation,
-            fromStoreId: fromStoreId,
             applyCurrentPrice: applyCurrentPrice,
           ),
     );

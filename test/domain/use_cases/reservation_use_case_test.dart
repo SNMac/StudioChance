@@ -345,6 +345,9 @@ void main() {
   // =========================================================================
 
   group('updateReservation', () {
+    // 예약 창을 열 때의 예약
+    final opened = fakeReservation.copyWith(memo: '고치기 전 메모');
+
     setUp(() {
       when(() => mockUserRepo.getCurrentUser())
           .thenAnswer((_) async => right(fakeUser));
@@ -358,21 +361,25 @@ void main() {
       ).thenAnswer((_) async => right(null));
     });
 
-    test('Repository.updateReservation을 그대로 위임한다', () async {
+    test('창을 열 때의 예약과 고친 예약을 Repository에 넘긴다', () async {
       when(
         () => mockReservationRepo.updateReservation(
+          original: any(named: 'original'),
           reservation: any(named: 'reservation'),
         ),
       ).thenAnswer((_) async => right(null));
 
       final result = await useCase.updateReservation(
+        original: opened,
         reservation: fakeReservation,
       );
 
       expectRight(result);
       verify(
-        () =>
-            mockReservationRepo.updateReservation(reservation: fakeReservation),
+        () => mockReservationRepo.updateReservation(
+          original: opened,
+          reservation: fakeReservation,
+        ),
       ).called(1);
     });
 
@@ -381,12 +388,14 @@ void main() {
           .thenAnswer((_) async => left(Exception('Store 조회 실패')));
 
       final result = await useCase.updateReservation(
+        original: opened,
         reservation: fakeReservation,
       );
 
       expectLeft(result);
       verifyNever(
         () => mockReservationRepo.updateReservation(
+          original: any(named: 'original'),
           reservation: any(named: 'reservation'),
         ),
       );
@@ -402,12 +411,14 @@ void main() {
       ).thenAnswer((_) async => left(Exception('예약 조회 실패')));
 
       final result = await useCase.updateReservation(
+        original: opened,
         reservation: fakeReservation,
       );
 
       expectLeft(result);
       verifyNever(
         () => mockReservationRepo.updateReservation(
+          original: any(named: 'original'),
           reservation: any(named: 'reservation'),
         ),
       );
@@ -438,6 +449,7 @@ void main() {
       });
       when(
         () => mockReservationRepo.updateReservation(
+          original: any(named: 'original'),
           reservation: any(named: 'reservation'),
         ),
       ).thenAnswer((invocation) async {
@@ -519,6 +531,7 @@ void main() {
           .thenAnswer((_) async => right(_pricedStore));
 
       final result = await useCase.updateReservation(
+        original: fakeReservation,
         reservation: fakeReservation.copyWith(spaceOptionId: 'space-a'),
       );
 
@@ -533,7 +546,10 @@ void main() {
       when(() => mockStoreRepo.getStore(any()))
           .thenAnswer((_) async => right(fakeStore.copyWith(spaceOptions: [])));
 
-      await useCase.updateReservation(reservation: fakeReservation);
+      await useCase.updateReservation(
+        original: fakeReservation,
+        reservation: fakeReservation,
+      );
 
       expect(capturedUpdate?.calculatedPrice, 50000);
       expect(capturedUpdate?.totalPrice, 45000);
@@ -554,6 +570,7 @@ void main() {
 
       test('updateReservation: 점포 요금이 바뀌어도 저장된 요금표로 재계산한다', () async {
         final result = await useCase.updateReservation(
+          original: stored,
           // 화면이 보낸 요금표는 신뢰하지 않고 저장된 요금표를 쓴다
           reservation: stored.copyWith(
             headCount: 3,
@@ -573,6 +590,7 @@ void main() {
         'updateReservation: applyCurrentPrice면 현재 요금표로 재계산하고 요금표를 교체한다',
         () async {
           await useCase.updateReservation(
+            original: stored,
             reservation: stored,
             applyCurrentPrice: true,
           );
@@ -591,6 +609,7 @@ void main() {
           );
 
           await useCase.updateReservation(
+            original: stored,
             reservation: stored.copyWith(
               priceSetting: _weekdayHourlySetting(1),
             ),
@@ -603,6 +622,7 @@ void main() {
 
       test('updateReservation: 공간이 바뀌면 새 공간의 현재 요금표를 적용한다', () async {
         await useCase.updateReservation(
+          original: stored,
           reservation: stored.copyWith(spaceOptionId: 'space-b'),
         );
 
@@ -649,6 +669,7 @@ void main() {
       });
       when(
         () => mockReservationRepo.updateReservation(
+          original: any(named: 'original'),
           reservation: any(named: 'reservation'),
         ),
       ).thenAnswer((invocation) async {
@@ -696,6 +717,7 @@ void main() {
 
       test('updateReservation: 공휴일 달력이 바뀌어도 저장된 공휴일 판정으로 재계산한다', () async {
         await useCase.updateReservation(
+          original: stored,
           // 화면이 보낸 스냅샷은 신뢰하지 않는다
           reservation: stored.copyWith(
             memo: '메모 변경',
@@ -711,6 +733,7 @@ void main() {
         'updateReservation: applyCurrentPrice면 현재 공휴일 달력으로 재계산하고 스냅샷을 교체한다',
         () async {
           await useCase.updateReservation(
+            original: stored,
             reservation: stored,
             applyCurrentPrice: true,
           );
@@ -722,6 +745,7 @@ void main() {
 
       test('updateReservation: 저장된 기간 밖으로 옮긴 날짜는 현재 공휴일 달력으로 판정한다', () async {
         await useCase.updateReservation(
+          original: stored,
           reservation: stored.copyWith(
             startTime: DateTime(2026, 5, 8, 10),
             endTime: DateTime(2026, 5, 8, 12),
@@ -735,7 +759,7 @@ void main() {
   });
 
   // =========================================================================
-  // 점포 이동 (updateReservation + fromStoreId)
+  // 점포 이동 (original과 점포가 다른 updateReservation)
   // =========================================================================
 
   group('점포 이동', () {
@@ -773,7 +797,7 @@ void main() {
       when(
         () => mockReservationRepo.moveReservation(
           reservation: any(named: 'reservation'),
-          fromStoreId: any(named: 'fromStoreId'),
+          original: any(named: 'original'),
         ),
       ).thenAnswer((invocation) async {
         capturedMove = invocation.namedArguments[#reservation] as Reservation;
@@ -783,19 +807,20 @@ void main() {
 
     test('원래 점포에서 이동하고, 작성자를 옮긴 사람과 새 점포 역할로 바꾼다', () async {
       final result = await useCase.updateReservation(
+        original: stored,
         reservation: stored.copyWith(storeSummary: storeB),
-        fromStoreId: fakeStoreSummary.id,
       );
 
       expectRight(result);
       verify(
         () => mockReservationRepo.moveReservation(
+          original: stored,
           reservation: any(named: 'reservation'),
-          fromStoreId: fakeStoreSummary.id,
         ),
       ).called(1);
       verifyNever(
         () => mockReservationRepo.updateReservation(
+          original: any(named: 'original'),
           reservation: any(named: 'reservation'),
         ),
       );
@@ -806,8 +831,8 @@ void main() {
 
     test('새 점포의 현재 요금표로 계산한다', () async {
       await useCase.updateReservation(
+        original: stored,
         reservation: stored.copyWith(storeSummary: storeB),
-        fromStoreId: fakeStoreSummary.id,
       );
 
       verify(() => mockStoreRepo.getStore(storeB.id)).called(1);
@@ -827,8 +852,8 @@ void main() {
       ).thenAnswer((_) async => right(storedWithHoliday));
 
       await useCase.updateReservation(
+        original: storedWithHoliday,
         reservation: storedWithHoliday.copyWith(storeSummary: storeB),
-        fromStoreId: fakeStoreSummary.id,
       );
 
       expect(capturedMove?.holidayDates, isEmpty);
@@ -840,40 +865,39 @@ void main() {
       );
 
       final result = await useCase.updateReservation(
+        original: stored,
         reservation: stored.copyWith(storeSummary: storeB),
-        fromStoreId: fakeStoreSummary.id,
       );
 
       expect(expectLeft(result), isA<ReservationPermissionDeniedException>());
       verifyNever(
         () => mockReservationRepo.moveReservation(
           reservation: any(named: 'reservation'),
-          fromStoreId: any(named: 'fromStoreId'),
+          original: any(named: 'original'),
         ),
       );
     });
 
-    test('fromStoreId가 같은 점포면 이동하지 않고 수정한다', () async {
+    test('점포가 같으면 이동하지 않고 수정한다', () async {
       when(
         () => mockReservationRepo.updateReservation(
+          original: any(named: 'original'),
           reservation: any(named: 'reservation'),
         ),
       ).thenAnswer((_) async => right(null));
 
-      await useCase.updateReservation(
-        reservation: stored,
-        fromStoreId: fakeStoreSummary.id,
-      );
+      await useCase.updateReservation(original: stored, reservation: stored);
 
       verify(
         () => mockReservationRepo.updateReservation(
+          original: any(named: 'original'),
           reservation: any(named: 'reservation'),
         ),
       ).called(1);
       verifyNever(
         () => mockReservationRepo.moveReservation(
           reservation: any(named: 'reservation'),
-          fromStoreId: any(named: 'fromStoreId'),
+          original: any(named: 'original'),
         ),
       );
     });

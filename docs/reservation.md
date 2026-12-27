@@ -10,10 +10,19 @@
 - 예약 ID는 저장할 때가 아니라 등록 모달을 열 때 만든다. 저장됐는데 응답만 받지 못해 다시 저장해도 같은 문서에 쓴다. 그 사이 다른 멤버가 고친 예약이면 덮어쓰지 않고 `ReservationAlreadyModifiedException`으로 알린다
   - 점포를 바꿔 다시 저장하면 경로가 달라 예약이 두 개가 된다. 드문 경우라 막지 않는다
 
+## 동시 수정
+
+예약을 고치면 편집할 수 있는 필드를 모두 저장한다. 그 사이 다른 멤버가 고친 내용이 사라지지 않도록, 저장 트랜잭션에서 지금 저장된 예약을 예약 창을 열 때의 예약(`original`)과 비교하고 다르면 `ReservationUpdateConflictException`으로 알린다. 점포 수정(D13)과 같은 방식이다
+
+- 비교는 사용자가 입력하는 필드만 한다(`ReservationModel.hasSameInputAs`). 요금·요금표·공휴일 스냅샷은 저장할 때 서버의 값으로 다시 계산한다
+- 저장하려는 내용과 이미 같으면 응답만 받지 못해 다시 저장하는 것으로 보고 통과시킨다
+- 상세 모달은 연 채로 여러 번 저장할 수 있으므로 `original`로 `widget.reservation`이 아니라 마지막 저장값(`_saved`)을 넘긴다
+- 점포 수정과 달리 최신 값을 다시 불러오지 않는다. 고친 내용을 화면에 남겨 두고, 창을 닫고 다시 열도록 안내한다
+
 ## 점포 이동
 
 예약은 점포 서브컬렉션에 있으므로 점포를 바꾸면 `update`가 아니라 **이동**이다.
-`updateReservation(fromStoreId:)`가 다르면 `moveReservation`이 트랜잭션으로 원래 문서를 지우고 새 점포에 같은 id로 만든다
+`updateReservation`의 `original`과 점포가 다르면 `moveReservation`이 트랜잭션으로 원래 문서를 지우고 새 점포에 같은 id로 만든다
 
 - 작성자(`writerId`/`writerRole`)는 옮긴 사람과 새 점포에서의 역할로 바뀐다. 새 점포 멤버가 아니면 `ReservationPermissionDeniedException`
 - 원래 문서가 없고 새 점포에 있으면 이미 옮긴 뒤 다시 시도한 것으로 보고 새 내용만 저장한다
