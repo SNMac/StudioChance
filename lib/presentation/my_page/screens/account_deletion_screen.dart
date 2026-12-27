@@ -17,10 +17,13 @@ import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/router/router_path.dart';
 
 /// 계정 삭제 전에 알리는 결과
-const _accountDeletionWarning =
-    '혼자 쓰던 점포와 삭제 예정인 점포는 예약과 함께 바로 지워지고, 나머지 점포에서는 '
-    '모두 나가며, 승인 대기 중인 가입 신청은 취소됩니다. 작성한 예약이 남아 있는 동안에는 '
-    '닉네임이 다른 멤버에게 보입니다. 삭제한 계정은 되돌릴 수 없습니다.';
+const _accountDeletionWarnings = [
+  '관리자로 혼자 사용하던 점포와 삭제 예정 점포는 예약과 함께 바로 삭제됩니다.',
+  '관리자가 아닌 나머지 점포에서는 모두 나가집니다.',
+  '승인 대기 중인 가입 신청은 취소됩니다.',
+  '작성한 예약이 남아 있는 동안에는 닉네임이 다른 멤버에게 보입니다.',
+  '삭제한 계정은 되돌릴 수 없습니다.',
+];
 
 /// 계정 삭제 화면. 막는 점포가 없으면 계정 삭제 확인을, 있으면 그 점포를 안내한다.
 ///
@@ -66,6 +69,9 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
       accountDeletionControllerProvider.select((s) => s.isLoading),
     );
     final textTheme = Theme.of(context).textTheme;
+    final descriptionStyle = textTheme.labelLarge?.copyWith(
+      color: context.secondaryLabel,
+    );
     // 사용자를 아직 못 읽었으면 막힌 점포를 그대로 보여준다. 비어 있다고 보면 삭제 확인이 먼저 뜬다
     final remaining = user == null
         ? _stores
@@ -102,15 +108,15 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
                           remaining.isEmpty ? '계정을 삭제할까요?' : '계정을 삭제하기 전에',
                           style: textTheme.titleLarge,
                         ),
-                        Text(
-                          remaining.isEmpty
-                              ? _accountDeletionWarning
-                              : '다른 멤버가 있는 점포의 관리자입니다. 점포마다 관리자를 '
-                                    '위임하거나 점포를 삭제하면 계정을 삭제할 수 있습니다.',
-                          style: textTheme.labelLarge?.copyWith(
-                            color: context.secondaryLabel,
+                        if (remaining.isEmpty)
+                          for (final warning in _accountDeletionWarnings)
+                            _BulletText(warning, style: descriptionStyle)
+                        else
+                          Text(
+                            '다른 멤버가 있는 점포의 관리자입니다. 점포마다 관리자를 '
+                            '위임하거나 점포를 삭제하면 계정을 삭제할 수 있습니다.',
+                            style: descriptionStyle,
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -171,4 +177,22 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
         .findStoresBlockingDeletion();
     if (stores != null && mounted) setState(() => _stores = stores);
   }
+}
+
+/// 불릿을 붙인 한 항목. 두 줄이 되면 둘째 줄을 불릿이 아니라 글의 시작에 맞춘다
+class _BulletText extends StatelessWidget {
+  const _BulletText(this.text, {this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 6,
+    children: [
+      Text('•', style: style),
+      Expanded(child: Text(text, style: style)),
+    ],
+  );
 }
