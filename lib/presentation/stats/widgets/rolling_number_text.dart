@@ -1,12 +1,14 @@
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
 import 'package:studio_chance/presentation/stats/widgets/stats_motion.dart';
 
 /// 바뀐 자리의 숫자만 피커처럼 굴러가는 한 줄 텍스트. 예: "33,400,000원"
 ///
 /// 레이아웃과 화면 낭독기에는 처음부터 최종 [text]를 쓰고 그리기만 바꾼다. 그래서 움직이는
-/// 동안 폭이 흔들리지 않고 중간 값을 읽지 않는다.
+/// 동안 폭이 흔들리지 않고 중간 값을 읽지 않는다. 어떤 숫자가 굴러가도 자리에 맞도록 고정 폭
+/// 숫자를 쓴다. 글자 폭을 따로 잴 때는 [style]에도 고정 폭 숫자를 넣어야 한다.
 class RollingNumberText extends StatefulWidget {
   const RollingNumberText(
     this.text, {
@@ -77,7 +79,7 @@ class _RollingNumberTextState extends State<RollingNumberText>
         softWrap: false,
         textAlign: widget.textAlign,
         textScaler: widget.textScaler,
-        style: widget.style,
+        style: (widget.style ?? const TextStyle()).tabularFigures,
       ),
     );
   }
@@ -257,15 +259,10 @@ class _RenderRollingDigits extends RenderProxyBox {
     return Rect.fromLTRB(box.left, 0, box.right, size.height);
   }
 
-  /// 숫자마다 폭이 조금씩 달라 자리의 가운데에 맞춰 그린다
   void _paintDigit(Canvas canvas, int digit, Rect slot, double lines) {
-    final painter = _digitPainters[digit % 10];
-    painter.paint(
+    _digitPainters[digit % 10].paint(
       canvas,
-      Offset(
-        slot.center.dx - painter.width / 2,
-        slot.top + slot.height * lines,
-      ),
+      Offset(slot.left, slot.top + slot.height * lines),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
 
 class TitleTextField extends StatelessWidget {
   final String title;
@@ -16,6 +17,9 @@ class TitleTextField extends StatelessWidget {
   final TextInputAction? returnButtonType;
   final bool autocorrect;
 
+  /// true면 입력한 값에 고정 폭 숫자를 쓴다 (예: 추가 요금/할인)
+  final bool useTabularFigures;
+
   const TitleTextField({
     super.key,
     required this.title,
@@ -28,11 +32,15 @@ class TitleTextField extends StatelessWidget {
     this.keyboardType,
     this.returnButtonType,
     this.autocorrect = false,
+    this.useTabularFigures = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final valueStyle = textTheme.bodyLarge?.copyWith(
+      fontWeight: FontWeight.normal,
+    );
 
     return Padding(
       padding: const EdgeInsetsDirectional.symmetric(
@@ -70,9 +78,9 @@ class TitleTextField extends StatelessWidget {
                 keyboardType: keyboardType,
                 autocorrect: autocorrect,
                 enableSuggestions: autocorrect,
-                style: textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.normal,
-                ),
+                style: useTabularFigures
+                    ? valueStyle?.tabularFigures
+                    : valueStyle,
               ),
             ),
           ],

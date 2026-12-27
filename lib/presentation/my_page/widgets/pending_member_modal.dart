@@ -12,6 +12,7 @@ import 'package:studio_chance/domain/entities/invite_info.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
@@ -435,9 +436,10 @@ class _InviteCodeSectionState extends ConsumerState<_InviteCodeSection> {
               ),
               child: Text(
                 _validityLabel(invite, now),
-                style: textTheme.labelMedium?.copyWith(
-                  color: context.secondaryLabel,
-                ),
+                // 1초마다 바뀌므로 뒤의 글자가 흔들리지 않게 한다
+                style: textTheme.labelMedium
+                    ?.copyWith(color: context.secondaryLabel)
+                    .tabularFigures,
               ),
             ),
       children: [

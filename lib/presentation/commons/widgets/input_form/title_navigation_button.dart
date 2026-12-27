@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
 
 class TitleNavigationButton extends StatelessWidget {
   final String title;
@@ -25,6 +26,9 @@ class TitleNavigationButton extends StatelessWidget {
   /// content 글자색. 없으면 [isChangeable]에 따라 secondaryLabel 또는 label
   /// (예: 삭제 예정 점포의 남은 기간은 systemRed)
   final Color? contentColor;
+
+  /// true면 content에 고정 폭 숫자를 쓴다 (예: 요금)
+  final bool useTabularFigures;
 
   /// true면 content가 필요한 만큼 먼저 쓰고 남는 폭을 title이 쓴다.
   /// 이름(title)이 길고 값(content)이 짧은 행에 쓴다 (예: 점포명 · 역할).
@@ -47,6 +51,7 @@ class TitleNavigationButton extends StatelessWidget {
     this.trailing,
     this.isChangeable = false,
     this.contentColor,
+    this.useTabularFigures = false,
     this.prioritizeContent = false,
     this.showChevron = true,
     this.onPressed,
@@ -55,6 +60,12 @@ class TitleNavigationButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final contentStyle = textTheme.bodyLarge?.copyWith(
+      fontWeight: FontWeight.normal,
+      color:
+          contentColor ??
+          (isChangeable ? context.secondaryLabel : context.label),
+    );
 
     final layout = CustomMultiChildLayout(
       delegate: _TitleNavigationLayoutDelegate(
@@ -80,12 +91,9 @@ class TitleNavigationButton extends StatelessWidget {
             id: _Slot.content,
             child: Text(
               content!,
-              style: textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.normal,
-                color:
-                    contentColor ??
-                    (isChangeable ? context.secondaryLabel : context.label),
-              ),
+              style: useTabularFigures
+                  ? contentStyle?.tabularFigures
+                  : contentStyle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

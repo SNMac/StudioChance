@@ -914,11 +914,13 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
         TitleNavigationButton(
           title: '요금',
           content: _calculatedPrice.formattedPrice,
+          useTabularFigures: true,
           onPressed: _onPricePressed,
         ),
         TitleTextField(
           title: '추가 요금/할인',
           controller: _adjustmentController,
+          useTabularFigures: true,
           keyboardType: const TextInputType.numberWithOptions(signed: true),
           inputFormatters: [const PriceInputFormatter(allowNegative: true)],
         ),

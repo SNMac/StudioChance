@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation_stats.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
 import 'package:studio_chance/presentation/stats/utils/stats_formatter.dart';
 import 'package:studio_chance/presentation/stats/widgets/rolling_number_text.dart';
 
@@ -26,7 +27,10 @@ class StatsTotalsCard extends StatelessWidget {
     ].map((e) => (title: e.$1, value: e.$2?.primaryText ?? '-')).toList();
 
     final textTheme = Theme.of(context).textTheme;
-    final valueStyle = textTheme.titleSmall!.copyWith(height: 1.2);
+    // RollingNumberText가 그리는 폭과 _fittedFontSize가 재는 폭을 같게 한다
+    final valueStyle = textTheme.titleSmall!
+        .copyWith(height: 1.2)
+        .tabularFigures;
 
     return Container(
       padding: const EdgeInsetsDirectional.symmetric(vertical: 16),

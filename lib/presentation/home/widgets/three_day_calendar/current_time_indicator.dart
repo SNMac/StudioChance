@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
 
 /// 현재 시간의 캡슐 top 위치 계산
 /// 캡슐 중앙 = hourHeight * (hour + minute/60) = 정확한 현재 시간 위치
@@ -79,7 +80,8 @@ class _CurrentTimeCapsuleState extends State<CurrentTimeCapsule> {
         child: Text(
           timeText,
           style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(fontSize: 10, height: 1.0, color: context.white),
+              ?.copyWith(fontSize: 10, height: 1.0, color: context.white)
+              .tabularFigures,
         ),
       ),
     );

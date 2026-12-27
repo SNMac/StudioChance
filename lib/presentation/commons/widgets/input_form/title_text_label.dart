@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
 
 class TitleTextLabel extends StatelessWidget {
   final String title;
@@ -12,6 +13,7 @@ class TitleTextLabel extends StatelessWidget {
 
   /// true면 content가 폭을 넘을 때 말줄임 대신 한 줄을 유지한 채 줄어든다.
   /// 일시·금액처럼 잘리면 정보가 사라지는 고정 형식 값에 쓴다 (#58).
+  /// 위아래 행과 자릿수가 맞도록 고정 폭 숫자를 쓴다.
   /// 점포명처럼 길이가 정해지지 않은 값은 false(말줄임)로 둔다.
   final bool scaleDownToFit;
 
@@ -71,7 +73,7 @@ class TitleTextLabel extends StatelessWidget {
                               child: Text(
                                 content,
                                 maxLines: 1,
-                                style: contentStyle,
+                                style: contentStyle?.tabularFigures,
                               ),
                             )
                           : Text(

@@ -1421,6 +1421,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
         TitleNavigationButton(
           title: '요금',
           content: _calculatedPrice.formattedPrice,
+          useTabularFigures: true,
           onPressed: _onPricePressed,
         ),
         TitleTextLabel(
@@ -1490,11 +1491,13 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
         TitleNavigationButton(
           title: '요금',
           content: _calculatedPrice.formattedPrice,
+          useTabularFigures: true,
           onPressed: _onPricePressed,
         ),
         TitleTextField(
           title: '추가 요금/할인',
           controller: _adjustmentController,
+          useTabularFigures: true,
           focusNode: _adjustmentFocusNode,
           onChanged: (_) => setState(() {}),
           keyboardType: const TextInputType.numberWithOptions(signed: true),

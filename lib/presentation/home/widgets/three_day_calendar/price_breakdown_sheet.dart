@@ -7,6 +7,7 @@ import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_breakdown_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
+import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
 import 'package:studio_chance/presentation/commons/extensions/time_formatter.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar.dart';
@@ -402,10 +403,9 @@ class _ItemRow extends StatelessWidget {
           ),
           Text(
             item.amount.formattedPrice,
-            style: textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.normal,
-              color: context.label,
-            ),
+            style: textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.normal, color: context.label)
+                .tabularFigures,
           ),
         ],
       ),

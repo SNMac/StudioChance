@@ -62,10 +62,10 @@ class StatsPlatformCard extends StatelessWidget {
           '${count.formattedAmount}건',
           style: valueStyle?.copyWith(color: context.secondaryLabel),
         ),
-        // 건수의 오른쪽 끝을 줄마다 맞춘다. 100%는 이보다 넓어 고정 폭으로 두지 않는다
+        // 건수의 오른쪽 끝을 줄마다 맞춘다. 가장 넓은 100%가 들어가는 폭이다
         ConstrainedBox(
           constraints: BoxConstraints(
-            minWidth: MediaQuery.textScalerOf(context).scale(40),
+            minWidth: MediaQuery.textScalerOf(context).scale(44),
           ),
           child: RollingNumberText(
             '${(count / total * 100).round()}%',

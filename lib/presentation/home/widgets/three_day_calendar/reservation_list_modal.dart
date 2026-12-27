@@ -6,6 +6,7 @@ import 'package:studio_chance/domain/entities/reservation_summary.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/store_color_extensions.dart';
+import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
@@ -198,7 +199,8 @@ class _ReservationListModalState extends State<ReservationListModal>
                                       ?.copyWith(
                                         fontWeight: FontWeight.normal,
                                         color: context.secondaryLabel,
-                                      ),
+                                      )
+                                      .tabularFigures,
                                 ),
                                 const SizedBox(width: 12),
                                 // chevron
