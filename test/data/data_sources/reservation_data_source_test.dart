@@ -364,6 +364,27 @@ void main() {
       );
     });
 
+    // 새 버전이 추가한 결제 수단을 이전 버전이 읽는 경우다. json_serializable은 TypeError가 아니라
+    // ArgumentError를 던진다
+    test('모르는 enum 값이 담긴 문서도 파싱 오류로 알린다', () async {
+      final reservation = _testReservation(storeId: storeId);
+      await fakeFirestore
+          .collection('stores')
+          .doc(storeId)
+          .collection('reservations')
+          .doc(reservation.id)
+          .set({...reservation.toJson(), 'paymentMethod': 'ADDED_LATER'});
+
+      await expectLater(
+        dataSource.watchReservationsByDateRange(
+          storeId,
+          DateTime(2026, 6, 1),
+          DateTime(2026, 7, 1),
+        ),
+        emitsError(isA<ReservationDataParsingException>()),
+      );
+    });
+
     test('스트림 에러 전파 시 원본 StackTrace(파싱 실패 지점)가 보존된다', () async {
       // handleFirestoreError가 새 스택트레이스로 throw하지 않고
       // Error.throwWithStackTrace로 원본 StackTrace를 그대로 전달하는지 검증한다.

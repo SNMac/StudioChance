@@ -30,7 +30,7 @@ abstract class FirestoreDataSourceBase {
   /// [e]가 이미 도메인 예외인지 여부 (예: `e is ReservationException`)
   bool isDomainException(Object e);
 
-  /// `TypeError` / `FormatException` 발생 시 반환할 파싱 예외
+  /// 문서를 모델로 바꾸지 못했을 때 반환할 파싱 예외
   Exception buildParsingException(String message);
 
   /// Firebase 에러 코드 → 도메인 예외 매핑
@@ -56,7 +56,8 @@ abstract class FirestoreDataSourceBase {
 
     if (isDomainException(e)) return e as Exception;
 
-    if (e is TypeError || e is FormatException) {
+    // 모르는 enum 값은 ArgumentError로 온다
+    if (e is TypeError || e is FormatException || e is ArgumentError) {
       return buildParsingException('데이터 파싱에 실패했습니다.\n${e.toString()}');
     }
 
