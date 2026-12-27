@@ -76,6 +76,9 @@ abstract interface class ReservationDataSource {
   });
 
   /// 예약 삭제
+  ///
+  /// [storeId] 점포에 예약이 없으면 [ReservationNotFoundException]을 던진다. 이미 지워졌거나 다른
+  /// 점포로 옮겨진 것인데, Firestore는 없는 문서를 지워도 성공으로 처리해 직접 확인한다.
   Future<void> deleteReservation(String storeId, String reservationId);
 
   /// 동일 고객(예약자명 + 연락처)의 해당 점포 예약 수 조회
@@ -331,7 +334,14 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
   Future<void> deleteReservation(String storeId, String reservationId) async {
     try {
       final docRef = _reservationsRef(storeId).doc(reservationId);
-      await writeToServer(_firestore, (tx) => tx.delete(docRef));
+      await _firestore.runTransaction((tx) async {
+        if (!(await tx.get(docRef)).exists) {
+          throw ReservationNotFoundException(
+            message: '삭제할 예약을 찾을 수 없습니다. id: $reservationId',
+          );
+        }
+        tx.delete(docRef);
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e) {
       throw handleFirestoreError(e);
     }

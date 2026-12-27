@@ -26,5 +26,6 @@
 
 - 작성자(`writerId`/`writerRole`)는 옮긴 사람과 새 점포에서의 역할로 바뀐다. 새 점포 멤버가 아니면 `ReservationPermissionDeniedException`
 - 원래 문서가 없고 새 점포에 있으면 이미 옮긴 뒤 다시 시도한 것으로 보고 새 내용만 저장한다
+- 예약을 삭제할 때 그 점포에 예약이 없으면 `ReservationNotFoundException`으로 알린다. 옮겼는데 응답만 받지 못한 상세 모달은 원래 점포에서 지우려 하므로, 알리지 않으면 새 점포에 남은 예약을 지운 것으로 보인다
 - `createdAt`은 원래 값 유지, 요금은 새 점포의 현재 요금표 적용 (D12)
 - 상세 모달은 모달을 연 채 이동할 수 있으므로 삭제·안내문·권한 판단에 `widget.reservation`이 아니라 마지막 저장값(`_saved`)을 쓴다

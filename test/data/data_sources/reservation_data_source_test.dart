@@ -547,6 +547,23 @@ void main() {
           .get();
       expect(doc.exists, false);
     });
+
+    // 알리지 않으면 예약이 다른 점포로 옮겨졌는데도 지운 것처럼 보인다
+    test('그 점포에 예약이 없으면 ReservationNotFoundException을 던진다', () async {
+      final moved = await dataSource.createReservation(
+        _testReservation(storeId: 'other-store'),
+      );
+
+      await expectLater(
+        dataSource.deleteReservation(storeId, moved.id),
+        throwsA(isA<ReservationNotFoundException>()),
+      );
+
+      expect(
+        await dataSource.getReservation('other-store', moved.id),
+        isNotNull,
+      );
+    });
   });
 
   // =========================================================================
