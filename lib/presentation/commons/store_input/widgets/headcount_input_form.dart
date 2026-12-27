@@ -5,6 +5,7 @@ import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/headcount_rule.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_switch_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_text_field.dart';
@@ -144,7 +145,7 @@ class _HeadcountInputFormState extends State<HeadcountInputForm> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 4),
-            Text(
+            AppText(
               _getFooterDescription(),
               style: textTheme.labelMedium?.copyWith(
                 color: context.secondaryLabel,

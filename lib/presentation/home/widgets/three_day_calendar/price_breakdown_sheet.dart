@@ -10,6 +10,7 @@ import 'package:studio_chance/presentation/commons/extensions/price_formatter.da
 import 'package:studio_chance/presentation/commons/extensions/time_formatter.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_text_label.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
 
@@ -158,7 +159,7 @@ class PriceBreakdownSheet extends StatelessWidget {
                       ? [
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 32),
-                            child: Text(
+                            child: AppText(
                               unavailableReason.message,
                               textAlign: TextAlign.center,
                               style: textTheme.bodyLarge?.copyWith(

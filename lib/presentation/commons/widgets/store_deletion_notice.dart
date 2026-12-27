@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 
 /// 삭제 예정 점포 안내 카드 — 남은 기간과 그동안 할 수 없는 일 (ADR-0007).
 /// 점포 상세와 예약 상세 맨 위에 둔다
@@ -41,7 +42,7 @@ class StoreDeletionNotice extends StatelessWidget {
                 color: context.systemRed,
               ),
             ),
-            Text(
+            AppText(
               message,
               style: textTheme.bodyMedium?.copyWith(
                 color: context.secondaryLabel,

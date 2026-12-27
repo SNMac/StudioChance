@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 
 /// [GroupedFormContainer]의 header·footer에 넣는 회색 설명 글.
 ///
@@ -23,7 +24,7 @@ class GroupedFormCaption extends StatelessWidget {
         horizontalPadding,
         _isHeader ? 4 : 0,
       ),
-      child: Text(
+      child: AppText(
         text,
         style: Theme.of(context).textTheme.labelMedium
             ?.copyWith(color: context.secondaryLabel),

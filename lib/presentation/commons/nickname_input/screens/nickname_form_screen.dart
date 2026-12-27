@@ -8,6 +8,7 @@ import 'package:studio_chance/presentation/commons/extensions/context_colors.dar
 import 'package:studio_chance/presentation/commons/nickname_input/controllers/nickname_form_controller.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/body_text_field.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
@@ -109,7 +110,7 @@ class _NicknameFormScreenState extends ConsumerState<NicknameFormScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 4),
-                    Text(
+                    AppText(
                       '$maxNicknameCharCount자 이내 한글·영문·숫자 사용가능\n띄어쓰기, 특수문자 사용 불가',
                       style: textTheme.labelLarge?.copyWith(
                         color: descriptionColor(),

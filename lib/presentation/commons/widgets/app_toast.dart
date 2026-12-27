@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/string_extension.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 
 const Duration _toastDuration = Duration(seconds: 2);
 
@@ -58,7 +60,8 @@ void showAppToast(BuildContext context, String message) {
       horizontalPadding * 2 -
       _toastPadding.horizontal;
   final painter = TextPainter(
-    text: TextSpan(text: message, style: textStyle),
+    // 표시하는 AppText와 같은 글로 재야 폭이 맞는다
+    text: message.toZwjSpan(style: textStyle),
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
     maxLines: 2,
@@ -155,7 +158,7 @@ class _ToastCapsuleState extends State<_ToastCapsule>
         ),
         child: Padding(
           padding: _toastPadding,
-          child: Text(
+          child: AppText(
             widget.message,
             style: widget.style,
             textAlign: TextAlign.center,

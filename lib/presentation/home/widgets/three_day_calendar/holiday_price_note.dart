@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_chance/domain/entities/holiday_calendar.dart';
 import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 import 'package:studio_chance/presentation/providers/holiday_calendar_controller.dart';
 
 /// 예약 모달의 결제 정보 아래에 붙이는 공휴일 안내 문구. 표시할 것이 없으면 null.
@@ -52,7 +53,7 @@ class HolidayPriceNoteText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
+    return AppText(
       note,
       style: Theme.of(context).textTheme.labelMedium
           ?.copyWith(color: context.secondaryLabel),

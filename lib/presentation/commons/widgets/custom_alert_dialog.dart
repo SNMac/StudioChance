@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:studio_chance/presentation/commons/extensions/string_extension.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 
 /// 취소/확인 버튼이 있는 공용 다이얼로그 함수
 ///
@@ -39,18 +40,15 @@ Future<void> showCustomAlertDialog({
       }
 
       return AlertDialog.adaptive(
-        title: Text(title, style: textTheme.titleLarge),
+        title: AppText(title, style: textTheme.titleLarge),
         content: switch ((content, contentSpans)) {
-          (final text?, _) => Text(
-            text.insertZwj(),
-            style: textTheme.labelLarge,
-          ),
+          (final text?, _) => AppText(text, style: textTheme.labelLarge),
           (_, final spans?) => Text.rich(
             TextSpan(
               style: textTheme.labelLarge,
               children: [
                 for (final span in spans)
-                  TextSpan(text: span.text?.insertZwj(), style: span.style),
+                  (span.text ?? '').toZwjSpan(style: span.style),
               ],
             ),
           ),

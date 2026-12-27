@@ -6,6 +6,7 @@ import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/text_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_navigation_button.dart';
@@ -112,7 +113,7 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
                           for (final warning in _accountDeletionWarnings)
                             _BulletText(warning, style: descriptionStyle)
                         else
-                          Text(
+                          AppText(
                             '다른 멤버가 있는 점포의 관리자입니다. 점포마다 관리자를 '
                             '위임하거나 점포를 삭제하면 계정을 삭제할 수 있습니다.',
                             style: descriptionStyle,
@@ -192,7 +193,7 @@ class _BulletText extends StatelessWidget {
     spacing: 6,
     children: [
       Text('•', style: style),
-      Expanded(child: Text(text, style: style)),
+      Expanded(child: AppText(text, style: style)),
     ],
   );
 }

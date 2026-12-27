@@ -212,9 +212,9 @@ void main() {
     await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
 
-    // 실패는 뒤에 깔린 마이페이지가 한 번만 알린다. 본문은 insertZwj()로 글자 사이에
-    // ZWJ가 들어가 정확히 매칭되지 않으므로 제목만 검증한다
+    // 실패는 뒤에 깔린 마이페이지가 한 번만 알린다
     expect(find.text('오류'), findsOneWidget);
+    expect(find.text('잠시 후 다시 시도해 주세요.'), findsOneWidget);
   });
 
   testWidgets('프로필을 탭하면 계정 화면을 연다', (tester) async {
