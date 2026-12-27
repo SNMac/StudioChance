@@ -722,26 +722,13 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
   }
 
   void _onDeletePressed() {
-    showCupertinoDialog(
+    showCustomAlertDialog(
       context: context,
-      builder: (ctx) => CupertinoAlertDialog(
-        title: const Text('예약 삭제'),
-        content: const Text('이 예약을 삭제하시겠습니까?\n삭제된 예약은 복구할 수 없습니다.'),
-        actions: [
-          CupertinoDialogAction(
-            child: const Text('취소'),
-            onPressed: () => Navigator.pop(ctx),
-          ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
-            child: const Text('삭제'),
-            onPressed: () {
-              Navigator.pop(ctx);
-              _delete();
-            },
-          ),
-        ],
-      ),
+      title: '예약 삭제',
+      content: '이 예약을 삭제하시겠습니까?\n삭제된 예약은 복구할 수 없습니다.',
+      confirmText: '삭제',
+      isDestructive: true,
+      onConfirmAfterPop: _delete,
     );
   }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -83,20 +84,33 @@ void main() {
           holidayUseCaseProvider.overrideWithValue(holidayUseCase),
           reservationUseCaseProvider.overrideWithValue(reservationUseCase),
         ],
-        child: MaterialApp(
-          home: Consumer(
-            builder: (context, ref, _) {
-              ref.watch(currentUserProvider);
-              // 홈 화면처럼 모달 뒤에서 계속 듣는다
-              ref.listen(homeReservationActionsControllerProvider, (_, _) {});
-              return TextButton(
-                onPressed: () => open(
-                  context,
-                  ref.read(homeReservationActionsControllerProvider.notifier),
+        // 공용 다이얼로그가 GoRouter로 닫힌다
+        child: MaterialApp.router(
+          routerConfig: GoRouter(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) => Consumer(
+                  builder: (context, ref, _) {
+                    ref.watch(currentUserProvider);
+                    // 홈 화면처럼 모달 뒤에서 계속 듣는다
+                    ref.listen(
+                      homeReservationActionsControllerProvider,
+                      (_, _) {},
+                    );
+                    return TextButton(
+                      onPressed: () => open(
+                        context,
+                        ref.read(
+                          homeReservationActionsControllerProvider.notifier,
+                        ),
+                      ),
+                      child: const Text('열기'),
+                    );
+                  },
                 ),
-                child: const Text('열기'),
-              );
-            },
+              ),
+            ],
           ),
         ),
       ),
