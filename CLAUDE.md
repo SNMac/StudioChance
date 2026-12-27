@@ -232,4 +232,4 @@ GitHub Issues(`SNMac/StudioChance`), `gh` CLI 사용. Linear는 자동 연동되
 
 ### Domain docs
 
-Single-context (루트 `CONTEXT.md` + `docs/adr/`). See `docs/agents/domain.md`.
+Single-context (루트 `GLOSSARY.md` + `docs/adr/`). See `docs/agents/domain.md`.

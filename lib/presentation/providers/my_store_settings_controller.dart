@@ -13,7 +13,7 @@ part 'my_store_settings_controller.g.dart';
 /// 점포 상세 '내 설정'의 점포 별명·점포 색상·점포 메모 저장을 UseCase에 위임한다.
 ///
 /// 모두 멤버마다 따로 두는 값이라 역할과 관계없이 본인이 바꾼다
-/// (CONTEXT.md "점포 별명"·"점포 색상"·"점포 메모").
+/// (GLOSSARY.md "점포 별명"·"점포 색상"·"점포 메모").
 @riverpod
 class MyStoreSettingsController extends _$MyStoreSettingsController {
   final _logger = Logger();

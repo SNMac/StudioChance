@@ -11,7 +11,7 @@ part of 'my_store_settings_controller.dart';
 /// 점포 상세 '내 설정'의 점포 별명·점포 색상·점포 메모 저장을 UseCase에 위임한다.
 ///
 /// 모두 멤버마다 따로 두는 값이라 역할과 관계없이 본인이 바꾼다
-/// (CONTEXT.md "점포 별명"·"점포 색상"·"점포 메모").
+/// (GLOSSARY.md "점포 별명"·"점포 색상"·"점포 메모").
 
 @ProviderFor(MyStoreSettingsController)
 final myStoreSettingsControllerProvider = MyStoreSettingsControllerProvider._();
@@ -19,13 +19,13 @@ final myStoreSettingsControllerProvider = MyStoreSettingsControllerProvider._();
 /// 점포 상세 '내 설정'의 점포 별명·점포 색상·점포 메모 저장을 UseCase에 위임한다.
 ///
 /// 모두 멤버마다 따로 두는 값이라 역할과 관계없이 본인이 바꾼다
-/// (CONTEXT.md "점포 별명"·"점포 색상"·"점포 메모").
+/// (GLOSSARY.md "점포 별명"·"점포 색상"·"점포 메모").
 final class MyStoreSettingsControllerProvider
     extends $AsyncNotifierProvider<MyStoreSettingsController, void> {
   /// 점포 상세 '내 설정'의 점포 별명·점포 색상·점포 메모 저장을 UseCase에 위임한다.
   ///
   /// 모두 멤버마다 따로 두는 값이라 역할과 관계없이 본인이 바꾼다
-  /// (CONTEXT.md "점포 별명"·"점포 색상"·"점포 메모").
+  /// (GLOSSARY.md "점포 별명"·"점포 색상"·"점포 메모").
   MyStoreSettingsControllerProvider._()
     : super(
         from: null,
@@ -51,7 +51,7 @@ String _$myStoreSettingsControllerHash() =>
 /// 점포 상세 '내 설정'의 점포 별명·점포 색상·점포 메모 저장을 UseCase에 위임한다.
 ///
 /// 모두 멤버마다 따로 두는 값이라 역할과 관계없이 본인이 바꾼다
-/// (CONTEXT.md "점포 별명"·"점포 색상"·"점포 메모").
+/// (GLOSSARY.md "점포 별명"·"점포 색상"·"점포 메모").
 
 abstract class _$MyStoreSettingsController extends $AsyncNotifier<void> {
   FutureOr<void> build();

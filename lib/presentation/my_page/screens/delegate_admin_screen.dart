@@ -18,7 +18,7 @@ import 'package:studio_chance/presentation/providers/store_detail_provider.dart'
 import 'package:studio_chance/presentation/providers/store_membership_controller.dart';
 
 /// 관리자 위임 대상 선택. 대상(스태프·뷰어)을 고르면 위임 후 내 역할을 묻고,
-/// 확인을 받은 뒤 위임한다. 대상자의 수락 없이 바로 적용된다 (CONTEXT.md "관리자 위임").
+/// 확인을 받은 뒤 위임한다. 대상자의 수락 없이 바로 적용된다 (GLOSSARY.md "관리자 위임").
 ///
 /// 위임에 성공하면 점포 상세로 돌아가고, 상세 화면은 내 새 역할 기준으로 다시 그려진다.
 class DelegateAdminScreen extends ConsumerWidget {

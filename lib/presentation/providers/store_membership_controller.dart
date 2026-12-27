@@ -86,7 +86,7 @@ class StoreMembershipController extends _$StoreMembershipController {
     );
   }
 
-  /// 점포 삭제 — 삭제 예정 점포가 되어 7일 안에 복구할 수 있다 (CONTEXT.md "점포 삭제")
+  /// 점포 삭제 — 삭제 예정 점포가 되어 7일 안에 복구할 수 있다 (GLOSSARY.md "점포 삭제")
   Future<bool> deleteStore(String storeId) {
     return _run(
       '점포 삭제',
@@ -105,7 +105,7 @@ class StoreMembershipController extends _$StoreMembershipController {
     );
   }
 
-  /// 영구 삭제 — 되돌릴 수 없다 (CONTEXT.md "영구 삭제")
+  /// 영구 삭제 — 되돌릴 수 없다 (GLOSSARY.md "영구 삭제")
   Future<bool> permanentlyDeleteStore(String storeId) {
     return _run(
       '영구 삭제',
