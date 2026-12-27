@@ -1,10 +1,12 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:studio_chance/constants/app_constants.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
+import 'package:studio_chance/presentation/commons/status_bar_style.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 import 'package:studio_chance/presentation/providers/consent_sync_controller.dart';
 import 'package:studio_chance/presentation/providers/notification_controller.dart';
@@ -102,12 +104,16 @@ class MyApp extends ConsumerWidget {
         //
         // ToastHost: 토스트(showAppToast)가 바텀시트·다이얼로그를 포함한 모든 화면 위에 뜨도록
         // Navigator를 바깥 Scaffold로 감싼다
-        builder: (context, child) {
-          return MediaQuery.withClampedTextScaling(
+        //
+        // AnnotatedRegion: 앱바가 없는 화면도 상태 표시줄 글자색이 테마를 따르게 한다. 없으면 앞
+        // 화면(스플래시)의 색이 남는다. 앱바처럼 안쪽에서 정한 값이 우선한다
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: statusBarStyleOn(Theme.of(context).brightness),
+          child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: maxTextScaleFactor,
             child: ToastHost(child: child!),
-          );
-        },
+          ),
+        ),
 
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: const [Locale('ko', 'KR')],

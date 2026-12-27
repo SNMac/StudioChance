@@ -71,7 +71,11 @@ class SignInScreen extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: 16,
               children: [
-                const SizedBox(width: 180, height: 180, child: Placeholder()),
+                SvgPicture.asset(
+                  'assets/images/logos/app_icon.svg',
+                  width: 120,
+                  height: 120,
+                ),
                 Text(
                   appName,
                   textAlign: TextAlign.center,

@@ -1,5 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+/// 앱 아이콘과 스플래시의 배경색.
+/// Android `colors.xml`의 `app_icon_background`, iOS `LaunchScreen.storyboard`와
+/// `AppIcon*.icon`, 로그인 화면의 `app_icon.svg`에도 같은 값이 있다
+const Color appIconBackgroundColor = Color(0xFF2B3139);
+
 // ── 모달 ─────────────────────────────────────────────────────────────────────
 const Color modalGrabberColor = Color(0xFFB5B5BB);
 const Color modalGrabberDarkColor = Color(0xFF585858);

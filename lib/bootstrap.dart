@@ -14,6 +14,7 @@ import 'package:studio_chance/common/utils/crash_context.dart';
 import 'package:studio_chance/common/utils/font_licenses.dart';
 import 'package:studio_chance/domain/use_cases/auth_use_case_provider.dart';
 import 'package:studio_chance/my_app.dart';
+import 'package:studio_chance/presentation/commons/status_bar_style.dart';
 
 /// dev·prod가 함께 거치는 앱 시작 순서
 ///
@@ -24,6 +25,10 @@ Future<void> bootstrap({
   required Future<void> Function() configureFlavor,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 첫 프레임 전까지 iOS 실행 화면이 남아 있다. 그동안 상태 표시줄 글자가 기본값인 검정으로
+  // 바뀌면 남색 배경에서 보이지 않는다
+  SystemChrome.setSystemUIOverlayStyle(statusBarStyleOn(Brightness.dark));
 
   await Firebase.initializeApp(options: firebaseOptions);
   _reportUncaughtErrorsToCrashlytics();
