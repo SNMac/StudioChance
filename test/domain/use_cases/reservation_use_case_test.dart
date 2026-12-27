@@ -546,7 +546,8 @@ void main() {
         reservation: fakeReservation.copyWith(spaceOptionId: 'space-a'),
       );
 
-      expectRight(result);
+      // 화면이 보여줄 금액이므로 저장한 예약을 그대로 돌려준다
+      expect(expectRight(result), capturedUpdate);
       verify(() => mockStoreRepo.getStore(fakeStoreSummary.id)).called(1);
       expect(capturedUpdate?.calculatedPrice, 24000);
       expect(capturedUpdate?.totalPrice, 19000);
@@ -822,7 +823,7 @@ void main() {
         reservation: stored.copyWith(storeSummary: storeB),
       );
 
-      expectRight(result);
+      expect(expectRight(result), capturedMove);
       verify(
         () => mockReservationRepo.moveReservation(
           original: stored,

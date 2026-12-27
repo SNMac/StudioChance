@@ -198,13 +198,13 @@ void main() {
               initialSpaceOptions: fakeStore.spaceOptions,
               onSaved:
                   (
-                    _, {
+                    updated, {
                     required original,
                     required applyCurrentPrice,
                     required allowOverlap,
                   }) async {
                     actionCount++;
-                    return true;
+                    return updated;
                   },
               onDeleted: (_) async => true,
             ),

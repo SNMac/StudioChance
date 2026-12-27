@@ -7,12 +7,17 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:studio_chance/common/enums/weekday.dart';
 import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
+import 'package:studio_chance/domain/entities/day_group.dart';
+import 'package:studio_chance/domain/entities/headcount_rule.dart';
 import 'package:studio_chance/domain/entities/holiday_calendar.dart';
+import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/reservation_ocr_result.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/store_summary.dart';
+import 'package:studio_chance/domain/entities/time_slot.dart';
 import 'package:studio_chance/domain/use_cases/holiday_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/reservation_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
@@ -43,12 +48,16 @@ void main() {
   /// 있으면 이것이 끝날 때까지 겹치는 예약을 확인한다
   Completer<void>? checkingOverlap;
 
+  /// 있으면 화면이 보낸 예약 대신 이것을 저장한다 — 저장할 때 요금을 다시 계산한 것
+  Reservation Function(Reservation sent)? savedAs;
+
   /// 점포마다 공간 목록을 받는 요청. 요청할 때마다 하나씩 늘어난다
   late Map<String, List<Completer<List<SpaceOption>?>>> spaceRequests;
 
   setUp(() {
     overlap = null;
     checkingOverlap = null;
+    savedAs = null;
     spaceRequests = {};
   });
 
@@ -112,7 +121,10 @@ void main() {
         applyCurrentPrice: any(named: 'applyCurrentPrice'),
         allowOverlap: any(named: 'allowOverlap'),
       ),
-    ).thenAnswer((invocation) => save<void>(invocation, null));
+    ).thenAnswer((invocation) {
+      final sent = invocation.namedArguments[#reservation] as Reservation;
+      return save(invocation, savedAs?.call(sent) ?? sent);
+    });
     when(
       () => reservationUseCase.deleteReservation(
         storeId: any(named: 'storeId'),
@@ -728,6 +740,122 @@ void main() {
               ),
             ).captured.single
             as Reservation;
+
+    group('요금', () {
+      /// 금요일 요금이 시간당 [price]원인 공간. fakeReservation은 금요일 2시간, 할인 5,000원이다
+      SpaceOption hourlySpace(int price) => SpaceOption(
+        id: '1홀',
+        name: '1홀',
+        priceSetting: PriceSetting(
+          dayGroups: [
+            DayGroup(
+              days: [Weekday.friday],
+              headcountRule: const HeadcountRule(
+                headcountBase: 10,
+                headcountExtraPrice: 0,
+                isHeadcountHourly: false,
+                isHeadcountPerPerson: false,
+              ),
+              timeSlots: [
+                TimeSlot(
+                  isAllDay: false,
+                  startTime: 0,
+                  endTime: 1440,
+                  price: price,
+                  isHourly: true,
+                  isPerPerson: false,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+
+      // 입금 안내문과 통계는 저장된 금액을 쓴다
+      testWidgets('볼 때는 다시 계산하지 않고 저장된 금액을 보여주고, 편집하면 다시 계산한다', (tester) async {
+        // 요금표가 저장되지 않은 예약이라 편집하면 현재 요금으로 계산한다
+        await openWithSpaces(tester, initialSpaceOptions: [hourlySpace(10000)]);
+        expect(find.text('45,000원'), findsOneWidget);
+
+        await edit(tester);
+        expect(find.text('15,000원'), findsOneWidget);
+
+        await tester.tap(find.text('취소'));
+        await tester.pumpAndSettle();
+        expect(find.text('45,000원'), findsOneWidget);
+      });
+
+      testWidgets('저장된 금액의 계산 내역을 보여줄 수 없으면 현재 요금의 내역 대신 이유를 보여준다', (
+        tester,
+      ) async {
+        await openWithSpaces(tester, initialSpaceOptions: [hourlySpace(10000)]);
+
+        await tester.tap(find.text('요금'));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('계산 내역이 남아 있지 않아'), findsOneWidget);
+        expect(find.text('20,000원'), findsNothing);
+      });
+
+      testWidgets('저장된 요금표가 있으면 볼 때 그 요금표의 계산 내역을 보여준다', (tester) async {
+        await openWithSpaces(
+          tester,
+          reservation: fakeReservation.copyWith(
+            spaceOptionId: '1홀',
+            priceSetting: hourlySpace(25000).priceSetting,
+          ),
+          initialSpaceOptions: [hourlySpace(10000)],
+        );
+
+        await tester.tap(find.text('요금'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('예약 당시 요금 기준'), findsOneWidget);
+      });
+
+      testWidgets('창을 연 뒤 점포 요금이 바뀌었으면, 저장한 뒤 실제로 저장된 금액을 보여주고 공간 목록을 다시 받는다', (
+        tester,
+      ) async {
+        savedAs = (sent) => sent.copyWith(
+          priceSetting: hourlySpace(30000).priceSetting,
+          calculatedPrice: 60000,
+          totalPrice: 55000,
+        );
+        await openWithSpaces(tester, initialSpaceOptions: [hourlySpace(10000)]);
+        await edit(tester);
+        result.complete(true);
+        await tester.tap(find.text('완료'));
+        await tester.pumpAndSettle();
+        expect(find.text('55,000원'), findsOneWidget);
+
+        spaceRequests[fakeStoreSummary.id]!.single.complete([
+          hourlySpace(30000),
+        ]);
+        await tester.pumpAndSettle();
+        await edit(tester);
+
+        expect(find.text('55,000원'), findsOneWidget);
+        expect(find.textContaining('현재 요금 적용'), findsNothing);
+      });
+
+      testWidgets('저장된 요금표를 유지한 저장이면 공간 목록을 다시 받지 않는다', (tester) async {
+        await openWithSpaces(
+          tester,
+          reservation: fakeReservation.copyWith(
+            spaceOptionId: '1홀',
+            priceSetting: hourlySpace(25000).priceSetting,
+          ),
+          initialSpaceOptions: [hourlySpace(10000)],
+        );
+        await edit(tester);
+        result.complete(true);
+        await tester.tap(find.text('완료'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('45,000원'), findsOneWidget);
+        expect(spaceRequests, isEmpty);
+      });
+    });
 
     testWidgets('공간 목록을 받지 못하면 저장할 수 없고, 다시 불러와 저장할 수 있다', (tester) async {
       await openWithSpaces(tester);

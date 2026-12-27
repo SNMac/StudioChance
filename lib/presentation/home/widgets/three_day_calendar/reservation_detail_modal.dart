@@ -60,9 +60,10 @@ import 'package:studio_chance/presentation/providers/reservation_ocr_controller.
 /// 점포가 다르면 예약을 옮긴다.
 /// [applyCurrentPrice]가 true면 사용자가 '현재 요금 적용'을 눌렀다는 뜻이다.
 /// [allowOverlap]이 true면 사용자가 시간이 겹치는 예약이 있어도 저장하기로 했다는 뜻이다.
-/// 저장에 성공했는지를 돌려준다. 실패를 사용자에게 알리는 것은 호출한 쪽이 한다. 겹치는 예약이
-/// 있다는 것만 모달이 직접 묻는다.
-typedef ReservationSavedCallback = Future<bool> Function(
+/// 실제로 저장한 예약을 돌려주고, 저장하지 못했으면 null을 돌려준다. 요금은 저장할 때 다시
+/// 계산하므로 [updated]와 다를 수 있다. 실패를 사용자에게 알리는 것은 호출한 쪽이 한다. 겹치는
+/// 예약이 있다는 것만 모달이 직접 묻는다.
+typedef ReservationSavedCallback = Future<Reservation?> Function(
   Reservation updated, {
   required Reservation original,
   required bool applyCurrentPrice,
@@ -71,7 +72,8 @@ typedef ReservationSavedCallback = Future<bool> Function(
 
 /// 예약 확인 모달 (읽기 전용 ↔ 편집 모드 인라인 전환).
 ///
-/// - 읽기 전용: 모든 필드 표시 전용, AppBar에 '편집' 버튼
+/// - 읽기 전용: 모든 필드 표시 전용, AppBar에 '편집' 버튼. 요금은 다시 계산하지 않고 저장된
+///   금액을 보여준다 — 입금 안내문·통계와 같아야 한다
 /// - 편집 모드: 필드 편집 가능, '완료' 탭 시 [onSaved]가 성공하면 읽기 전용 복귀
 class ReservationDetailModal extends ConsumerStatefulWidget {
   const ReservationDetailModal({
@@ -159,6 +161,8 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
   /// 공간 목록을 받지 못했는지 — 받는 중에도 [_spaceOptions]가 null이라 따로 기억한다
   bool _spaceOptionsLoadFailed = false;
   String? _spaceOptionId;
+
+  /// 편집 중인 값으로 계산한 요금. 읽기 전용 화면은 이 값이 아니라 [_saved]의 요금을 보여준다
   int _calculatedPrice = 0;
 
   /// 마지막으로 저장된 예약. 저장된 요금표 판단, 편집 취소 시 복원, 다른 멤버가 먼저 고쳤는지
@@ -557,7 +561,23 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     _recalculatePrice();
   }
 
-  /// 요금 계산 내역 시트 — 화면 가격과 같은 요금표·공휴일 판정으로 내역을 만든다
+  /// 읽기 전용 화면의 요금 계산 내역 시트 — 저장된 요금의 내역
+  void _onSavedPricePressed() {
+    showPriceBreakdownSheet(
+      context,
+      breakdown: _saved.savedPriceBreakdown,
+      basis: PriceBreakdownBasis.saved,
+      unavailableReason: PriceBreakdownUnavailableReason.notReproducible,
+      calculatedPrice: _saved.calculatedPrice,
+      adjustment: _saved.priceAdjustment,
+      holidayNamesOf: _currentHolidays.namesOn,
+      onOpenPriceSetting: canEditStore(_saved.storeSummary.id)
+          ? _openPriceSetting
+          : null,
+    );
+  }
+
+  /// 편집 화면의 요금 계산 내역 시트 — 화면 가격과 같은 요금표·공휴일 판정으로 내역을 만든다
   void _onPricePressed() {
     final spaces = _spaceOptions;
     showPriceBreakdownSheet(
@@ -729,32 +749,39 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       spaceOptionId: _spaceOptionId,
       priceSetting: _effectivePriceSetting ?? _saved.priceSetting,
     );
-    final succeeded = await saveConfirmingOverlap(
-      context,
-      ref,
-      ({required allowOverlap}) => widget.onSaved(
+    final usedCurrentPrice = !_usesSavedPriceSetting;
+    Reservation? result;
+    await saveConfirmingOverlap(context, ref, ({required allowOverlap}) async {
+      result = await widget.onSaved(
         updated,
         original: _saved,
         applyCurrentPrice: _applyCurrentPrice,
         allowOverlap: allowOverlap,
-      ),
-    );
+      );
+      return result != null;
+    });
     // 오프라인 등으로 실패하면 고친 내용을 잃지 않도록 편집 모드에 머문다
-    if (!succeeded || !mounted) return;
+    final saved = result;
+    if (saved == null || !mounted) return;
 
     // 방문 횟수는 저장이 끝난 뒤 다시 센다 — 점포를 옮긴 경우 저장 전에는 새 점포에 문서가 없어 0이 된다
     _loadReservationCount(
-      customerName: updated.customerName,
-      customerPhone: updated.customerPhone,
+      customerName: saved.customerName,
+      customerPhone: saved.customerPhone,
     );
-    _saved = updated;
+    _saved = saved;
     _applyCurrentPrice = false;
     _syncScrollPosition(toEdit: false);
     setState(() {
+      _calculatedPrice = saved.calculatedPrice;
       _isEditing = false;
       _isStartPickerOpen = false;
       _isEndPickerOpen = false;
     });
+    // 창을 연 뒤 점포 요금이 바뀌었다. 그대로 두면 다시 편집할 때 옛 요금을 현재 요금으로 제안한다
+    if (usedCurrentPrice && saved.priceSetting != _currentPriceSetting) {
+      _reloadSpaceOptions();
+    }
   }
 
   void _onDeletePressed() {
@@ -1425,7 +1452,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
 
   // ── 섹션 4: 결제 정보 ────────────────────────────────────────────────────
 
-  /// 결제 정보 footer의 공휴일 안내. 표시할 것이 없으면 null.
+  /// 편집 화면 결제 정보 footer의 공휴일 안내. 표시할 것이 없으면 null.
   Widget? get _holidayPriceNoteText {
     final note = holidayPriceNote(
       priceSetting: _effectivePriceSetting,
@@ -1439,13 +1466,23 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     return note == null ? null : HolidayPriceNoteText(note);
   }
 
+  /// 읽기 전용 화면 결제 정보 footer의 공휴일 안내 — 저장된 요금에 대한 것만 알린다
+  Widget? get _savedHolidayPriceNoteText {
+    final holidays = ref.watch(holidayCalendarControllerProvider);
+    final note = holidayPriceNote(
+      priceSetting: _saved.priceSetting,
+      start: _saved.startTime,
+      end: _saved.endTime,
+      isAllDay: _saved.isAllDay,
+      isHoliday: _saved.holidayCheckerFor(_saved, holidays.calendar),
+      holidays: holidays,
+      snapshotKeys: _saved.holidaySnapshotKeysFor(_saved),
+    );
+    return note == null ? null : HolidayPriceNoteText(note);
+  }
+
   Widget _buildSection4ReadOnly() {
-    final adjustment =
-        int.tryParse(
-          _adjustmentController.text.replaceAll(',', '').replaceAll('원', ''),
-        ) ??
-        0;
-    final holidayNoteText = _holidayPriceNoteText;
+    final holidayNoteText = _savedHolidayPriceNoteText;
     return GroupedFormContainer(
       footer: holidayNoteText == null
           ? null
@@ -1461,18 +1498,18 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
         TitleTextLabel(title: '결제 방식', content: _paymentMethod.displayName),
         TitleNavigationButton(
           title: '요금',
-          content: _calculatedPrice.formattedPrice,
+          content: _saved.calculatedPrice.formattedPrice,
           useTabularFigures: true,
-          onPressed: _onPricePressed,
+          onPressed: _onSavedPricePressed,
         ),
         TitleTextLabel(
           title: '추가 요금/할인',
-          content: adjustment.formattedPrice,
+          content: _saved.priceAdjustment.formattedPrice,
           scaleDownToFit: true,
         ),
         TitleTextLabel(
           title: '최종 요금',
-          content: (_calculatedPrice + adjustment).formattedPrice,
+          content: _saved.totalPrice.formattedPrice,
           scaleDownToFit: true,
         ),
       ],

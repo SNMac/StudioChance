@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'package:studio_chance/domain/entities/holiday_calendar.dart';
+import 'package:studio_chance/domain/entities/price_breakdown.dart';
 import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
@@ -101,6 +102,21 @@ extension ReservationPriceSnapshot on Reservation {
   /// [isHoliday]로 판정했을 때 이 예약의 공휴일 스냅샷 — 공휴일인 날짜 키만 담는다.
   List<String> holidayDatesWith(bool Function(DateTime date) isHoliday) {
     return pricedDates.where(isHoliday).map(holidayDateKey).toList();
+  }
+
+  /// 저장된 요금([calculatedPrice])의 계산 내역. 저장된 요금과 합계가 같을 때만 돌려준다.
+  ///
+  /// 요금표 스냅샷이 없는 예약이거나, 저장한 뒤 요금 계산 방식이 바뀌어 같은 요금표로도 다른
+  /// 금액이 나오면 null이다. 저장된 요금과 다른 내역을 보여주지 않기 위함이다.
+  PriceBreakdown? get savedPriceBreakdown {
+    final breakdown = priceSetting?.breakdownPrice(
+      start: startTime,
+      end: endTime,
+      headCount: headCount,
+      isAllDay: isAllDay,
+      isHoliday: holidayCheckerFor(this, const HolidayCalendar()),
+    );
+    return breakdown?.total == calculatedPrice ? breakdown : null;
   }
 
   /// [edited]로 수정할 때 공휴일 스냅샷을 따르는 날짜 중 [current]와 판정이 다른 날짜가

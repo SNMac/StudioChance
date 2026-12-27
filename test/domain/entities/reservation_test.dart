@@ -1,10 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studio_chance/common/enums/reservation_status.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
+import 'package:studio_chance/common/enums/weekday.dart';
+import 'package:studio_chance/domain/entities/day_group.dart';
+import 'package:studio_chance/domain/entities/headcount_rule.dart';
 import 'package:studio_chance/domain/entities/holiday_calendar.dart';
 import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
+import 'package:studio_chance/domain/entities/time_slot.dart';
 
 import '../../helpers/fake_entities.dart';
 
@@ -243,6 +247,57 @@ void main() {
       final noSnapshot = saved.copyWith(holidayDates: null);
 
       expect(noSnapshot.holidaySnapshotKeysFor(noSnapshot), isEmpty);
+    });
+  });
+
+  group('savedPriceBreakdown', () {
+    DayGroup group(Weekday day, int hourlyPrice) => DayGroup(
+      days: [day],
+      headcountRule: const HeadcountRule(
+        headcountBase: 10,
+        headcountExtraPrice: 0,
+        isHeadcountHourly: false,
+        isHeadcountPerPerson: false,
+      ),
+      timeSlots: [
+        TimeSlot(
+          isAllDay: false,
+          startTime: 0,
+          endTime: 1440,
+          price: hourlyPrice,
+          isHourly: true,
+          isPerPerson: false,
+        ),
+      ],
+    );
+    // 2026-05-01(금) 10~12시 예약. 평일이면 20,000원, 공휴일이면 100,000원
+    final saved = fakeReservation.copyWith(
+      calculatedPrice: 20000,
+      priceSetting: PriceSetting(
+        dayGroups: [
+          group(Weekday.friday, 10000),
+          group(Weekday.holiday, 50000),
+        ],
+      ),
+      holidayDates: [],
+    );
+
+    test('저장된 요금표와 공휴일 판정으로 저장된 요금의 내역을 만든다', () {
+      final onHoliday = saved.copyWith(
+        calculatedPrice: 100000,
+        holidayDates: ['2026-05-01'],
+      );
+
+      expect(saved.savedPriceBreakdown?.total, 20000);
+      expect(onHoliday.savedPriceBreakdown?.total, 100000);
+    });
+
+    test('저장된 요금표가 없으면 null', () {
+      expect(saved.copyWith(priceSetting: null).savedPriceBreakdown, isNull);
+    });
+
+    test('다시 계산한 합계가 저장된 요금과 다르면 null', () {
+      expect(saved.copyWith(calculatedPrice: 0).savedPriceBreakdown, isNull);
     });
   });
 

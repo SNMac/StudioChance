@@ -31,7 +31,10 @@ enum PriceBreakdownUnavailableReason {
   noSpacePrice('점포에 등록된 공간 요금이 없어\n계산 내역을 표시할 수 없습니다'),
 
   /// 공간 목록을 아직 불러오지 못했거나 실패했다
-  notLoaded('요금 정보를 불러오지 못해\n계산 내역을 표시할 수 없습니다');
+  notLoaded('요금 정보를 불러오지 못해\n계산 내역을 표시할 수 없습니다'),
+
+  /// 저장된 요금을 지금은 같은 금액으로 다시 계산할 수 없다 (`Reservation.savedPriceBreakdown`)
+  notReproducible('예약 당시의 계산 내역이 남아 있지 않아\n표시할 수 없습니다');
 
   const PriceBreakdownUnavailableReason(this.message);
 

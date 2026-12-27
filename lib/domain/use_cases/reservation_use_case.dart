@@ -81,7 +81,10 @@ abstract interface class ReservationUseCase {
   ///
   /// 시간·점포·공간을 바꾸거나 취소한 예약을 되살리면 [createReservation]처럼 겹치는 예약을
   /// 확인한다. 이동할 때는 새 점포의 예약과 비교한다.
-  Future<Either<Exception, void>> updateReservation({
+  ///
+  /// 가격과 작성자를 여기서 정하므로 실제로 저장한 예약을 돌려준다. 화면은 자기가 보낸 값이
+  /// 아니라 이 예약을 보여준다.
+  Future<Either<Exception, Reservation>> updateReservation({
     required Reservation original,
     required Reservation reservation,
     bool applyCurrentPrice = false,
@@ -224,7 +227,7 @@ class ReservationUseCaseImpl implements ReservationUseCase {
   }
 
   @override
-  Future<Either<Exception, void>> updateReservation({
+  Future<Either<Exception, Reservation>> updateReservation({
     required Reservation original,
     required Reservation reservation,
     bool applyCurrentPrice = false,
@@ -237,7 +240,7 @@ class ReservationUseCaseImpl implements ReservationUseCase {
       // 이동하면 작성자는 옮긴 사람과 새 점포에서의 역할로 바뀐다
       final roleInTarget = currentUser.roleIn(reservation.storeSummary.id);
       if (isMoving && roleInTarget == null) {
-        return TaskEither<Exception, void>.left(
+        return TaskEither<Exception, Reservation>.left(
           ReservationPermissionDeniedException(
             message:
                 '이동할 점포의 멤버가 아닙니다. storeId: ${reservation.storeSummary.id}',
@@ -288,25 +291,28 @@ class ReservationUseCaseImpl implements ReservationUseCase {
               allowOverlap: allowOverlap,
             ).map((_) => priced),
           )
-          .flatMap(
+          .map(
             (priced) => isMoving
-                ? TaskEither(
-                    () => _reservationRepository.moveReservation(
-                      original: original,
-                      reservation: priced.copyWith(
-                        writer: StoreMemberInfo(
-                          user: currentUser,
-                          role: roleInTarget!,
-                        ),
-                      ),
+                ? priced.copyWith(
+                    writer: StoreMemberInfo(
+                      user: currentUser,
+                      role: roleInTarget!,
                     ),
                   )
-                : TaskEither(
-                    () => _reservationRepository.updateReservation(
+                : priced,
+          )
+          .flatMap(
+            (saving) => TaskEither(
+              () => isMoving
+                  ? _reservationRepository.moveReservation(
                       original: original,
-                      reservation: priced,
+                      reservation: saving,
+                    )
+                  : _reservationRepository.updateReservation(
+                      original: original,
+                      reservation: saving,
                     ),
-                  ),
+            ).map((_) => saving),
           );
     }).run();
   }
