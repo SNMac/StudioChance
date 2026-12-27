@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 // ── 강조색 ───────────────────────────────────────────────────────────────────
 // 화면에서는 이 상수 대신 `Theme.of(context).colorScheme`의 primary·onPrimary를 쓴다.
@@ -16,6 +16,17 @@ const Color accentContainerDarkColor = Color(0x2627B8FE);
 /// Android `colors.xml`의 `app_icon_background`, iOS `LaunchScreen.storyboard`와
 /// `AppIcon*.icon`, 로그인 화면의 `app_icon.svg`에도 같은 값이 있다
 const Color appIconBackgroundColor = Color(0xFF2B3139);
+
+// ── 예약 플랫폼 ──────────────────────────────────────────────────────────────
+// 각 서비스의 로고에 맞춘 색
+const CupertinoDynamicColor naverColor = CupertinoDynamicColor.withBrightness(
+  color: Color(0xFF03A94D),
+  darkColor: Color(0xFF05AC4F),
+);
+
+/// 로고의 보라는 [yanoljaColor]와 구분되지 않아 함께 쓰인 노랑을 쓴다
+const Color spaceCloudColor = Color(0xFFFFC700);
+const Color yanoljaColor = Color(0xFF4154FF);
 
 // ── 모달 ─────────────────────────────────────────────────────────────────────
 const Color modalGrabberColor = Color(0xFFB5B5BB);

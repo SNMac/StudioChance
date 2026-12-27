@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_chance/common/enums/reservation_platform.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation_stats.dart';
+import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_caption.dart';
@@ -12,12 +13,6 @@ import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_fo
 import 'package:studio_chance/presentation/stats/widgets/rolling_number_text.dart';
 import 'package:studio_chance/presentation/stats/widgets/stats_motion.dart';
 import 'package:studio_chance/presentation/stats/widgets/stats_row.dart';
-
-/// iOS의 현재 systemTeal. `CupertinoColors.systemTeal`은 iOS 14 이전 색이라 디자인과 다르다
-const _teal = CupertinoDynamicColor.withBrightness(
-  color: Color(0xFF30B0C7),
-  darkColor: Color(0xFF40C8E0),
-);
 
 /// 비율 막대 전체의 flex. 비율을 이만큼 잘게 나눠 정수로 바꾼다
 const int _ratioBarFlex = 10000;
@@ -135,19 +130,10 @@ class StatsPlatformCard extends StatelessWidget {
   }
 
   Color _colorOf(BuildContext context, ReservationPlatform platform) =>
-      switch (platform) {
-        ReservationPlatform.naver => context.systemBlue,
-        ReservationPlatform.spaceCloud => CupertinoDynamicColor.resolve(
-          CupertinoColors.systemPink,
-          context,
-        ),
-        ReservationPlatform.yanolja => CupertinoDynamicColor.resolve(
-          _teal,
-          context,
-        ),
-        ReservationPlatform.other => CupertinoDynamicColor.resolve(
-          CupertinoColors.systemGrey,
-          context,
-        ),
-      };
+      CupertinoDynamicColor.resolve(switch (platform) {
+        ReservationPlatform.naver => naverColor,
+        ReservationPlatform.spaceCloud => spaceCloudColor,
+        ReservationPlatform.yanolja => yanoljaColor,
+        ReservationPlatform.other => CupertinoColors.systemGrey,
+      }, context);
 }
