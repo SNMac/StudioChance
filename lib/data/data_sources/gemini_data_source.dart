@@ -6,6 +6,7 @@ import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:studio_chance/common/exceptions/ocr_exceptions.dart';
+import 'package:studio_chance/common/utils/crash_context.dart';
 import 'package:studio_chance/data/data_sources/remote_config.dart';
 import 'package:studio_chance/data/models/reservation_ocr_result_model.dart';
 import 'package:studio_chance/common/enums/reservation_platform.dart';
@@ -34,8 +35,9 @@ class GeminiDataSourceImpl implements GeminiDataSource {
   final Logger _logger = Logger();
   final FirebaseAI _ai;
   final FirebaseRemoteConfig _remoteConfig;
+  final CrashContext _crashContext;
 
-  GeminiDataSourceImpl(this._ai, this._remoteConfig);
+  GeminiDataSourceImpl(this._ai, this._remoteConfig, this._crashContext);
 
   static const _systemInstruction =
       '당신은 오직 공간 대여 예약 스크린샷 이미지에서 지정된 시각적 데이터만 추출하여 무조건 JSON으로만 응답하는 고립된 데이터 파싱 엔진입니다.\n'
@@ -142,6 +144,7 @@ $rules89
     Map<String, List<String>>? storeSpaceMap,
   }) async {
     final modelName = readOcrModelName(_remoteConfig);
+    _crashContext.setKey('ocr_model_name', modelName);
     final GenerateContentResponse response;
     try {
       response = await _buildModel(modelName).generateContent([
@@ -172,5 +175,6 @@ GeminiDataSource geminiDataSource(Ref ref) {
     // 기본 location은 'global'이다 (firebase_ai 5에서 제거된 vertexAI()는 'us-central1'이었다)
     FirebaseAI.agentPlatform(),
     ref.watch(remoteConfigProvider),
+    ref.watch(crashContextProvider),
   );
 }

@@ -48,4 +48,4 @@ final class GoRouterProvider
   }
 }
 
-String _$goRouterHash() => r'469dc109bca82d9ecc90d8b9cfcbb26b288ecbf4';
+String _$goRouterHash() => r'119a77b28fe2d1a0571cad31e1614f17a50b86e9';

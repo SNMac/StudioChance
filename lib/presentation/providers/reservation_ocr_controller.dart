@@ -5,10 +5,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:studio_chance/common/exceptions/ocr_exceptions.dart';
+import 'package:studio_chance/common/utils/crash_context.dart';
 import 'package:studio_chance/domain/entities/reservation_ocr_result.dart';
 import 'package:studio_chance/domain/use_cases/reservation_ocr_use_case_provider.dart';
 
 part 'reservation_ocr_controller.g.dart';
+
+const _actionLabel = '스크린샷 자동 입력';
 
 @riverpod
 class ReservationOcrController extends _$ReservationOcrController {
@@ -41,6 +44,8 @@ class ReservationOcrController extends _$ReservationOcrController {
     Map<String, List<String>>? storeSpaceMap,
   }) async {
     final myGeneration = ++_generation;
+    final crashContext = ref.read(crashContextProvider)
+      ..actionStarted(_actionLabel);
     state = const AsyncLoading();
     try {
       final result = await ref
@@ -48,11 +53,19 @@ class ReservationOcrController extends _$ReservationOcrController {
           .execute(bytes, storeSpaceMap: storeSpaceMap);
       if (_generation != myGeneration || !ref.mounted) return;
       final stackTrace = StackTrace.current;
-      result.fold((e) {
-        _logger.e('OCR 실패', error: e);
-        state = AsyncError(e, stackTrace);
-      }, (ocrResult) => state = AsyncData(ocrResult));
+      result.fold(
+        (e) {
+          _logger.e('OCR 실패', error: e);
+          crashContext.actionFailed(_actionLabel, e);
+          state = AsyncError(e, stackTrace);
+        },
+        (ocrResult) {
+          crashContext.actionSucceeded(_actionLabel);
+          state = AsyncData(ocrResult);
+        },
+      );
     } catch (e, st) {
+      crashContext.actionFailed(_actionLabel, e);
       // Either에 담기지 않은 예외는 예상하지 못한 오류라 Crashlytics에 남긴다 (`ActionRunner`와 같다)
       Zone.current.handleUncaughtError(e, st);
       if (_generation != myGeneration || !ref.mounted) return;

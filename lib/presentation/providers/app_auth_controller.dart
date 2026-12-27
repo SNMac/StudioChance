@@ -1,5 +1,6 @@
 import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:studio_chance/common/utils/crash_context.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 
 import 'package:studio_chance/domain/use_cases/auth_use_case_provider.dart';
@@ -44,6 +45,13 @@ class AppAuthController extends _$AppAuthController {
 
   @override
   Future<AppStatus> build() async {
+    final crashContext = ref.watch(crashContextProvider);
+    final status = await _loadStatus();
+    crashContext.setKey('app_status', status.name);
+    return status;
+  }
+
+  Future<AppStatus> _loadStatus() async {
     try {
       final userState = await ref.watch(currentUserProvider.future);
 

@@ -66,7 +66,7 @@ final class AppAuthControllerProvider
   AppAuthController create() => AppAuthController();
 }
 
-String _$appAuthControllerHash() => r'1873a05f609dd35a73cbdeae734bf1e717f8ab6e';
+String _$appAuthControllerHash() => r'd94b74597208bbdd8cd49449e47a20c2cfb4d7c6';
 
 abstract class _$AppAuthController extends $AsyncNotifier<AppStatus> {
   FutureOr<AppStatus> build();

@@ -42,7 +42,7 @@ final class StoreCreationControllerProvider
 }
 
 String _$storeCreationControllerHash() =>
-    r'e3af8e41e26d13fe833b7cf516f25ec351acb231';
+    r'48c1f31b823ceb0627db2752f3b21f9bef59a173';
 
 abstract class _$StoreCreationController extends $Notifier<StoreFormState> {
   StoreFormState build();

@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:studio_chance/common/exceptions/store_exceptions.dart';
+import 'package:studio_chance/common/utils/crash_context.dart';
 import 'package:studio_chance/presentation/providers/action_runner.dart';
+
+import '../../helpers/fake_crash_context.dart';
 
 class _TestController extends AsyncNotifier<void> with ActionRunner {
   static bool isDisposed = false;
@@ -21,9 +25,13 @@ final _provider = AsyncNotifierProvider.autoDispose<_TestController, void>(
 
 void main() {
   late ProviderContainer container;
+  late FakeCrashContext crashContext;
 
   setUp(() {
-    container = ProviderContainer();
+    crashContext = FakeCrashContext();
+    container = ProviderContainer(
+      overrides: [crashContextProvider.overrideWithValue(crashContext)],
+    );
     addTearDown(container.dispose);
   });
 
@@ -117,5 +125,36 @@ void main() {
     expect(container.read(_provider).error, error);
     expect(uncaught, [error]);
     expect(await controller().runAction('저장', () async => right(null)), isTrue);
+  });
+
+  group('Crashlytics 기록', () {
+    test('시작과 결과를 남긴다', () async {
+      container.listen(_provider, (_, _) {});
+
+      await controller().runAction('저장', () async => right(null));
+
+      expect(crashContext.keys['last_action'], '저장');
+      expect(crashContext.logs, ['저장 시작', '저장 완료']);
+    });
+
+    // 오류 메시지에는 문서 경로나 입력한 값이 섞일 수 있다
+    test('실패는 종류와 코드만 남긴다', () async {
+      container.listen(_provider, (_, _) {});
+
+      await controller().runAction(
+        '저장',
+        () async => left(
+          StorePermissionDeniedException(
+            message: 'stores/store-1',
+            code: 'permission-denied',
+          ),
+        ),
+      );
+
+      expect(
+        crashContext.logs.last,
+        '저장 실패: StorePermissionDeniedException (permission-denied)',
+      );
+    });
   });
 }

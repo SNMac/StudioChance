@@ -59,7 +59,7 @@ final class StoreUpdateControllerProvider
 }
 
 String _$storeUpdateControllerHash() =>
-    r'482bd267173260fd368e46824b6c1ff1628735c0';
+    r'f35ed33260b9bf7da122d75f94e46597fa4fdbda';
 
 final class StoreUpdateControllerFamily extends $Family
     with

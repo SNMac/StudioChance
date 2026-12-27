@@ -10,6 +10,7 @@ import 'package:logger/logger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:studio_chance/common/utils/crash_context.dart';
 import 'package:studio_chance/common/utils/font_licenses.dart';
 import 'package:studio_chance/domain/use_cases/auth_use_case_provider.dart';
 import 'package:studio_chance/my_app.dart';
@@ -34,7 +35,27 @@ Future<void> bootstrap({
   await _checkFirstLaunchAndClearData();
   registerFontLicenses();
 
-  runApp(ProviderScope(child: const MyApp()));
+  runApp(
+    ProviderScope(
+      overrides: [
+        crashContextProvider.overrideWithValue(const _CrashlyticsContext()),
+      ],
+      child: const MyApp(),
+    ),
+  );
+}
+
+class _CrashlyticsContext implements CrashContext {
+  const _CrashlyticsContext();
+
+  // 부가 기록이라 실패해도 처리되지 않은 오류로 번지지 않게 한다
+  @override
+  void log(String message) =>
+      FirebaseCrashlytics.instance.log(message).ignore();
+
+  @override
+  void setKey(String key, String value) =>
+      FirebaseCrashlytics.instance.setCustomKey(key, value).ignore();
 }
 
 /// 처리되지 않은 Dart 오류를 Crashlytics에 보낸다 (Firebase 초기화 이후 호출)

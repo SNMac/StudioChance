@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:studio_chance/common/utils/crash_context.dart';
 import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/store.dart';
@@ -79,6 +80,7 @@ class StoreCreationController extends _$StoreCreationController
 
     // 저장하는 동안 알림을 눌러 화면을 떠나도 끝까지 처리한다
     final link = ref.keepAlive();
+    final crashContext = ref.read(crashContextProvider)..actionStarted('점포 생성');
     state = state.copyWith(status: const AsyncLoading());
 
     try {
@@ -93,6 +95,7 @@ class StoreCreationController extends _$StoreCreationController
 
       return result.fold<bool>(
         (exception) {
+          crashContext.actionFailed('점포 생성', exception);
           state = state.copyWith(status: AsyncError(exception, stackTrace));
           return false;
         },
@@ -100,11 +103,13 @@ class StoreCreationController extends _$StoreCreationController
           // 화면이 닫히는 동안 다시 열면 이 컨트롤러를 이어 쓰므로, 방금 만든 점포를 덮어쓰지 않게 한다
           _storeId = const Uuid().v4();
           ref.invalidate(currentUserProvider);
+          crashContext.actionSucceeded('점포 생성');
           state = state.copyWith(status: const AsyncData(null));
           return true;
         },
       );
     } catch (e, st) {
+      crashContext.actionFailed('점포 생성', e);
       state = state.copyWith(status: AsyncError(e, st));
       // Either에 담기지 않은 예외는 예상하지 못한 오류라 Crashlytics에 남긴다 (`ActionRunner`와 같다)
       Zone.current.handleUncaughtError(e, st);

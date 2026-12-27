@@ -53,4 +53,4 @@ final class GeminiDataSourceProvider
   }
 }
 
-String _$geminiDataSourceHash() => r'49b5781077b7f1913353027bbcee8480893fb071';
+String _$geminiDataSourceHash() => r'ec48baa5c5eb554238270ed7b2797982082cea1f';

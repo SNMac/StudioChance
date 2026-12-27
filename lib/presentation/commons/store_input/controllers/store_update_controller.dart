@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:studio_chance/common/utils/crash_context.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
@@ -87,6 +88,7 @@ class StoreUpdateController extends _$StoreUpdateController
 
     // 저장하는 동안 알림을 눌러 화면을 떠나도 끝까지 처리한다
     final link = ref.keepAlive();
+    final crashContext = ref.read(crashContextProvider)..actionStarted('점포 수정');
     state = state.copyWith(status: const AsyncLoading());
 
     try {
@@ -99,6 +101,7 @@ class StoreUpdateController extends _$StoreUpdateController
       final stackTrace = StackTrace.current;
       return result.fold<bool>(
         (exception) {
+          crashContext.actionFailed('점포 수정', exception);
           state = state.copyWith(status: AsyncError(exception, stackTrace));
           return false;
         },
@@ -106,11 +109,13 @@ class StoreUpdateController extends _$StoreUpdateController
           // 점포명·색상·메모는 사용자의 점포 항목(storeInfos)에서 읽어 화면에 보여준다
           ref.invalidate(currentUserProvider);
           ref.invalidate(storeDetailProvider(_original.id));
+          crashContext.actionSucceeded('점포 수정');
           state = state.copyWith(status: const AsyncData(null));
           return true;
         },
       );
     } catch (e, st) {
+      crashContext.actionFailed('점포 수정', e);
       state = state.copyWith(status: AsyncError(e, st));
       // Either에 담기지 않은 예외는 예상하지 못한 오류라 Crashlytics에 남긴다 (`ActionRunner`와 같다)
       Zone.current.handleUncaughtError(e, st);

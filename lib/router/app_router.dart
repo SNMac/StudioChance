@@ -16,6 +16,7 @@ import 'package:studio_chance/presentation/commons/store_input/screens/store_add
 import 'package:studio_chance/presentation/commons/store_input/screens/store_color_selection_screen.dart';
 import 'package:studio_chance/presentation/commons/store_input/screens/store_form_screen.dart';
 import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
+import 'package:studio_chance/common/utils/crash_context.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/domain/entities/store.dart';
@@ -278,12 +279,29 @@ class _UnfocusNavigatorObserver extends NavigatorObserver {
   void didReplace({Route? newRoute, Route? oldRoute}) => _unfocus();
 }
 
+/// 화면을 옮길 때마다 Crashlytics에 남긴다
+///
+/// 실제 주소에는 점포 ID와 uid가 들어가므로 `/my-page/store/:storeId`처럼 라우트에 적은 경로를 쓴다
+void logScreenChanges(GoRouter router, CrashContext crashContext) {
+  String? current;
+  router.routerDelegate.addListener(() {
+    if (router.routerDelegate.currentConfiguration.isEmpty) return;
+    final screen = router.state.fullPath;
+    // 화면을 옮기지 않아도 로그인 상태 등이 바뀌면 불린다
+    if (screen == null || screen == current) return;
+    current = screen;
+    crashContext
+      ..setKey('screen', screen)
+      ..log('화면 $screen');
+  });
+}
+
 @riverpod
 GoRouter goRouter(Ref ref) {
   final authListenable = AuthStreamListenable(ref);
   final rootNavigatorKey = GlobalKey<NavigatorState>();
 
-  return GoRouter(
+  final router = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: SCRoute.splash.path,
     debugLogDiagnostics: true,
@@ -403,6 +421,8 @@ GoRouter goRouter(Ref ref) {
       return null;
     },
   );
+  logScreenChanges(router, ref.read(crashContextProvider));
+  return router;
 }
 
 CustomTransitionPage _fadePage({
