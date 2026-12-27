@@ -219,7 +219,13 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 
 - 위젯(`ConsumerWidget`, `ConsumerStatefulWidget`)에서 `*_use_case_provider.dart` 직접 `ref.read/watch` 금지
 - 위젯 액션이 UseCase 호출을 필요로 하면 `lib/presentation/providers/`에 전용 `@riverpod` Controller(Notifier) 생성하여 위임
-- 예: `HomeReservationActionsController` — `TimeGrid`/`AllDayCell`의 예약 수정 액션을 위임
+  - 본보기: `StoreMembershipController`
+- 저장·삭제처럼 한 번에 하나만 해야 하는 액션은 Controller에서 `ActionRunner.runAction`으로 실행한다. 중복 호출을 막고, 처리하는 동안 화면을 떠나도 끝까지 처리한다
+  - 화면은 상태의 `isLoading`으로 처리 중 표시만 한다. 저장 중인지를 화면에 따로 두지 않는다
+  - 사용자 정보를 다시 읽는 것처럼 화면과 관계없이 해야 하는 일은 `onSuccess`에 둔다
+  - 처리를 마친 뒤 화면을 닫거나 다음 화면을 열 때는 `mounted`와 함께 `context.isCurrentScreen`도 본다. 뒤로 가는 애니메이션 동안에는 아직 `mounted`라서 아래 화면까지 닫힌다
+- 한 동작에 여러 Repository가 필요하면 UseCase 메서드 하나로 묶는다. Controller 메서드 하나에서 여러 UseCase를 이어 부르지 않는다
+  - UseCase가 다른 UseCase를 부르는 것은 이미 있는 도메인 로직을 다시 쓸 때만 한다 (예: `AuthUseCase` → `StoreUseCase`)
 
 ## Agent Working Rules
 
