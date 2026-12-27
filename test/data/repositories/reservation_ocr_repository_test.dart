@@ -52,6 +52,11 @@ void main() {
         await failWith(const SocketException('Failed host lookup')),
         isA<OcrNetworkException>(),
       );
+      // 주소는 찾았지만 보안 연결을 맺다가 끊겼다. http 패키지가 ClientException으로 감싸지 않는다
+      expect(
+        await failWith(const HandshakeException('Connection terminated')),
+        isA<OcrNetworkException>(),
+      );
     });
 
     // App Check는 연결이 끊겨도 코드를 unknown으로 알린다
@@ -104,6 +109,24 @@ void main() {
 
       expect(recorded, hasLength(3));
       expect(recorded.join(), isNot(contains('홍길동')));
+    });
+
+    // 앱이나 설정을 고쳐서 풀리는 실패가 아니다
+    test('서버가 잠시 과부하면 남기지 않는다', () async {
+      await failWith(FirebaseAIException('Server Error [503]: overloaded'));
+      await failWith(
+        ServerException('Resource exhausted, please try again later.'),
+      );
+
+      expect(recorded, isEmpty);
+    });
+
+    test('할당량을 넘으면 늘려야 하므로 남긴다', () async {
+      final error = QuotaExceeded('You exceeded your current quota');
+
+      await failWith(error);
+
+      expect(recorded.single, same(error));
     });
 
     test('연결이 끊겼거나 예약 이미지가 아니면 남기지 않는다', () async {
