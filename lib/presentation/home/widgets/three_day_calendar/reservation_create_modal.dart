@@ -32,6 +32,7 @@ import 'package:studio_chance/presentation/commons/widgets/input_form/title_text
 import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart';
 import 'package:studio_chance/presentation/commons/widgets/modal_grabber.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
+import 'package:studio_chance/presentation/home/widgets/reservation_overlap_dialog.dart';
 import 'package:studio_chance/presentation/home/widgets/screenshot_consent_dialog.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/holiday_price_note.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/price_breakdown_sheet.dart';
@@ -46,6 +47,15 @@ import 'package:studio_chance/presentation/commons/widgets/input_form/text_actio
 import 'package:studio_chance/presentation/commons/widgets/image_preview_page.dart';
 import 'package:studio_chance/presentation/providers/reservation_ocr_controller.dart';
 
+/// 예약 생성 완료 콜백. 저장에 성공했는지를 돌려준다.
+///
+/// [allowOverlap]이 true면 사용자가 시간이 겹치는 예약이 있어도 저장하기로 했다는 뜻이다.
+/// 실패를 사용자에게 알리는 것은 호출한 쪽이 한다. 겹치는 예약이 있다는 것만 모달이 직접 묻는다.
+typedef ReservationCreatedCallback = Future<bool> Function(
+  Reservation reservation, {
+  required bool allowOverlap,
+});
+
 /// 예약 생성 모달 (편집 모드 전용, [onSaved]가 성공하면 닫힘).
 class ReservationCreateModal extends ConsumerStatefulWidget {
   const ReservationCreateModal({
@@ -59,9 +69,8 @@ class ReservationCreateModal extends ConsumerStatefulWidget {
 
   final Reservation initialReservation;
 
-  /// 저장 탭 시 생성할 Reservation을 전달하는 콜백. 저장에 성공했는지를 돌려준다.
-  /// 실패를 사용자에게 알리는 것은 호출한 쪽이 한다.
-  final Future<bool> Function(Reservation) onSaved;
+  /// 저장 탭 시 생성할 Reservation을 전달하는 콜백.
+  final ReservationCreatedCallback onSaved;
 
   final double maxAvailableHeight;
 
@@ -449,7 +458,12 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
       totalPrice: calculatedPrice + priceAdjustment,
       spaceOptionId: _spaceOptionId,
     );
-    final succeeded = await widget.onSaved(newReservation);
+    final succeeded = await saveConfirmingOverlap(
+      context,
+      ref,
+      ({required allowOverlap}) =>
+          widget.onSaved(newReservation, allowOverlap: allowOverlap),
+    );
     // 오프라인 등으로 실패하면 입력한 내용을 잃지 않도록 모달을 열어 둔다
     if (succeeded && mounted && context.isCurrentScreen) Navigator.pop(context);
   }
@@ -953,7 +967,7 @@ Future<void> showReservationCreateModal(
   Reservation initialReservation, {
   List<StoreSummary>? availableStores,
   List<SpaceOption>? initialSpaceOptions,
-  required Future<bool> Function(Reservation) onSaved,
+  required ReservationCreatedCallback onSaved,
 }) {
   return showModalBottomSheet<void>(
     context: context,

@@ -30,6 +30,7 @@ import 'package:studio_chance/presentation/commons/extensions/price_formatter.da
 import 'package:studio_chance/presentation/commons/extensions/time_formatter.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar.dart';
+import 'package:studio_chance/presentation/home/widgets/reservation_overlap_dialog.dart';
 import 'package:studio_chance/presentation/home/widgets/screenshot_consent_dialog.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/holiday_price_note.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/price_breakdown_sheet.dart';
@@ -58,11 +59,14 @@ import 'package:studio_chance/presentation/providers/reservation_ocr_controller.
 /// [original]은 고치기 전 예약이다. 다른 멤버가 먼저 고쳤는지 확인하는 기준이며, [updated]와
 /// 점포가 다르면 예약을 옮긴다.
 /// [applyCurrentPrice]가 true면 사용자가 '현재 요금 적용'을 눌렀다는 뜻이다.
-/// 저장에 성공했는지를 돌려준다. 실패를 사용자에게 알리는 것은 호출한 쪽이 한다.
+/// [allowOverlap]이 true면 사용자가 시간이 겹치는 예약이 있어도 저장하기로 했다는 뜻이다.
+/// 저장에 성공했는지를 돌려준다. 실패를 사용자에게 알리는 것은 호출한 쪽이 한다. 겹치는 예약이
+/// 있다는 것만 모달이 직접 묻는다.
 typedef ReservationSavedCallback = Future<bool> Function(
   Reservation updated, {
   required Reservation original,
   required bool applyCurrentPrice,
+  required bool allowOverlap,
 });
 
 /// 예약 확인 모달 (읽기 전용 ↔ 편집 모드 인라인 전환).
@@ -714,10 +718,15 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       spaceOptionId: _spaceOptionId,
       priceSetting: _effectivePriceSetting ?? _saved.priceSetting,
     );
-    final succeeded = await widget.onSaved(
-      updated,
-      original: _saved,
-      applyCurrentPrice: _applyCurrentPrice,
+    final succeeded = await saveConfirmingOverlap(
+      context,
+      ref,
+      ({required allowOverlap}) => widget.onSaved(
+        updated,
+        original: _saved,
+        applyCurrentPrice: _applyCurrentPrice,
+        allowOverlap: allowOverlap,
+      ),
     );
     // 오프라인 등으로 실패하면 고친 내용을 잃지 않도록 편집 모드에 머문다
     if (!succeeded || !mounted) return;

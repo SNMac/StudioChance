@@ -4,6 +4,7 @@ import 'package:studio_chance/domain/entities/holiday_calendar.dart';
 import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
+import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/common/enums/reservation_status.dart';
 import 'package:studio_chance/domain/use_cases/use_case_helpers.dart';
@@ -16,8 +17,13 @@ abstract interface class ReservationUseCase {
   /// 예약 생성
   ///
   /// writerId는 현재 로그인된 사용자로 자동 설정됩니다.
+  ///
+  /// 같은 점포·공간에 시간이 겹치는 예약이 있으면 저장하지 않고 [ReservationOverlapException]을
+  /// 반환한다. 겹치는지 조회하지 못해도 저장하지 않는다. [allowOverlap]이 true면(사용자가 그래도
+  /// 저장하기로 함) 확인하지 않고 저장한다.
   Future<Either<Exception, Reservation>> createReservation({
     required Reservation reservation,
+    bool allowOverlap = false,
   });
 
   /// 예약 단일 조회
@@ -72,10 +78,14 @@ abstract interface class ReservationUseCase {
   /// [original]과 [reservation]의 점포가 다르면 예약을 새 점포로 이동한다.
   /// 이때 작성자는 현재 사용자와 새 점포에서의 역할로 바뀌며, 새 점포의 멤버가 아니면
   /// [ReservationPermissionDeniedException]을 반환한다.
+  ///
+  /// 시간·점포·공간을 바꾸거나 취소한 예약을 되살리면 [createReservation]처럼 겹치는 예약을
+  /// 확인한다. 이동할 때는 새 점포의 예약과 비교한다.
   Future<Either<Exception, void>> updateReservation({
     required Reservation original,
     required Reservation reservation,
     bool applyCurrentPrice = false,
+    bool allowOverlap = false,
   });
 
   /// 예약 삭제
@@ -117,6 +127,7 @@ class ReservationUseCaseImpl implements ReservationUseCase {
   @override
   Future<Either<Exception, Reservation>> createReservation({
     required Reservation reservation,
+    bool allowOverlap = false,
   }) async {
     // 새 예약에는 저장된 스냅샷이 없다 — 화면이 보낸 스냅샷은 쓰지 않는다
     final unpriced = reservation.copyWith(
@@ -143,9 +154,15 @@ class ReservationUseCaseImpl implements ReservationUseCase {
           writer: StoreMemberInfo(user: currentUser, role: role),
         );
 
-        return TaskEither(
-          () => _reservationRepository.createReservation(
-            reservation: reservationWithWriter,
+        return _checkOverlap(
+          reservationWithWriter,
+          currentUid: currentUser.id,
+          allowOverlap: allowOverlap,
+        ).flatMap(
+          (_) => TaskEither(
+            () => _reservationRepository.createReservation(
+              reservation: reservationWithWriter,
+            ),
           ),
         );
       }).run(),
@@ -211,6 +228,7 @@ class ReservationUseCaseImpl implements ReservationUseCase {
     required Reservation original,
     required Reservation reservation,
     bool applyCurrentPrice = false,
+    bool allowOverlap = false,
   }) {
     final storedStoreId = original.storeSummary.id;
     final isMoving = storedStoreId != reservation.storeSummary.id;
@@ -262,6 +280,14 @@ class ReservationUseCaseImpl implements ReservationUseCase {
               );
             });
           })
+          .flatMap(
+            (priced) => _checkOverlap(
+              priced,
+              original: original,
+              currentUid: currentUser.id,
+              allowOverlap: allowOverlap,
+            ).map((_) => priced),
+          )
           .flatMap(
             (priced) => isMoving
                 ? TaskEither(
@@ -325,6 +351,53 @@ class ReservationUseCaseImpl implements ReservationUseCase {
   // ===========================================================================
   // Private Helpers
   // ===========================================================================
+
+  /// 같은 점포·공간에 [reservation]과 시간이 겹치는 예약이 있으면 [ReservationOverlapException]으로
+  /// 실패한다. [original]은 수정할 때만 넘기며, 확인할 필요가 없는 수정이면 통과한다.
+  ///
+  /// 두 사람이 동시에 저장하면 서로의 예약이 아직 보이지 않아 둘 다 통과할 수 있다. 앱의 Firestore
+  /// 트랜잭션은 쿼리를 할 수 없어 확인과 저장을 하나로 묶지 못한다.
+  TaskEither<Exception, Unit> _checkOverlap(
+    Reservation reservation, {
+    required String currentUid,
+    required bool allowOverlap,
+    Reservation? original,
+  }) {
+    if (allowOverlap || reservation.status == ReservationStatus.canceled) {
+      return TaskEither.right(unit);
+    }
+
+    final storeId = reservation.storeSummary.id;
+    return TaskEither(() => _storeRepository.getSpaceOptions(storeId))
+        .flatMap((spaces) {
+          final spaceOptions = spaces ?? const <SpaceOption>[];
+          if (original != null &&
+              !reservation.needsOverlapCheckFrom(original, spaceOptions)) {
+            return TaskEither.right(unit);
+          }
+
+          return TaskEither(
+            () => _reservationRepository.getOverlappingReservations(
+              storeId: storeId,
+              currentUid: currentUid,
+              start: reservation.startTime,
+              end: reservation.endTime,
+            ),
+          ).flatMap((candidates) {
+            final overlaps = candidates
+                .where((other) => reservation.overlapsWith(other, spaceOptions))
+                .toList();
+            return overlaps.isEmpty
+                ? TaskEither.right(unit)
+                : TaskEither.left(
+                    ReservationOverlapException(
+                      customerName: overlaps.first.customerName,
+                      overlapCount: overlaps.length,
+                    ),
+                  );
+          });
+        });
+  }
 
   /// [reservation]의 가격 계산에 필요한 연도의 공휴일 달력.
   ///

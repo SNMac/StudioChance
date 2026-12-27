@@ -182,7 +182,7 @@ void main() {
             context,
             fakeReservation,
             initialSpaceOptions: fakeStore.spaceOptions,
-            onSaved: (_) async {
+            onSaved: (_, {required allowOverlap}) async {
               actionCount++;
               return true;
             },
@@ -197,7 +197,12 @@ void main() {
               fakeReservation,
               initialSpaceOptions: fakeStore.spaceOptions,
               onSaved:
-                  (_, {required original, required applyCurrentPrice}) async {
+                  (
+                    _, {
+                    required original,
+                    required applyCurrentPrice,
+                    required allowOverlap,
+                  }) async {
                     actionCount++;
                     return true;
                   },

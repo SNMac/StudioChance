@@ -192,15 +192,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       reservation,
       availableStores: availableStores,
       initialSpaceOptions: spaceOptions,
-      onSaved: (updated, {required original, required applyCurrentPrice}) {
-        return ref
-            .read(homeReservationActionsControllerProvider.notifier)
-            .updateReservation(
-              updated,
-              original: original,
-              applyCurrentPrice: applyCurrentPrice,
-            );
-      },
+      onSaved:
+          (
+            updated, {
+            required original,
+            required applyCurrentPrice,
+            required allowOverlap,
+          }) {
+            return ref
+                .read(homeReservationActionsControllerProvider.notifier)
+                .updateReservation(
+                  updated,
+                  original: original,
+                  applyCurrentPrice: applyCurrentPrice,
+                  allowOverlap: allowOverlap,
+                );
+          },
       onDeleted: (current) {
         return ref
             .read(homeReservationActionsControllerProvider.notifier)
@@ -283,10 +290,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       initialReservation,
       availableStores: availableStores,
       initialSpaceOptions: initialSpaceOptions,
-      onSaved: (reservation) {
+      onSaved: (reservation, {required allowOverlap}) {
         return ref
             .read(homeReservationActionsControllerProvider.notifier)
-            .createReservation(reservation);
+            .createReservation(reservation, allowOverlap: allowOverlap);
       },
     );
   }

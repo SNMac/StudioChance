@@ -137,6 +137,17 @@ void main() {
     // 기본값: store 없음 → 가격 계산 스킵, 기존 값 유지
     when(() => mockStoreRepo.getStore(any()))
         .thenAnswer((_) async => right(null));
+    // 기본값: 시간이 겹치는 예약 없음
+    when(() => mockStoreRepo.getSpaceOptions(any()))
+        .thenAnswer((_) async => right(null));
+    when(
+      () => mockReservationRepo.getOverlappingReservations(
+        storeId: any(named: 'storeId'),
+        currentUid: any(named: 'currentUid'),
+        start: any(named: 'start'),
+        end: any(named: 'end'),
+      ),
+    ).thenAnswer((_) async => right([]));
     mockHolidayRepo = MockHolidayRepository();
     // 기본값: 공휴일이 하나도 없는 공휴일 달력
     when(() => mockHolidayRepo.getHolidayCalendar(years: any(named: 'years')))
@@ -900,6 +911,238 @@ void main() {
           original: any(named: 'original'),
         ),
       );
+    });
+  });
+
+  // =========================================================================
+  // 시간이 겹치는 예약
+  // =========================================================================
+
+  group('시간이 겹치는 예약', () {
+    final storeB = fakeStoreSummary.copyWith(id: 'store-b', name: '점포 B');
+    final saved = fakeReservation.copyWith(spaceOptionId: 'space-a');
+    Reservation booked(String id, String name) =>
+        saved.copyWith(id: id, customerName: name);
+
+    /// 저장된 예약의 메모·시간·공간 등
+    late List<Reservation> written;
+
+    void stubOverlaps(Either<Exception, List<Reservation>> result) => when(
+      () => mockReservationRepo.getOverlappingReservations(
+        storeId: any(named: 'storeId'),
+        currentUid: any(named: 'currentUid'),
+        start: any(named: 'start'),
+        end: any(named: 'end'),
+      ),
+    ).thenAnswer((_) async => result);
+
+    void verifyNoOverlapQuery() => verifyNever(
+      () => mockReservationRepo.getOverlappingReservations(
+        storeId: any(named: 'storeId'),
+        currentUid: any(named: 'currentUid'),
+        start: any(named: 'start'),
+        end: any(named: 'end'),
+      ),
+    );
+
+    setUp(() {
+      written = [];
+      Future<Either<Exception, T>> write<T>(Invocation invocation, T value) {
+        written.add(invocation.namedArguments[#reservation] as Reservation);
+        return Future.value(right(value));
+      }
+
+      when(() => mockUserRepo.getCurrentUser()).thenAnswer(
+        (_) async =>
+            right(fakeUserWithStores([fakeStoreSummary.id, storeB.id])),
+      );
+      when(() => mockStoreRepo.getSpaceOptions(any()))
+          .thenAnswer((_) async => right(_pricedStore.spaceOptions));
+      when(
+        () => mockReservationRepo.getReservation(
+          storeId: any(named: 'storeId'),
+          reservationId: any(named: 'reservationId'),
+          currentUid: any(named: 'currentUid'),
+        ),
+      ).thenAnswer((_) async => right(saved));
+      when(
+        () => mockReservationRepo.createReservation(
+          reservation: any(named: 'reservation'),
+        ),
+      ).thenAnswer((invocation) => write(invocation, saved));
+      when(
+        () => mockReservationRepo.updateReservation(
+          original: any(named: 'original'),
+          reservation: any(named: 'reservation'),
+        ),
+      ).thenAnswer((invocation) => write<void>(invocation, null));
+      when(
+        () => mockReservationRepo.moveReservation(
+          original: any(named: 'original'),
+          reservation: any(named: 'reservation'),
+        ),
+      ).thenAnswer((invocation) => write<void>(invocation, null));
+    });
+
+    test('등록: 있으면 저장하지 않고 한 명의 이름과 건수를 알린다', () async {
+      stubOverlaps(
+        right([booked('a', '김예약'), booked('b', '이예약'), booked('c', '박예약')]),
+      );
+
+      final result = await useCase.createReservation(reservation: saved);
+
+      final error = expectLeft(result);
+      expect(
+        error,
+        isA<ReservationOverlapException>()
+            .having((e) => e.customerName, 'customerName', '김예약')
+            .having((e) => e.overlapCount, 'overlapCount', 3)
+            .having((e) => e.content, 'content', contains('김예약 님 외 2건')),
+      );
+      expect(written, isEmpty);
+    });
+
+    test('등록: 예약 점포에서 예약 시간으로 조회한다', () async {
+      expectRight(await useCase.createReservation(reservation: saved));
+
+      verify(
+        () => mockReservationRepo.getOverlappingReservations(
+          storeId: saved.storeSummary.id,
+          currentUid: fakeUser.id,
+          start: saved.startTime,
+          end: saved.endTime,
+        ),
+      ).called(1);
+      expect(written, hasLength(1));
+    });
+
+    test('등록: 취소한 예약과 다른 공간의 예약뿐이면 저장한다', () async {
+      stubOverlaps(
+        right([
+          booked('a', '김예약').copyWith(status: ReservationStatus.canceled),
+          booked('b', '이예약').copyWith(spaceOptionId: 'space-b'),
+        ]),
+      );
+
+      expectRight(await useCase.createReservation(reservation: saved));
+      expect(written, hasLength(1));
+    });
+
+    // 저장됐는데 응답만 받지 못해 다시 저장하면 방금 저장한 자신이 조회된다
+    test('등록: 자기 자신만 조회되면 저장한다', () async {
+      stubOverlaps(right([saved]));
+
+      expectRight(await useCase.createReservation(reservation: saved));
+      expect(written, hasLength(1));
+    });
+
+    test('등록: 겹쳐도 저장하기로 했으면 확인하지 않고 저장한다', () async {
+      stubOverlaps(right([booked('a', '김예약')]));
+
+      expectRight(
+        await useCase.createReservation(reservation: saved, allowOverlap: true),
+      );
+      expect(written, hasLength(1));
+      verifyNoOverlapQuery();
+    });
+
+    test('등록: 취소 상태로 등록하면 확인하지 않는다', () async {
+      expectRight(
+        await useCase.createReservation(
+          reservation: saved.copyWith(status: ReservationStatus.canceled),
+        ),
+      );
+      expect(written, hasLength(1));
+      verifyNoOverlapQuery();
+    });
+
+    test('등록·수정: 조회하지 못하면 저장하지 않고 그 이유를 알린다', () async {
+      stubOverlaps(left(ReservationNetworkException(message: '오프라인')));
+
+      final created = await useCase.createReservation(reservation: saved);
+      final updated = await useCase.updateReservation(
+        original: saved,
+        reservation: saved.copyWith(startTime: DateTime(2026, 5, 1, 9)),
+      );
+
+      expect(expectLeft(created), isA<ReservationNetworkException>());
+      expect(expectLeft(updated), isA<ReservationNetworkException>());
+      expect(written, isEmpty);
+    });
+
+    // 공간을 모르면 다른 공간의 예약을 겹친다고 하거나 겹치는 예약을 놓친다
+    test('등록: 공간 목록을 받지 못하면 저장하지 않고 그 이유를 알린다', () async {
+      when(() => mockStoreRepo.getSpaceOptions(any()))
+          .thenAnswer((_) async => left(Exception('점포 조회 실패')));
+
+      expectLeft(await useCase.createReservation(reservation: saved));
+      expect(written, isEmpty);
+    });
+
+    test('수정: 이미 겹친 예약에서 관계없는 값만 고치면 확인하지 않고 저장한다', () async {
+      stubOverlaps(right([booked('a', '김예약')]));
+
+      expectRight(
+        await useCase.updateReservation(
+          original: saved,
+          reservation: saved.copyWith(memo: '새 메모', customerName: '새 이름'),
+        ),
+      );
+      expect(written, hasLength(1));
+      verifyNoOverlapQuery();
+    });
+
+    final edits = <String, (Reservation, Reservation)>{
+      '시간을 바꾸면': (saved, saved.copyWith(startTime: DateTime(2026, 5, 1, 9))),
+      '공간을 바꾸면': (saved.copyWith(spaceOptionId: 'space-b'), saved),
+      '취소한 예약을 되살리면': (
+        saved.copyWith(status: ReservationStatus.canceled),
+        saved,
+      ),
+    };
+    for (final MapEntry(key: name, value: (original, edited))
+        in edits.entries) {
+      test('수정: $name 겹치는 예약을 알리고, 그래도 저장하기로 하면 저장한다', () async {
+        stubOverlaps(right([booked('a', '김예약')]));
+
+        final blocked = await useCase.updateReservation(
+          original: original,
+          reservation: edited,
+        );
+        expect(expectLeft(blocked), isA<ReservationOverlapException>());
+        expect(written, isEmpty);
+
+        expectRight(
+          await useCase.updateReservation(
+            original: original,
+            reservation: edited,
+            allowOverlap: true,
+          ),
+        );
+        expect(written, hasLength(1));
+      });
+    }
+
+    test('점포 이동: 옮길 점포의 예약과 비교한다', () async {
+      final moved = saved.copyWith(storeSummary: storeB);
+      stubOverlaps(right([booked('a', '김예약').copyWith(storeSummary: storeB)]));
+
+      final result = await useCase.updateReservation(
+        original: saved,
+        reservation: moved,
+      );
+
+      expect(expectLeft(result), isA<ReservationOverlapException>());
+      expect(written, isEmpty);
+      verify(() => mockStoreRepo.getSpaceOptions(storeB.id)).called(1);
+      verify(
+        () => mockReservationRepo.getOverlappingReservations(
+          storeId: storeB.id,
+          currentUid: any(named: 'currentUid'),
+          start: any(named: 'start'),
+          end: any(named: 'end'),
+        ),
+      ).called(1);
     });
   });
 

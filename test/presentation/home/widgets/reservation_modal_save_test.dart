@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
 import 'package:studio_chance/domain/entities/holiday_calendar.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/reservation_ocr_result.dart';
@@ -29,17 +30,27 @@ class _FakeOcrController extends ReservationOcrController {
   void emit(ReservationOcrResult result) => state = AsyncData(result);
 }
 
-/// 예약 모달이 저장·삭제 결과를 기다렸다가 닫히는지 확인한다.
+/// 예약 모달이 저장·삭제 결과를 기다렸다가 닫히는지, 시간이 겹치는 예약이 있으면 묻는지 확인한다.
 /// 오프라인에서는 저장할 수 없으므로 실패해도 입력한 내용이 남아야 한다.
 void main() {
   /// 서버가 저장·삭제를 받아들였는지
   late Completer<bool> result;
   late MockReservationUseCase reservationUseCase;
 
+  /// 있으면 겹쳐도 저장하기로 하기 전에는 저장하지 않는다
+  ReservationOverlapException? overlap;
+
+  /// 있으면 이것이 끝날 때까지 겹치는 예약을 확인한다
+  Completer<void>? checkingOverlap;
+
   /// 점포마다 공간 목록을 받는 요청. 요청할 때마다 하나씩 늘어난다
   late Map<String, List<Completer<List<SpaceOption>?>>> spaceRequests;
 
-  setUp(() => spaceRequests = {});
+  setUp(() {
+    overlap = null;
+    checkingOverlap = null;
+    spaceRequests = {};
+  });
 
   setUpAll(() => registerFallbackValue(FakeReservation()));
 
@@ -70,6 +81,15 @@ void main() {
     ).thenAnswer((_) async => right(1));
     Future<Either<Exception, T>> respond<T>(T value) async =>
         await result.future ? right(value) : left(Exception('저장 실패'));
+    Future<Either<Exception, T>> save<T>(Invocation invocation, T value) async {
+      final overlapException = overlap;
+      if (overlapException != null &&
+          invocation.namedArguments[#allowOverlap] == false) {
+        await checkingOverlap?.future;
+        return left(overlapException);
+      }
+      return respond(value);
+    }
 
     final storeUseCase = MockStoreUseCase();
     when(() => storeUseCase.getSpaceOptions(any()))
@@ -82,15 +102,17 @@ void main() {
     when(
       () => reservationUseCase.createReservation(
         reservation: any(named: 'reservation'),
+        allowOverlap: any(named: 'allowOverlap'),
       ),
-    ).thenAnswer((_) => respond(fakeReservation));
+    ).thenAnswer((invocation) => save(invocation, fakeReservation));
     when(
       () => reservationUseCase.updateReservation(
         original: any(named: 'original'),
         reservation: any(named: 'reservation'),
         applyCurrentPrice: any(named: 'applyCurrentPrice'),
+        allowOverlap: any(named: 'allowOverlap'),
       ),
-    ).thenAnswer((_) => respond<void>(null));
+    ).thenAnswer((invocation) => save<void>(invocation, null));
     when(
       () => reservationUseCase.deleteReservation(
         storeId: any(named: 'storeId'),
@@ -146,7 +168,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// 예약 창 위에 뜬 창의 버튼. 예약 창에도 '저장'·'취소'가 있어 창 안에서 찾는다
+  const overlapTitle = '예약 시간이 겹칩니다';
+
+  /// 겹치는 예약이 있을 때 뜨는 창의 버튼. 예약 창에도 '저장'·'취소'가 있어 창 안에서 찾는다
   Future<void> tapInDialog(WidgetTester tester, String text) async {
     await tester.tap(
       find.descendant(
@@ -233,6 +257,50 @@ void main() {
       expect(find.text('예약 등록'), findsNothing);
     });
 
+    testWidgets('시간이 겹치는 예약이 있으면 묻고, 저장을 누르면 저장하고 닫힌다', (tester) async {
+      overlap = ReservationOverlapException(
+        customerName: '김예약',
+        overlapCount: 1,
+      );
+      await openAndSave(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(overlapTitle), findsOneWidget);
+
+      result.complete(true);
+      await tapInDialog(tester, '저장');
+
+      expect(find.text('예약 등록'), findsNothing);
+    });
+
+    testWidgets('겹치는 예약이 있어 저장하지 않기로 하면 입력한 내용이 남고, 다시 저장하면 한 번 더 묻는다', (
+      tester,
+    ) async {
+      overlap = ReservationOverlapException(
+        customerName: '김예약',
+        overlapCount: 1,
+      );
+      await openAndSave(tester);
+      await tester.pumpAndSettle();
+      await tapInDialog(tester, '취소');
+      expect(find.text(overlapTitle), findsNothing);
+      expect(find.text('김철수'), findsOneWidget);
+
+      // 무시된 두 번째 호출이 앞서 물었던 오류를 읽고 창을 하나 더 띄우면 안 된다
+      final checking = checkingOverlap = Completer<void>();
+      await tester.tap(find.text('저장'));
+      await tester.tap(find.text('저장'));
+      checking.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text(overlapTitle), findsOneWidget);
+      verifyNever(
+        () => reservationUseCase.createReservation(
+          reservation: any(named: 'reservation'),
+          allowOverlap: true,
+        ),
+      );
+    });
+
     group('공간 목록을 받지 않았을 때', () {
       Future<void> open(WidgetTester tester) => openModal(
         tester,
@@ -247,12 +315,14 @@ void main() {
       List<Reservation> savedReservations() => verify(
         () => reservationUseCase.createReservation(
           reservation: captureAny(named: 'reservation'),
+          allowOverlap: any(named: 'allowOverlap'),
         ),
       ).captured.cast<Reservation>();
 
       void verifyNotSaved() => verifyNever(
         () => reservationUseCase.createReservation(
           reservation: any(named: 'reservation'),
+          allowOverlap: any(named: 'allowOverlap'),
         ),
       );
 
@@ -451,11 +521,17 @@ void main() {
           context,
           fakeReservation,
           initialSpaceOptions: fakeStore.spaceOptions,
-          onSaved: (updated, {required original, required applyCurrentPrice}) =>
-              actions.updateReservation(
+          onSaved:
+              (
+                updated, {
+                required original,
+                required applyCurrentPrice,
+                required allowOverlap,
+              }) => actions.updateReservation(
                 updated,
                 original: original,
                 applyCurrentPrice: applyCurrentPrice,
+                allowOverlap: allowOverlap,
               ),
           onDeleted: actions.deleteReservation,
         ),
@@ -532,6 +608,43 @@ void main() {
       expect(find.text('김철수'), findsNothing);
     });
 
+    testWidgets('시간이 겹치는 예약이 있으면 묻고, 저장을 누르면 저장하고 예약 정보로 돌아간다', (tester) async {
+      overlap = ReservationOverlapException(
+        customerName: '김예약',
+        overlapCount: 1,
+      );
+      await editAndComplete(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(overlapTitle), findsOneWidget);
+
+      result.complete(true);
+      await tapInDialog(tester, '저장');
+
+      expect(find.text('예약 정보'), findsOneWidget);
+      expect(find.text('김철수'), findsWidgets);
+    });
+
+    testWidgets('겹치는 예약이 있어 저장하지 않기로 하면 고친 내용을 둔 채 편집에 머문다', (tester) async {
+      overlap = ReservationOverlapException(
+        customerName: '김예약',
+        overlapCount: 1,
+      );
+      await editAndComplete(tester);
+      await tester.pumpAndSettle();
+      await tapInDialog(tester, '취소');
+
+      expect(find.text('예약 수정'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '김철수'), findsOneWidget);
+      verifyNever(
+        () => reservationUseCase.updateReservation(
+          original: any(named: 'original'),
+          reservation: any(named: 'reservation'),
+          applyCurrentPrice: any(named: 'applyCurrentPrice'),
+          allowOverlap: true,
+        ),
+      );
+    });
+
     /// 공간 목록이 [initialSpaceOptions]인 채로 예약을 고친다. null이면 창이 직접 받는다
     Future<void> openWithSpaces(
       WidgetTester tester, {
@@ -545,8 +658,17 @@ void main() {
           reservation ?? fakeReservation,
           availableStores: [fakeStoreSummary, otherStore],
           initialSpaceOptions: initialSpaceOptions,
-          onSaved: (updated, {required original, required applyCurrentPrice}) =>
-              actions.updateReservation(updated, original: original),
+          onSaved:
+              (
+                updated, {
+                required original,
+                required applyCurrentPrice,
+                required allowOverlap,
+              }) => actions.updateReservation(
+                updated,
+                original: original,
+                allowOverlap: allowOverlap,
+              ),
           onDeleted: actions.deleteReservation,
         ),
       );
@@ -563,6 +685,7 @@ void main() {
                 original: any(named: 'original'),
                 reservation: captureAny(named: 'reservation'),
                 applyCurrentPrice: any(named: 'applyCurrentPrice'),
+                allowOverlap: any(named: 'allowOverlap'),
               ),
             ).captured.single
             as Reservation;
