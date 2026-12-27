@@ -10,6 +10,7 @@ import 'package:studio_chance/presentation/commons/widgets/nav_bar_chevron.dart'
 import 'package:studio_chance/presentation/commons/widgets/picker_sheet.dart';
 import 'package:studio_chance/presentation/commons/widgets/store_filter_icon.dart';
 import 'package:studio_chance/presentation/commons/widgets/store_filter_modal.dart';
+import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_store_filter_controller.dart';
 
@@ -32,6 +33,8 @@ class HomeNavBar extends ConsumerWidget {
 
     // 네비게이션 바에 표시할 연월 텍스트
     final monthText = '${month.year}년 ${month.month}월';
+    // 탭에 다시 들어오면 다시 빌드해 오늘 날짜를 새로 구한다. 앱을 켠 채 자정을 넘길 수 있다
+    TabScope.isActiveOf(context);
     final today = DateTime.now().day;
     final navBarHeight = Platform.isIOS ? homeNavBarHeight : kToolbarHeight;
 

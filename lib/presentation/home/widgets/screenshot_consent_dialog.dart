@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/error_dialog.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
@@ -32,7 +33,7 @@ Future<bool> ensureScreenshotConsent(
     if (context.mounted) showErrorDialog(context, e);
     return false;
   }
-  if (!context.mounted) return false;
+  if (!context.mounted || !context.isInVisibleTab) return false;
 
   var isAgreed = false;
   await showCustomAlertDialog(

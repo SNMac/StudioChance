@@ -8,14 +8,14 @@ part of 'reservation_stats_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// 고른 기간과 점포의 예약 통계. 탭을 떠나도 버리지 않으며, 다시 들어올 때 화면이 새로
-/// 불러오게 한다
+/// 고른 기간과 점포의 예약 통계. 탭을 떠나도 버리지 않으며, 화면이 떠날 때 무효화해 다시
+/// 들어올 때 새로 불러온다
 
 @ProviderFor(reservationStats)
 final reservationStatsProvider = ReservationStatsProvider._();
 
-/// 고른 기간과 점포의 예약 통계. 탭을 떠나도 버리지 않으며, 다시 들어올 때 화면이 새로
-/// 불러오게 한다
+/// 고른 기간과 점포의 예약 통계. 탭을 떠나도 버리지 않으며, 화면이 떠날 때 무효화해 다시
+/// 들어올 때 새로 불러온다
 
 final class ReservationStatsProvider
     extends
@@ -27,8 +27,8 @@ final class ReservationStatsProvider
     with
         $FutureModifier<LoadedReservationStats>,
         $FutureProvider<LoadedReservationStats> {
-  /// 고른 기간과 점포의 예약 통계. 탭을 떠나도 버리지 않으며, 다시 들어올 때 화면이 새로
-  /// 불러오게 한다
+  /// 고른 기간과 점포의 예약 통계. 탭을 떠나도 버리지 않으며, 화면이 떠날 때 무효화해 다시
+  /// 들어올 때 새로 불러온다
   ReservationStatsProvider._()
     : super(
         from: null,

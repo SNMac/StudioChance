@@ -2,6 +2,14 @@
 
 마이페이지와 그 아래 화면(계정·계정 삭제·개인정보 설정·점포 상세·멤버·위임·내 설정·승인 대기 모달·점포 수정), 하단 탭바를 고칠 때 읽는다.
 
+- 하단 탭바의 세 탭(홈·예약 통계·마이페이지)은 `tabsRoute`로 묶는다. 한 번 연 탭은 다른 탭으로 옮겨도 남아 있다가 로그아웃하거나 앱을 끄면 없어진다. 그래서 탭 화면에서는 다음을 지킨다
+  - `initState`는 처음 열 때 한 번만 불린다. 다시 들어올 때 새로 불러올 Provider는 `TabLeaveMixin.onTabLeft`에서 무효화한다
+  - 숨은 탭도 autoDispose Provider를 붙잡는다. 다른 탭에서도 쓰는 Provider(`storeDetailProvider` 등)는 `TabScope.isActiveOf`가 true일 때만 watch한다. 그러지 않으면 다른 탭이 예전 값을 계속 보여준다
+  - 숨은 탭에서도 `ref.watch`는 멈추지만 `ref.listen`은 계속 듣는다. 처리하던 일의 실패는 그대로 알리고(확인 창은 보고 있는 탭 위에 뜬다), 그 탭에서만 뜻이 있거나 다른 탭도 알리는 것은 `TabScope.isActiveOf`로 막는다
+  - 불러오기를 기다렸다가 다음 화면이나 모달을 열 때는 `mounted`와 함께 `context.isInVisibleTab`을 본다
+- 예약 모달을 연 채 알림을 누르면 모달은 입력한 내용과 함께 홈 탭에 남는다
+  - 모달의 안내는 `showCustomAlertDialog(waitsForTab: true)`로 홈에 돌아왔을 때 띄운다
+  - 모달 위에 여는 화면(입금·확정 안내문 등)은 `parentNavigatorKey`로 탭 바깥에 연다. 탭 안에 남으면 옮겨 간 탭에서 Android 뒤로 가기가 듣지 않는다
 - `/my-page` 하위는 온보딩과 동일한 `_roleSubRoutes()`를 재사용한다 — 점포 추가 플로우를 중복 구현하지 않는다.
 - 점포별 기능은 마이페이지 점포 행을 탭해 여는 점포 상세(`storeDetailLocation(storeId)`)에 있다. 구성은 내 역할과 삭제 예정 여부에 따라 다르다 (`StoreDetailScreen` 주석). 승인 대기 점포는 상세가 없고 행의 '신청 취소'만 동작한다.
 - 점포 삭제는 삭제 예정 점포로 만든다 (ADR-0007). 7일 동안 읽기 전용으로 남고 관리자가 점포 복구·영구 삭제를 한다. 예약을 쓸 수 있는지는 `UserStoreInfo.canWriteReservations`로 본다

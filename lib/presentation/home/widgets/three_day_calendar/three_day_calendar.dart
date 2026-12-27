@@ -9,6 +9,7 @@ import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/store_summary.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
+import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
 import 'package:studio_chance/presentation/home/utils/calendar_events_utils.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/all_day_row.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/current_time_indicator.dart';
@@ -346,6 +347,9 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
 
   @override
   Widget build(BuildContext context) {
+    // 탭에 다시 들어오면 다시 빌드해 오늘 날짜를 새로 구한다. 앱을 켠 채 자정을 넘길 수 있다
+    TabScope.isActiveOf(context);
+
     final hourHeight = ref.watch(
       homeCalendarControllerProvider.select((s) => s.hourHeight),
     );

@@ -605,6 +605,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       title: '자동 입력 확인 필요',
       content: '다음 항목을 직접 확인해 주세요:\n${unmatched.join(', ')}',
       showCancel: false,
+      waitsForTab: true,
     );
   }
 
@@ -769,7 +770,11 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
 
   Future<void> _delete() async {
     final succeeded = await widget.onDeleted(_saved);
-    if (succeeded && mounted && context.isCurrentScreen) _dismissModal();
+    // 지우는 동안 알림을 눌러 다른 탭으로 갔어도 닫는다. 그래서 다른 탭까지 보는
+    // isCurrentScreen이 아니라 이 탭에서 맨 위인지만 본다
+    if (succeeded && mounted && (ModalRoute.isCurrentOf(context) ?? false)) {
+      _dismissModal();
+    }
   }
 
   void _onAllDayChanged(bool value) {
@@ -817,6 +822,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
               title: e.title,
               content: e.content,
               showCancel: false,
+              waitsForTab: true,
             );
           } else {
             showCustomAlertDialog(
@@ -824,6 +830,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
               title: 'OCR 오류',
               content: '스크린샷 분석에 실패했습니다.\n잠시 후 다시 시도해 주세요.',
               showCancel: false,
+              waitsForTab: true,
             );
           }
         },
@@ -1051,7 +1058,8 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
   }
 
   Future<void> _startOcr() async {
-    if (!await ensureScreenshotConsent(context, ref) || !mounted) return;
+    if (!await ensureScreenshotConsent(context, ref)) return;
+    if (!mounted || !context.isInVisibleTab) return;
 
     final bytes = await ref
         .read(reservationOcrControllerProvider.notifier)

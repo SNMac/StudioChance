@@ -15,8 +15,10 @@ import 'package:studio_chance/common/enums/reservation_platform.dart';
 import 'package:studio_chance/common/enums/reservation_status.dart';
 import 'package:studio_chance/common/exceptions/app_exception.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart';
+import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
 import 'package:studio_chance/presentation/home/widgets/home_nav_bar.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/home/widgets/monthly_calendar/monthly_calendar.dart';
@@ -27,6 +29,7 @@ import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/holiday_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_reservation_actions_controller.dart';
+import 'package:studio_chance/presentation/providers/home_reservations_provider.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -35,7 +38,7 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> with TabLeaveMixin {
   bool _isLoadingForModal = false;
   bool _showLoadingOverlay = false;
   Timer? _overlayTimer;
@@ -50,6 +53,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       thisYear + 1,
     });
   }
+
+  /// 예약 구독을 끊고 다시 들어올 때 새로 구독한다. 불러오지 못한 점포는 다시 연결하지 않고
+  /// 비워 두므로, 그대로 두면 앱을 끌 때까지 그 점포의 예약이 없는 것처럼 보인다
+  @override
+  void onTabLeft() => ref.invalidate(homeReservationsProvider);
 
   @override
   void dispose() {
@@ -186,7 +194,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       }
     }
 
-    if (!mounted) return;
+    if (!mounted || !context.isInVisibleTab) return;
     await showReservationDetailModal(
       context,
       reservation,
@@ -284,7 +292,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       }
     }
 
-    if (!mounted) return;
+    if (!mounted || !context.isInVisibleTab) return;
     await showReservationCreateModal(
       context,
       initialReservation,

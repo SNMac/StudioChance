@@ -1,0 +1,301 @@
+import 'dart:async';
+
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
+import 'package:studio_chance/domain/entities/holiday_calendar.dart';
+import 'package:studio_chance/domain/entities/reservation.dart';
+import 'package:studio_chance/domain/entities/space_option.dart';
+import 'package:studio_chance/domain/use_cases/holiday_use_case_provider.dart';
+import 'package:studio_chance/domain/use_cases/reservation_use_case_provider.dart';
+import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
+import 'package:studio_chance/presentation/home/screens/payment_instruction_screen.dart';
+import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
+import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_create_modal.dart';
+import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
+import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
+import 'package:studio_chance/presentation/providers/home_reservation_actions_controller.dart';
+import 'package:studio_chance/presentation/providers/home_reservations_provider.dart';
+import 'package:studio_chance/router/app_router.dart';
+import 'package:studio_chance/router/router_path.dart';
+
+import '../../../helpers/fake_entities.dart';
+import '../../../helpers/mocks.dart';
+
+/// 탭을 옮겨도 홈이 살아 있을 때의 동작
+void main() {
+  late GoRouter router;
+  late ProviderContainer container;
+
+  /// 예약 창을 열기 전에 받는 공간 목록
+  late Completer<Either<Exception, List<SpaceOption>?>> spaces;
+
+  /// 예약 삭제 결과
+  late Completer<Either<Exception, void>> deletion;
+
+  /// 새 예약의 저장 결과. 겹쳐도 저장하기로 하기 전의 결과다
+  late Completer<Either<Exception, Reservation>> creation;
+
+  /// 예약을 구독할 때마다 부른다
+  late Stream<List<Reservation>> Function() watchReservations;
+
+  setUpAll(() => registerFallbackValue(FakeReservation()));
+
+  Future<void> pumpHome(WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    spaces = Completer();
+    deletion = Completer();
+    creation = Completer();
+    watchReservations = () => Stream.value([]);
+    final holidayUseCase = MockHolidayUseCase();
+    when(() => holidayUseCase.getHolidayCalendar(years: any(named: 'years')))
+        .thenAnswer((_) async => right(const HolidayCalendar()));
+    final storeUseCase = MockStoreUseCase();
+    when(() => storeUseCase.getSpaceOptions(any()))
+        .thenAnswer((_) => spaces.future);
+    final reservationUseCase = MockReservationUseCase();
+    when(
+      () => reservationUseCase.watchReservationsByDateRange(
+        storeId: any(named: 'storeId'),
+        start: any(named: 'start'),
+        end: any(named: 'end'),
+      ),
+    ).thenAnswer((_) => watchReservations());
+    when(
+      () => reservationUseCase.createReservation(
+        reservation: any(named: 'reservation'),
+        allowOverlap: any(named: 'allowOverlap'),
+      ),
+    ).thenAnswer((_) => creation.future);
+    when(
+      () => reservationUseCase.deleteReservation(
+        storeId: any(named: 'storeId'),
+        reservationId: any(named: 'reservationId'),
+      ),
+    ).thenAnswer((_) => deletion.future);
+
+    final rootNavigatorKey = GlobalKey<NavigatorState>();
+    router = GoRouter(
+      navigatorKey: rootNavigatorKey,
+      initialLocation: SCRoute.home.path,
+      routes: [
+        tabsRoute([
+          homeRoute(rootNavigatorKey: rootNavigatorKey),
+          GoRoute(
+            path: SCRoute.myPage.path,
+            builder: (_, _) => const Scaffold(
+              body: Text('마이페이지 화면'),
+              bottomNavigationBar: HomeTabBar(),
+            ),
+          ),
+        ]),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWith((ref) async => fakeUser),
+          holidayUseCaseProvider.overrideWithValue(holidayUseCase),
+          storeUseCaseProvider.overrideWithValue(storeUseCase),
+          reservationUseCaseProvider.overrideWithValue(reservationUseCase),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    container = ProviderScope.containerOf(
+      tester.element(find.byType(HomeTabBar)),
+    );
+  }
+
+  Future<void> openTab(WidgetTester tester, String label) async {
+    await tester.tap(
+      find.descendant(of: find.byType(HomeTabBar), matching: find.text(label)),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  final addButton = find.byIcon(CupertinoIcons.plus);
+  final modal = find.byType(ReservationCreateModal, skipOffstage: false);
+
+  testWidgets('다른 탭에 다녀와도 보던 날짜와 월간 캘린더가 그대로다', (tester) async {
+    await pumpHome(tester);
+    final day = DateTime(2031, 3, 15);
+    container.read(homeCalendarControllerProvider.notifier)
+      ..selectDateFromPicker(day)
+      ..toggleMonthlyCalendar();
+    await tester.pumpAndSettle();
+    expect(find.text('2031년 3월'), findsOneWidget);
+
+    await openTab(tester, '마이페이지');
+    expect(find.text('마이페이지 화면'), findsOneWidget);
+    await openTab(tester, '홈');
+
+    expect(find.text('2031년 3월'), findsOneWidget);
+    final state = container.read(homeCalendarControllerProvider);
+    expect(state.selectedStartDate, day);
+    expect(state.isMonthlyCalendarVisible, isTrue);
+  });
+
+  testWidgets('예약 창을 준비하는 동안 탭을 옮기면 열지 않는다', (tester) async {
+    await pumpHome(tester);
+    await tester.tap(addButton);
+    await tester.pump();
+    await openTab(tester, '마이페이지');
+
+    spaces.complete(right([]));
+    await tester.pumpAndSettle();
+    expect(modal, findsNothing);
+
+    // 돌아와서 다시 누르면 열린다
+    await openTab(tester, '홈');
+    expect(modal, findsNothing);
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+    expect(modal, findsOneWidget);
+  });
+
+  testWidgets('알림을 눌러 마이페이지로 가도 쓰던 예약 창이 홈에 남는다', (tester) async {
+    await pumpHome(tester);
+    spaces.complete(right([]));
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '홍길동');
+
+    router.go(SCRoute.myPage.path);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReservationCreateModal), findsNothing);
+    await openTab(tester, '홈');
+
+    expect(find.byType(ReservationCreateModal), findsOneWidget);
+    expect(find.text('홍길동'), findsOneWidget);
+  });
+
+  testWidgets('예약을 처리하는 동안 탭을 옮겨도 그 탭 위에 실패를 알린다', (tester) async {
+    await pumpHome(tester);
+    unawaited(
+      container
+          .read(homeReservationActionsControllerProvider.notifier)
+          .deleteReservation(fakeReservation),
+    );
+    await tester.pump();
+    await openTab(tester, '마이페이지');
+
+    deletion.complete(left(Exception('네트워크 오류')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('마이페이지 화면'), findsOneWidget);
+    expect(find.text('오류'), findsOneWidget);
+  });
+
+  testWidgets('불러오지 못해 빈 예약은 다른 탭에 다녀오면 다시 불러온다', (tester) async {
+    await pumpHome(tester);
+    // 사용자 조회가 실패한 것처럼, 스스로 다시 연결하지 않는 오류
+    watchReservations = () =>
+        Stream.error(UserNetworkException(message: '네트워크 오류'));
+    container.invalidate(homeReservationsProvider);
+    await tester.pumpAndSettle();
+    final now = DateTime.now();
+    final provider = homeReservationsProvider(DateTime(now.year, now.month));
+    expect(container.read(provider).value, isEmpty);
+
+    watchReservations = () => Stream.value([fakeReservation]);
+    await openTab(tester, '마이페이지');
+    await openTab(tester, '홈');
+
+    expect(container.read(provider).value, [fakeReservation]);
+  });
+
+  testWidgets('안내문을 연 채 알림을 눌러 떠나도 뒤로 가기가 듣는다', (tester) async {
+    await pumpHome(tester);
+    router.push(
+      '${SCRoute.home.path}/${SCRoute.paymentInstruction.path}',
+      extra: fakeReservation,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PaymentInstructionScreen), findsOneWidget);
+
+    router.go(SCRoute.myPage.path);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PaymentInstructionScreen), findsNothing);
+    // 앱이 처리할 것이 없으므로 시스템이 앱을 내린다
+    expect(await tester.binding.handlePopRoute(), isFalse);
+  });
+
+  group('예약을 저장하는 동안 알림을 눌러 떠나면', () {
+    /// 예약 창에서 저장을 누르고 마이페이지로 가 승인 대기 모달 같은 창을 연다
+    Future<void> saveAndLeave(WidgetTester tester) async {
+      await pumpHome(tester);
+      spaces.complete(right([SpaceOption.empty()]));
+      await tester.tap(addButton);
+      await tester.pumpAndSettle();
+      // 예약자명·예약인원·전화번호를 채워야 저장할 수 있다
+      for (final (index, text) in ['홍길동', '2', '01012345678'].indexed) {
+        await tester.enterText(find.byType(TextField).at(index), text);
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('저장'));
+      await tester.pump();
+      expect(
+        container.read(homeReservationActionsControllerProvider).isLoading,
+        isTrue,
+      );
+      router.go(SCRoute.myPage.path);
+      await tester.pumpAndSettle();
+      unawaited(
+        showModalBottomSheet<void>(
+          context: router.routerDelegate.navigatorKey.currentContext!,
+          builder: (_) => const Text('승인 대기 모달'),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> returnHome(WidgetTester tester) async {
+      Navigator.of(tester.element(find.text('승인 대기 모달'))).pop();
+      await tester.pumpAndSettle();
+      await openTab(tester, '홈');
+    }
+
+    testWidgets('저장된 예약 창은 닫힌다', (tester) async {
+      await saveAndLeave(tester);
+      expect(modal, findsOneWidget);
+
+      creation.complete(right(fakeReservation));
+      await tester.pumpAndSettle();
+      expect(find.text('승인 대기 모달'), findsOneWidget);
+
+      await returnHome(tester);
+      expect(modal, findsNothing);
+    });
+
+    testWidgets('겹치는 예약을 저장할지는 홈으로 돌아왔을 때 묻는다', (tester) async {
+      await saveAndLeave(tester);
+      final overlap = ReservationOverlapException(
+        customerName: '김철수',
+        overlapCount: 1,
+      );
+
+      creation.complete(left(overlap));
+      await tester.pumpAndSettle();
+      expect(find.text(overlap.title), findsNothing);
+
+      await returnHome(tester);
+      expect(find.text(overlap.title), findsOneWidget);
+    });
+  });
+}

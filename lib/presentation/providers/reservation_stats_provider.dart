@@ -26,8 +26,8 @@ typedef LoadedReservationStats = ({
   ReservationStats stats,
 });
 
-/// 고른 기간과 점포의 예약 통계. 탭을 떠나도 버리지 않으며, 다시 들어올 때 화면이 새로
-/// 불러오게 한다
+/// 고른 기간과 점포의 예약 통계. 탭을 떠나도 버리지 않으며, 화면이 떠날 때 무효화해 다시
+/// 들어올 때 새로 불러온다
 @Riverpod(keepAlive: true, retry: _noRetry)
 Future<LoadedReservationStats> reservationStats(Ref ref) async {
   final useCase = ref.watch(reservationStatsUseCaseProvider);

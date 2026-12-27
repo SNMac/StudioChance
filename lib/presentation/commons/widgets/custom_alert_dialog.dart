@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/extensions/string_extension.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 
@@ -11,6 +12,9 @@ import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 ///
 /// 본문 일부를 강조해야 하면 [content] 대신 [contentSpans]를 넘긴다.
 /// 각 조각의 style은 기본 본문 스타일 위에 덧씌워진다.
+///
+/// 확인 창은 지금 보고 있는 탭 위에 뜬다. 예약 모달의 안내처럼 [context]의 화면을 보면서
+/// 읽어야 하면 [waitsForTab]을 true로 한다. 다른 탭을 보고 있으면 돌아왔을 때 띄운다.
 Future<void> showCustomAlertDialog({
   required BuildContext context,
   required String title,
@@ -22,11 +26,16 @@ Future<void> showCustomAlertDialog({
   bool isDestructive = false,
   VoidCallback? onConfirmBeforePop,
   VoidCallback? onConfirmAfterPop,
-}) {
+  bool waitsForTab = false,
+}) async {
   assert(
     content == null || contentSpans == null,
     'content와 contentSpans는 함께 쓸 수 없다',
   );
+  if (waitsForTab && !context.isInVisibleTab) {
+    await context.untilTabVisible();
+    if (!context.mounted) return;
+  }
   final colorScheme = Theme.of(context).colorScheme;
   final textTheme = Theme.of(context).textTheme;
 

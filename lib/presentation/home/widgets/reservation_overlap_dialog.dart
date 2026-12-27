@@ -29,6 +29,7 @@ Future<bool> saveConfirmingOverlap(
     title: error.title,
     content: error.content,
     confirmText: '저장',
+    waitsForTab: true,
     onConfirmBeforePop: () => isConfirmed = true,
   );
   if (!isConfirmed || !context.mounted) return false;

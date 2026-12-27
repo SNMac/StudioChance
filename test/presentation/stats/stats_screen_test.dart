@@ -91,14 +91,16 @@ void main() {
           routerConfig: GoRouter(
             initialLocation: initialLocation,
             routes: [
-              statsRoute(),
-              GoRoute(
-                path: SCRoute.home.path,
-                builder: (_, _) => const Scaffold(
-                  body: Text('홈 화면'),
-                  bottomNavigationBar: HomeTabBar(),
+              tabsRoute([
+                GoRoute(
+                  path: SCRoute.home.path,
+                  builder: (_, _) => const Scaffold(
+                    body: Text('홈 화면'),
+                    bottomNavigationBar: HomeTabBar(),
+                  ),
                 ),
-              ),
+                statsRoute(),
+              ]),
             ],
           ),
           builder: (context, child) => MediaQuery(

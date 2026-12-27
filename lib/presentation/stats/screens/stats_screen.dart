@@ -8,6 +8,7 @@ import 'package:studio_chance/domain/entities/reservation_stats.dart';
 import 'package:studio_chance/domain/entities/stats_period.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
+import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/reservation_stats_provider.dart';
@@ -31,14 +32,14 @@ class StatsScreen extends ConsumerStatefulWidget {
   ConsumerState<StatsScreen> createState() => _StatsScreenState();
 }
 
-class _StatsScreenState extends ConsumerState<StatsScreen> {
+class _StatsScreenState extends ConsumerState<StatsScreen> with TabLeaveMixin {
   /// 탭에 들어온 뒤 마지막으로 받은 통계가 기기에 저장된 예약으로 계산한 것인지
   bool _wasFromCache = false;
 
+  /// 탭을 떠나도 통계를 버리지 않는다. 다시 들어오면 이전 통계를 보여주면서 새로 불러온다
   @override
-  void initState() {
-    super.initState();
-    // 탭을 떠나도 통계를 버리지 않으므로, 다시 들어오면 새로 불러온다
+  void onTabLeft() {
+    _wasFromCache = false;
     ref.invalidate(reservationStatsProvider);
   }
 
@@ -62,23 +63,27 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       return result.hasError && !isCurrent ? null : loaded;
     }
 
-    ref.listen(reservationStatsProvider, (_, next) {
-      if (next.isLoading) return;
-      if (next.hasError) {
-        // 이전 통계가 그대로 남아 최신으로 보이므로 알린다. 남은 통계가 없으면 화면이 알린다
-        if (visibleOf(next) != null) {
-          showAppToast(context, '최신 통계를 불러오지 못해 이전 통계를 보여줍니다.');
+    // 다른 탭을 보는 동안에는 듣지 않는다. 들으면 점포나 예약이 바뀔 때마다 뒤에서 다시
+    // 조회하고, 다른 탭 위에 안내를 띄운다
+    if (TabScope.isActiveOf(context)) {
+      ref.listen(reservationStatsProvider, (_, next) {
+        if (next.isLoading) return;
+        if (next.hasError) {
+          // 이전 통계가 그대로 남아 최신으로 보이므로 알린다. 남은 통계가 없으면 화면이 알린다
+          if (visibleOf(next) != null) {
+            showAppToast(context, '최신 통계를 불러오지 못해 이전 통계를 보여줍니다.');
+          }
+          return;
         }
-        return;
-      }
-      // 오프라인이면 탭에 들어왔을 때 한 번만 알린다. 이미 알렸으므로 오프라인에서 기간이나
-      // 점포를 바꿔도 다시 알리지 않는다
-      final isFromCache = next.value?.stats.isFromCache ?? false;
-      if (isFromCache && !_wasFromCache) {
-        showAppToast(context, '인터넷에 연결할 수 없어 기기에 저장된 예약으로 계산했습니다.');
-      }
-      _wasFromCache = isFromCache;
-    });
+        // 오프라인이면 탭에 들어왔을 때 한 번만 알린다. 이미 알렸으므로 오프라인에서 기간이나
+        // 점포를 바꿔도 다시 알리지 않는다
+        final isFromCache = next.value?.stats.isFromCache ?? false;
+        if (isFromCache && !_wasFromCache) {
+          showAppToast(context, '인터넷에 연결할 수 없어 기기에 저장된 예약으로 계산했습니다.');
+        }
+        _wasFromCache = isFromCache;
+      });
+    }
 
     final result = ref.watch(reservationStatsProvider);
     final loaded = visibleOf(result);

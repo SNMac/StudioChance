@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
 
 /// 월간 캘린더 날짜 그리드 (5행 × 7열 고정)
@@ -33,6 +34,8 @@ class MonthlyCalendarGrid extends ConsumerWidget {
 
     final totalDays = _daysInMonth(year, month);
 
+    // 탭에 다시 들어오면 다시 빌드해 오늘 날짜를 새로 구한다. 앱을 켠 채 자정을 넘길 수 있다
+    TabScope.isActiveOf(context);
     // 오늘 날짜 — 루프 밖에서 한 번만 계산 (35개 셀 공유)
     final today = DateTime.now();
 

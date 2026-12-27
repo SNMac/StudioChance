@@ -209,6 +209,11 @@ class NotificationController extends _$NotificationController {
 
     final router = ref.read(goRouterProvider);
 
+    // 탭을 옮겨도 화면이 남으므로, 홈에서 띄운 확인 창을 닫지 않으면 옮겨 간 화면 위에 남는다
+    router.routerDelegate.navigatorKey.currentState?.popUntil(
+      (route) => route.settings is Page,
+    );
+
     // 멤버 구성 변화는 해당 위치로 이동만 한다. 점포 상세도 마이페이지 아래에
     // 쌓이므로 뒤로 가면 마이페이지가 나온다
     if (membershipLocation != null) {

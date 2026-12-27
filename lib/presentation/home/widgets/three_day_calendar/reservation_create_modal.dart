@@ -246,6 +246,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
         title: '공간 정보 오류',
         content: '예약 공간 정보를 불러오지 못했습니다.\n잠시 후 다시 시도해 주세요.',
         showCancel: false,
+        waitsForTab: true,
       );
       // 앞서 받은 목록이 남아 있으면 저장할 수 있으므로 그 목록으로 마친다
       if (_spaceOptions.isNotEmpty) _finishOcr(_spaceOptions);
@@ -366,6 +367,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
       title: '자동 입력 확인 필요',
       content: '다음 항목을 직접 확인해 주세요:\n${unmatched.join(', ')}',
       showCancel: false,
+      waitsForTab: true,
     );
   }
 
@@ -475,7 +477,11 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
           widget.onSaved(newReservation, allowOverlap: allowOverlap),
     );
     // 오프라인 등으로 실패하면 입력한 내용을 잃지 않도록 모달을 열어 둔다
-    if (succeeded && mounted && context.isCurrentScreen) Navigator.pop(context);
+    // 저장하는 동안 알림을 눌러 다른 탭으로 갔어도 닫는다. 그래서 다른 탭까지 보는
+    // isCurrentScreen이 아니라 이 탭에서 맨 위인지만 본다
+    if (succeeded && mounted && (ModalRoute.isCurrentOf(context) ?? false)) {
+      Navigator.pop(context);
+    }
   }
 
   void _onAllDayChanged(bool value) {
@@ -521,6 +527,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
               title: e.title,
               content: e.content,
               showCancel: false,
+              waitsForTab: true,
             );
           } else {
             showCustomAlertDialog(
@@ -528,6 +535,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
               title: 'OCR 오류',
               content: '스크린샷 분석에 실패했습니다.\n잠시 후 다시 시도해 주세요.',
               showCancel: false,
+              waitsForTab: true,
             );
           }
         },
@@ -626,7 +634,8 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
   }
 
   Future<void> _startOcr() async {
-    if (!await ensureScreenshotConsent(context, ref) || !mounted) return;
+    if (!await ensureScreenshotConsent(context, ref)) return;
+    if (!mounted || !context.isInVisibleTab) return;
 
     final bytes = await ref
         .read(reservationOcrControllerProvider.notifier)

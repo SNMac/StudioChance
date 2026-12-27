@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:studio_chance/common/exceptions/app_exception.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/store_input/screens/store_form_screen.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
@@ -60,7 +61,7 @@ mixin StoreEditLauncher<T extends ConsumerStatefulWidget> on ConsumerState<T> {
           }
         });
 
-    if (!mounted) return false;
+    if (!mounted || !context.isInVisibleTab) return false;
     return result.fold<Future<bool>>((e) async {
       _showLoadError(e);
       return false;

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -12,6 +13,7 @@ import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/user_use_case_provider.dart';
 import 'package:studio_chance/presentation/commons/store_input/screens/store_form_screen.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
+import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/app_info_provider.dart';
 import 'package:studio_chance/presentation/providers/server_clock_offset_provider.dart';
@@ -23,7 +25,7 @@ import '../../helpers/mocks.dart';
 /// 마이페이지 위젯 테스트 하네스 — 실제 마이페이지 라우트([myPageRoute])로 화면을 이동한다.
 ///
 /// HomeTabBar가 GoRouterState를 읽고 다이얼로그 확인 버튼이 context.pop()을 쓰므로
-/// GoRouter가 필요하다. 점포 수정 화면은 무거워서 넘겨받은 점포만 보여주는 화면으로 바꾼다.
+/// GoRouter가 필요하다. 앱처럼 [tabsRoute]로 홈과 묶는다. 홈과 점포 수정 화면은 무거워서 간단한 화면으로 바꾼다.
 class MyPageHarness {
   MyPageHarness({required this._user, this._initialLocation = '/my-page'}) {
     when(() => authUseCase.getLinkedProviders())
@@ -44,24 +46,32 @@ class MyPageHarness {
   /// 다음에 currentUserProvider를 다시 읽을 때 돌려줄 사용자 (위임·나가기 뒤 상태)
   set user(User user) => _user = user;
 
-  Widget build() {
-    final router = GoRouter(
-      initialLocation: _initialLocation,
-      routes: [
-        myPageRoute(),
+  late final router = GoRouter(
+    initialLocation: _initialLocation,
+    routes: [
+      tabsRoute([
         GoRoute(
-          path: SCRoute.storeEdit.path,
-          builder: (_, state) => Scaffold(
-            body: Text(
-              '수정 화면: ${(state.extra! as StoreEditArgs).store.address}',
-            ),
+          path: SCRoute.home.path,
+          builder: (_, _) => const Scaffold(
+            body: Text('홈 화면'),
+            bottomNavigationBar: HomeTabBar(),
           ),
         ),
-      ],
-    );
+        myPageRoute(),
+      ]),
+      GoRoute(
+        path: SCRoute.storeEdit.path,
+        builder: (_, state) => Scaffold(
+          body: Text('수정 화면: ${(state.extra! as StoreEditArgs).store.address}'),
+        ),
+      ),
+    ],
+  );
 
+  Widget build({List<Override> overrides = const []}) {
     return ProviderScope(
       overrides: [
+        ...overrides,
         currentUserProvider.overrideWith((ref) async => _user),
         storeUseCaseProvider.overrideWith((ref) => storeUseCase),
         userUseCaseProvider.overrideWith((ref) => userUseCase),

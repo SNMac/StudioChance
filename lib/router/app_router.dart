@@ -15,6 +15,7 @@ import 'package:studio_chance/presentation/commons/store_input/screens/store_gui
 import 'package:studio_chance/presentation/commons/store_input/screens/store_address_input_screen.dart';
 import 'package:studio_chance/presentation/commons/store_input/screens/store_color_selection_screen.dart';
 import 'package:studio_chance/presentation/commons/store_input/screens/store_form_screen.dart';
+import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/domain/entities/store.dart';
@@ -138,6 +139,45 @@ GoRoute _inviteCodeColorRoute() => GoRoute(
   ),
 );
 
+/// 하단 탭바의 탭들. 한 번 연 탭은 다른 탭으로 옮겨도 버리지 않는다. 로그아웃하면 탭 밖의
+/// 화면으로 나가므로 모두 버린다. 위젯 테스트도 이 라우트로 실제 탭 이동을 확인한다
+StatefulShellRoute tabsRoute(List<GoRoute> tabs) => StatefulShellRoute(
+  pageBuilder: (context, state, navigationShell) =>
+      _fadePage(state: state, child: navigationShell),
+  navigatorContainerBuilder: (context, navigationShell, children) =>
+      TabStack(currentIndex: navigationShell.currentIndex, children: children),
+  branches: [
+    for (final tab in tabs) StatefulShellBranch(routes: [tab]),
+  ],
+);
+
+/// 홈과 예약 모달 위에 여는 안내문 화면들
+///
+/// 안내문은 탭 바깥([rootNavigatorKey])에 연다. 알림을 누르면 안내문을 연 채 다른 탭으로 옮겨
+/// 가는데, 홈 탭 안에 남으면 옮겨 간 탭에서 뒤로 가기가 듣지 않는다
+GoRoute homeRoute({
+  required GlobalKey<NavigatorState> rootNavigatorKey,
+}) => GoRoute(
+  path: SCRoute.home.path,
+  name: SCRoute.home.name,
+  pageBuilder: (context, state) =>
+      _fadePage(state: state, child: const HomeScreen()),
+  routes: [
+    GoRoute(
+      path: SCRoute.paymentInstruction.path,
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) =>
+          PaymentInstructionScreen(reservation: state.extra as Reservation?),
+    ),
+    GoRoute(
+      path: SCRoute.confirmationNotice.path,
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) =>
+          ConfirmationNoticeScreen(reservation: state.extra as Reservation?),
+    ),
+  ],
+);
+
 /// 예약 통계. 위젯 테스트도 이 라우트로 실제 화면을 연다
 GoRoute statsRoute() => GoRoute(
   path: SCRoute.stats.path,
@@ -241,13 +281,15 @@ class _UnfocusNavigatorObserver extends NavigatorObserver {
 @riverpod
 GoRouter goRouter(Ref ref) {
   final authListenable = AuthStreamListenable(ref);
+  final rootNavigatorKey = GlobalKey<NavigatorState>();
 
   return GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: SCRoute.splash.path,
     debugLogDiagnostics: true,
     refreshListenable: authListenable,
     observers: [_UnfocusNavigatorObserver()],
-    routes: <GoRoute>[
+    routes: <RouteBase>[
       // 스플래시
       GoRoute(
         path: SCRoute.splash.path,
@@ -264,33 +306,12 @@ GoRouter goRouter(Ref ref) {
             _fadePage(state: state, child: const SignInScreen()),
       ),
 
-      // 홈
-      GoRoute(
-        path: SCRoute.home.path,
-        name: SCRoute.home.name,
-        pageBuilder: (context, state) =>
-            _fadePage(state: state, child: const HomeScreen()),
-        routes: [
-          GoRoute(
-            path: SCRoute.paymentInstruction.path,
-            builder: (context, state) => PaymentInstructionScreen(
-              reservation: state.extra as Reservation?,
-            ),
-          ),
-          GoRoute(
-            path: SCRoute.confirmationNotice.path,
-            builder: (context, state) => ConfirmationNoticeScreen(
-              reservation: state.extra as Reservation?,
-            ),
-          ),
-        ],
-      ),
-
-      // 예약 통계
-      statsRoute(),
-
-      // 마이페이지
-      myPageRoute(),
+      // 하단 탭바의 홈·예약 통계·마이페이지
+      tabsRoute([
+        homeRoute(rootNavigatorKey: rootNavigatorKey),
+        statsRoute(),
+        myPageRoute(),
+      ]),
 
       // 점포 수정 — 마이페이지와 예약 모달 위 어디서든 push로 연다 (`pushStoreEdit`)
       GoRoute(

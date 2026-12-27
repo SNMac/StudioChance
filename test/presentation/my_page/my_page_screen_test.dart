@@ -1,15 +1,22 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/constants/app_constants.dart';
+import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
+import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
+import 'package:studio_chance/presentation/my_page/widgets/pending_member_badge.dart';
 import 'package:studio_chance/presentation/my_page/widgets/pending_member_modal.dart';
+import 'package:studio_chance/presentation/providers/consent_controller.dart';
+import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
 
 import '../../helpers/fake_entities.dart';
 import 'my_page_test_harness.dart';
@@ -17,6 +24,7 @@ import 'my_page_test_harness.dart';
 void main() {
   setUpAll(() {
     registerFallbackValue(UserRole.staff);
+    registerFallbackValue(ConsentType.screenshot);
   });
 
   testWidgets('점포 행을 탭하면 그 점포의 상세 화면을 연다', (tester) async {
@@ -260,6 +268,163 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('오류'), findsOneWidget);
+  });
+
+  testWidgets('승인이 끝나기 전에 다른 탭으로 옮겨도 그 탭 위에 실패를 한 번 알린다', (tester) async {
+    final harness = MyPageHarness(user: fakeUser);
+    final store = fakeStore.copyWith(
+      waitingMemberInfos: [
+        StoreMemberInfo(
+          user: fakeUser.copyWith(id: 'applicant-1', nickname: '홍길동'),
+          role: UserRole.staff,
+        ),
+      ],
+    );
+    final result = Completer<Either<Exception, void>>();
+    when(() => harness.storeUseCase.getStore(any()))
+        .thenAnswer((_) async => right(store));
+    when(
+      () => harness.storeUseCase.approveMember(
+        storeId: any(named: 'storeId'),
+        targetUid: any(named: 'targetUid'),
+        role: any(named: 'role'),
+      ),
+    ).thenAnswer((_) => result.future);
+
+    await tester.pumpWidget(harness.build());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('테스트 점포'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('승인 대기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('승인'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('확인'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    // 모달을 닫고 점포 상세에서 뒤로 간 다음 홈 탭으로 옮긴다
+    Navigator.of(tester.element(find.byType(PendingMemberModal))).pop();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('홈'));
+    await tester.pumpAndSettle();
+    expect(find.text('홈 화면'), findsOneWidget);
+
+    result.complete(left(Exception('네트워크 오류')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('홈 화면'), findsOneWidget);
+    expect(find.text('오류'), findsOneWidget);
+  });
+
+  group('다른 탭에 다녀오면', () {
+    late MyPageHarness harness;
+    late Store store;
+
+    Store storeWith({int waiting = 0, String address = '주소'}) =>
+        fakeStore.copyWith(
+          address: address,
+          waitingMemberInfos: [
+            for (var i = 0; i < waiting; i++)
+              StoreMemberInfo(
+                user: fakeUser.copyWith(id: 'applicant-$i'),
+                role: UserRole.staff,
+              ),
+          ],
+        );
+
+    Future<ProviderContainer> pumpMyPage(WidgetTester tester) async {
+      harness = MyPageHarness(user: fakeUser);
+      when(() => harness.storeUseCase.getStore(any()))
+          .thenAnswer((_) async => right(store));
+      await tester.pumpWidget(harness.build());
+      await tester.pumpAndSettle();
+      return ProviderScope.containerOf(tester.element(find.byType(HomeTabBar)));
+    }
+
+    /// 홈에서 안내문을 열었다 닫는 것처럼 점포를 조회하고 놓는다
+    Future<Store?> openNotice(
+      WidgetTester tester,
+      ProviderContainer container,
+    ) async {
+      final provider = storeDetailProvider(fakeStore.id);
+      final subscription = container.listen(provider, (_, _) {});
+      await tester.pumpAndSettle();
+      final store = subscription.read().value;
+      subscription.close();
+      await tester.pumpAndSettle();
+      return store;
+    }
+
+    testWidgets('그사이 들어온 가입 신청이 배지에 보인다', (tester) async {
+      store = storeWith();
+      final container = await pumpMyPage(tester);
+      expect(find.byType(PendingMemberBadge), findsNothing);
+
+      await tester.tap(find.text('홈'));
+      await tester.pumpAndSettle();
+      await openNotice(tester, container);
+      store = storeWith(waiting: 1);
+      await tester.tap(find.text('마이페이지'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PendingMemberBadge), findsOneWidget);
+    });
+
+    testWidgets('새로 조회하는 동안 배지는 이전 인원을 보여준다', (tester) async {
+      store = storeWith(waiting: 1);
+      await pumpMyPage(tester);
+      await tester.tap(find.text('홈'));
+      await tester.pumpAndSettle();
+
+      final reload = Completer<Either<Exception, Store>>();
+      when(() => harness.storeUseCase.getStore(any()))
+          .thenAnswer((_) => reload.future);
+      await tester.tap(find.text('마이페이지'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('승인 대기 1명')), findsOneWidget);
+
+      reload.complete(right(storeWith(waiting: 2)));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('승인 대기 2명')), findsOneWidget);
+    });
+
+    testWidgets('숨은 마이페이지가 홈의 안내문에 예전 점포 정보를 남기지 않는다', (tester) async {
+      store = storeWith(address: '예전 주소');
+      final container = await pumpMyPage(tester);
+      await tester.tap(find.text('홈'));
+      await tester.pumpAndSettle();
+      expect((await openNotice(tester, container))?.address, '예전 주소');
+
+      store = storeWith(address: '새 주소');
+
+      expect((await openNotice(tester, container))?.address, '새 주소');
+    });
+
+    testWidgets('홈에서 동의를 저장하지 못해도 숨은 마이페이지는 알리지 않는다', (tester) async {
+      store = storeWith();
+      final container = await pumpMyPage(tester);
+      await tester.tap(find.text('홈'));
+      await tester.pumpAndSettle();
+      when(
+        () => harness.consentUseCase.saveConsent(
+          uid: any(named: 'uid'),
+          type: any(named: 'type'),
+          isAgreed: any(named: 'isAgreed'),
+        ),
+      ).thenAnswer((_) async => left(Exception('네트워크 오류')));
+
+      // 예약 모달이 저장하고 실패도 스스로 알린다
+      final isSaved = await container
+          .read(consentControllerProvider.notifier)
+          .save(ConsentType.screenshot, isAgreed: true);
+      await tester.pumpAndSettle();
+
+      expect(isSaved, isFalse);
+      expect(find.text('오류'), findsNothing);
+    });
   });
 
   testWidgets('프로필을 탭하면 계정 화면을 연다', (tester) async {

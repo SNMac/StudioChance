@@ -31,6 +31,10 @@ class FakeNotificationUseCase implements NotificationUseCase {
   void emitForegroundMessage(PushMessage message) =>
       _foregroundController.add(message);
 
+  /// 알림을 눌러 앱을 연 상황을 흉내낸다
+  void emitOpenedAppMessage(PushMessage message) =>
+      _openedAppController.add(message);
+
   Future<void> dispose() async {
     await _registeredController.close();
     await _foregroundController.close();
