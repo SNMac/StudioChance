@@ -147,7 +147,8 @@ class StoreUseCaseImpl implements StoreUseCase {
   /// 현재 유저의 다른 점포와 이름이 중복되는지 검증한다.
   /// 다른 점포의 점포 이름이 아니라 내 화면에 보이는 이름(점포 별명, 없으면 점포 이름)과 비교한다.
   /// [store.id]가 [currentUser.storeInfos] 항목과 일치하면 자기 자신이므로 제외한다.
-  /// (신규 생성 시 store.id는 빈 문자열이라 자연히 아무 항목도 제외되지 않는다)
+  /// (신규 생성은 보통 일치하는 항목이 없다. 저장됐는데 응답만 받지 못해 다시 저장할 때는
+  /// 이미 만들어진 자기 자신과 일치한다)
   /// 또한 같은 점포 내 공간명 중복을 검증한다.
   StoreException? _findDuplicateNameError({
     required Store store,

@@ -130,11 +130,14 @@ class OfflineFakeFirestore extends FakeFirebaseFirestore {
   Future<void> expectNotWrittenOffline<E extends Exception>(
     Future<void> Function() write,
   ) async {
+    // fake의 트랜잭션은 안에서 한 쓰기가 끝나기를 기다리지 않는다
+    await pumpEventQueue();
     final before = _storedDocuments();
     isOffline = true;
 
     await expectLater(write(), throwsA(isA<E>()));
 
+    await pumpEventQueue();
     expect(_storedDocuments(), before);
   }
 

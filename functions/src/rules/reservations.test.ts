@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 
 import {
@@ -5,7 +6,15 @@ import {
   assertSucceeds,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
+import {
+  deleteDoc,
+  doc,
+  getDoc,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+} from 'firebase/firestore';
 
 import { createTestEnv } from './helpers.js';
 
@@ -57,6 +66,50 @@ test('ADMIN은 예약을 쓸 수 있다', async () => {
   await assertSucceeds(
     setDoc(doc(db, 'stores/s1/reservations/r4'), { name: '박영희' }),
   );
+});
+
+// 저장됐는데 응답만 받지 못하면 앱은 같은 ID로 다시 저장한다. 앱은 두 시각이 같으면 아무도 고치지
+// 않은 예약으로 보고 덮어쓰므로, 서버가 두 시각을 똑같이 기록하는지도 본다
+test('STAFF는 방금 만든 예약을 같은 ID로 다시 저장할 수 있다 (createReservation 재시도)', async () => {
+  const db = env.authenticatedContext('staff1').firestore();
+  const ref = doc(db, 'stores/s1/reservations/new1');
+  const create = () =>
+    runTransaction(db, async (tx) => {
+      const saved = (await tx.get(ref)).data();
+      if (saved) assert.ok(saved.createdAt.isEqual(saved.updatedAt));
+      tx.set(ref, {
+        name: '김철수',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+  await assertSucceeds(create());
+  await assertSucceeds(create());
+  await assertSucceeds(create());
+});
+
+// 옮겼는데 응답만 받지 못하면 앱은 다시 옮긴다. 이미 없는 원래 문서도 읽을 수 있어야 한다
+test('STAFF는 이미 옮긴 예약을 다시 옮길 수 있다 (moveReservation 재시도)', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'stores/s2'), {
+      name: '옮길 점포',
+      memberById: { staff1: { role: 'STAFF' } },
+    });
+  });
+  const db = env.authenticatedContext('staff1').firestore();
+  const from = doc(db, 'stores/s1/reservations/r1');
+  const to = doc(db, 'stores/s2/reservations/r1');
+  const move = () =>
+    runTransaction(db, async (tx) => {
+      const fromDoc = await tx.get(from);
+      const currentDoc = fromDoc.exists() ? fromDoc : await tx.get(to);
+      tx.set(to, { ...currentDoc.data() });
+      if (fromDoc.exists()) tx.delete(from);
+    });
+
+  await assertSucceeds(move());
+  await assertSucceeds(move());
 });
 
 async function seedScheduledForDeletion(): Promise<void> {

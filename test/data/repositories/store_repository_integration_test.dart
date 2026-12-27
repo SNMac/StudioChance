@@ -20,7 +20,7 @@ import '../../helpers/mocks.dart';
 // 검증할 수 없다. 이 파일의 테스트는 이를 호출하지 않으므로 목은 생성자
 // 파라미터를 채우는 용도로만 쓰인다.
 Store _testStoreEntity(String uid, User adminUser) => Store(
-  id: '',
+  id: FakeFirestoreHelper.generateId(),
   name: '통합 테스트 점포',
   address: '서울시 강남구',
   addressDetail: '101호',

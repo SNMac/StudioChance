@@ -18,6 +18,7 @@ sealed class ReservationException extends AppException {
 
     // 4. 데이터 충돌/처리 실패/취소
     ReservationTransactionException() => '처리에 실패했습니다',
+    ReservationAlreadyModifiedException() => '이미 등록된 예약입니다',
     ReservationCancelledException() => '작업이 취소되었습니다',
 
     // 5. 앱 버전/파싱 문제
@@ -44,6 +45,8 @@ sealed class ReservationException extends AppException {
 
     // 4. 처리 과정
     ReservationTransactionException() => '일시적인 충돌이 발생했습니다.\n잠시 후 다시 시도해 주세요.',
+    ReservationAlreadyModifiedException() =>
+      '앞서 등록된 예약을 다른 멤버가 수정했습니다.\n이 화면을 닫고 캘린더에서 예약을 확인해 주세요.',
     ReservationCancelledException() => '작업이 중단되었습니다.',
 
     // 5. 파싱 에러
@@ -63,6 +66,7 @@ sealed class ReservationException extends AppException {
     ReservationNetworkException() ||
     ReservationResourceExhaustedException() ||
     ReservationTransactionException() ||
+    ReservationAlreadyModifiedException() ||
     ReservationDataParsingException() ||
     ReservationValidationException() ||
     ReservationUnknownException() => false,
@@ -102,6 +106,14 @@ class ReservationNetworkException extends ReservationException {
 /// Firebase Code: `aborted`, `failed-precondition`
 class ReservationTransactionException extends ReservationException {
   ReservationTransactionException({required String message, String? code})
+    : super(message, code: code);
+}
+
+/// 등록하려는 예약이 이미 저장되어 있고, 그 사이 다른 멤버가 고쳤을 때 발생하는 예외
+///
+/// 앞선 저장의 응답을 받지 못해 다시 저장할 때 생긴다. 덮어쓰면 고친 내용이 사라진다
+class ReservationAlreadyModifiedException extends ReservationException {
+  ReservationAlreadyModifiedException({required String message, String? code})
     : super(message, code: code);
 }
 

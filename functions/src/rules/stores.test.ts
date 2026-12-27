@@ -18,6 +18,7 @@ import {
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 
 import { createTestEnv } from './helpers.js';
@@ -382,6 +383,32 @@ test('inviteInfo가 null이면 점포를 만들 수 있다', async () => {
       inviteInfo: null,
     }),
   );
+});
+
+// 저장됐는데 응답만 받지 못하면 앱은 같은 ID로 다시 저장한다. 두 번째 쓰기는 수정으로 판정된다
+test('방금 만든 점포를 같은 ID로 다시 저장할 수 있다 (createStore 재시도)', async () => {
+  const db = env.authenticatedContext('creator1').firestore();
+  const createStore = (name: string) =>
+    writeBatch(db)
+      .set(doc(db, 'stores/new1'), {
+        name,
+        memberById: { creator1: { role: 'ADMIN' } },
+        waitingMemberById: {},
+        inviteInfo: null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+      .set(doc(db, 'users/creator1/storeInfos/new1'), {
+        name,
+        role: 'ADMIN',
+        color: 'RED',
+        memo: '',
+        updatedAt: serverTimestamp(),
+      })
+      .commit();
+
+  await assertSucceeds(createStore('새 점포'));
+  await assertSucceeds(createStore('바꾼 이름'));
 });
 
 test('비멤버는 waitingMemberById에 자기 항목을 추가할 수 있다 (가입 신청)', async () => {

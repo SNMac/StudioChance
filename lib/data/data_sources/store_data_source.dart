@@ -17,6 +17,9 @@ part 'store_data_source.g.dart';
 
 abstract interface class StoreDataSource {
   /// 점포 생성
+  ///
+  /// [store].id를 문서 ID로 쓴다. 저장됐는데 응답만 받지 못해 다시 저장해도
+  /// 같은 문서에 쓰므로 점포가 두 개가 되지 않는다.
   Future<StoreModel> createStore(
     StoreModel store,
     String uid,
@@ -160,20 +163,20 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
     UserStoreInfoModel creatorInfo,
   ) async {
     try {
-      final docRef = _firestore.collection('stores').doc();
+      final docRef = _firestore.collection('stores').doc(store.id);
       final json = store.toJson();
       json['createdAt'] = FieldValue.serverTimestamp();
       json['updatedAt'] = FieldValue.serverTimestamp();
 
       await writeToServer(_firestore, (tx) {
         tx.set(docRef, json);
-        tx.set(_storeInfoRef(uid, docRef.id), {
+        tx.set(_storeInfoRef(uid, store.id), {
           ...creatorInfo.toJson(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
       });
 
-      return store.copyWith(id: docRef.id);
+      return store;
     } catch (e) {
       throw handleFirestoreError(e);
     }

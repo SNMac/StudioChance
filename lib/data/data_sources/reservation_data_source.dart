@@ -12,6 +12,10 @@ abstract interface class ReservationDataSource {
   /// 예약 생성
   ///
   /// Firestore 경로: `stores/{storeId}/reservations/{reservationId}`
+  ///
+  /// [reservation].id를 문서 ID로 쓴다. 저장됐는데 응답만 받지 못해 다시 저장해도
+  /// 같은 문서에 쓰므로 예약이 두 개가 되지 않는다. 그 사이 다른 멤버가 고친 예약이면
+  /// 덮어쓰지 않고 [ReservationAlreadyModifiedException]을 던진다.
   Future<ReservationModel> createReservation(ReservationModel reservation);
 
   /// 예약 단일 조회
@@ -55,7 +59,10 @@ abstract interface class ReservationDataSource {
   /// 예약을 다른 점포로 이동
   ///
   /// [fromStoreId] 점포의 문서를 지우고 [reservation].storeId 점포에 같은 id로 새로 만든다.
-  /// 원래 문서가 없으면 [ReservationNotFoundException]을 던진다. 생성 시각은 원래 값을 유지한다.
+  /// 생성 시각은 원래 값을 유지한다.
+  ///
+  /// 원래 문서가 없고 옮길 점포에 있으면, 옮겼는데 응답만 받지 못해 다시 부른 것으로 보고
+  /// 새 내용만 저장한다. 둘 다 없으면 [ReservationNotFoundException]을 던진다.
   Future<void> moveReservation(
     String fromStoreId,
     ReservationModel reservation,
@@ -132,15 +139,24 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
     ReservationModel reservation,
   ) async {
     try {
-      final docRef = _reservationsRef(reservation.storeId).doc();
+      final docRef = _reservationsRef(reservation.storeId).doc(reservation.id);
 
       final json = reservation.toJson();
       json['createdAt'] = FieldValue.serverTimestamp();
       json['updatedAt'] = FieldValue.serverTimestamp();
 
-      await writeToServer(_firestore, (tx) => tx.set(docRef, json));
+      await _firestore.runTransaction((tx) async {
+        final saved = (await tx.get(docRef)).data();
+        // 등록할 때는 두 시각이 같고, 고치면 updatedAt만 바뀐다
+        if (saved != null && saved['createdAt'] != saved['updatedAt']) {
+          throw ReservationAlreadyModifiedException(
+            message: '이미 저장된 뒤 수정된 예약입니다. id: ${reservation.id}',
+          );
+        }
+        tx.set(docRef, json);
+      }, maxAttempts: serverWriteMaxAttempts);
 
-      return reservation.copyWith(id: docRef.id);
+      return reservation;
     } catch (e) {
       throw handleFirestoreError(e);
     }
@@ -257,18 +273,19 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
       // 삭제와 생성 중 하나만 반영되면 예약이 사라지거나 두 점포에 중복되므로 트랜잭션으로 묶는다
       await _firestore.runTransaction((tx) async {
         final fromDoc = await tx.get(fromRef);
-        if (!fromDoc.exists) {
+        final currentDoc = fromDoc.exists ? fromDoc : await tx.get(toRef);
+        if (!currentDoc.exists) {
           throw ReservationNotFoundException(
             message: '이동할 예약을 찾을 수 없습니다. id: ${reservation.id}',
           );
         }
 
         final json = reservation.toJson();
-        json['createdAt'] = fromDoc.data()?['createdAt'];
+        json['createdAt'] = currentDoc.data()?['createdAt'];
         json['updatedAt'] = FieldValue.serverTimestamp();
 
         tx.set(toRef, json);
-        tx.delete(fromRef);
+        if (fromDoc.exists) tx.delete(fromRef);
       });
     } catch (e) {
       throw handleFirestoreError(e);

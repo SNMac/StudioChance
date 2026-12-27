@@ -170,18 +170,38 @@ void main() {
   // =========================================================================
 
   group('createStore', () {
-    test('점포 문서를 생성하고 Firestore 생성 ID가 반영된 모델을 반환한다', () async {
+    test('점포의 ID로 문서를 만든다', () async {
       final uid = FakeFirestoreHelper.generateId();
       await fakeFirestore.seedUser(uid);
+      final store = _testStore();
 
-      final result = await dataSource.createStore(
-        _testStore(),
+      final result = await dataSource.createStore(store, uid, _creatorInfo);
+
+      expect(result.id, store.id);
+      expect(result.name, '테스트 점포');
+    });
+
+    // 서버에는 저장됐는데 응답만 받지 못하면 앱은 실패로 알고 다시 저장한다
+    test('같은 점포를 이름을 바꿔 다시 저장해도 점포와 점포 항목이 하나씩만 남는다', () async {
+      final uid = FakeFirestoreHelper.generateId();
+      await fakeFirestore.seedUser(uid);
+      final store = _testStore();
+      await dataSource.createStore(store, uid, _creatorInfo);
+
+      await dataSource.createStore(
+        store.copyWith(name: '바꾼 이름'),
         uid,
-        _creatorInfo,
+        _creatorInfo.copyWith(name: '바꾼 이름'),
       );
 
-      expect(result.id, isNotEmpty);
-      expect(result.name, '테스트 점포');
+      final stores = await fakeFirestore.collection('stores').get();
+      expect(stores.docs.map((d) => d.data()['name']), ['바꾼 이름']);
+      final infos = await fakeFirestore
+          .collection('users')
+          .doc(uid)
+          .collection(userStoreInfosCollection)
+          .get();
+      expect(infos.docs.map((d) => d.data()['name']), ['바꾼 이름']);
     });
 
     test('생성자의 점포 항목이 함께 저장된다', () async {

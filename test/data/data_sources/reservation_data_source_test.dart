@@ -57,12 +57,12 @@ void main() {
   // =========================================================================
 
   group('createReservation', () {
-    test('문서를 생성하고 Firestore 생성 ID가 반영된 모델을 반환한다', () async {
+    test('예약의 ID로 문서를 만든다', () async {
       final reservation = _testReservation(storeId: storeId);
 
       final result = await dataSource.createReservation(reservation);
 
-      expect(result.id, isNotEmpty);
+      expect(result.id, reservation.id);
       expect(result.customerName, reservation.customerName);
       expect(result.storeId, storeId);
       // 점포 서브컬렉션 경로(stores/{storeId}/reservations/{id})에 저장되어야 한다
@@ -73,6 +73,61 @@ void main() {
           .doc(result.id)
           .get();
       expect(doc.exists, true);
+    });
+
+    group('서버에는 저장됐는데 응답만 받지 못해 다시 저장하면', () {
+      final createdAt = Timestamp.fromDate(DateTime(2026, 6, 1, 9));
+
+      /// 앞서 저장된 예약. 서버는 [createdAt]과 [updatedAt]을 같은 시각으로 기록한다
+      /// (fake는 필드마다 시각을 따로 구해 미세하게 다르므로 직접 넣는다)
+      Future<ReservationModel> seedSaved({required Timestamp updatedAt}) async {
+        final reservation = _testReservation(storeId: storeId);
+        await fakeFirestore
+            .collection('stores')
+            .doc(storeId)
+            .collection('reservations')
+            .doc(reservation.id)
+            .set({
+              ...reservation.toJson(),
+              'createdAt': createdAt,
+              'updatedAt': updatedAt,
+            });
+        return reservation;
+      }
+
+      Future<List<Object?>> savedNames() async {
+        final saved = await fakeFirestore
+            .collection('stores')
+            .doc(storeId)
+            .collection('reservations')
+            .get();
+        return saved.docs.map((d) => d.data()['customerName']).toList();
+      }
+
+      test('하나만 남고 나중 내용이 저장된다', () async {
+        final reservation = await seedSaved(updatedAt: createdAt);
+
+        await dataSource.createReservation(
+          reservation.copyWith(customerName: '김철수'),
+        );
+
+        expect(await savedNames(), ['김철수']);
+      });
+
+      test('그 사이 다른 멤버가 고친 예약은 덮어쓰지 않고 알린다', () async {
+        final reservation = await seedSaved(
+          updatedAt: Timestamp.fromDate(DateTime(2026, 6, 1, 9, 1)),
+        );
+
+        await expectLater(
+          dataSource.createReservation(
+            reservation.copyWith(customerName: '김철수'),
+          ),
+          throwsA(isA<ReservationAlreadyModifiedException>()),
+        );
+
+        expect(await savedNames(), [reservation.customerName]);
+      });
     });
 
     test(
@@ -362,8 +417,31 @@ void main() {
       expect(moved['createdAt'], originalCreatedAt);
     });
 
+    // 서버에서는 옮겼는데 응답만 받지 못하면 앱은 실패로 알고 다시 옮긴다
+    test('이미 옮긴 예약을 다시 옮기면 생성 시각은 두고 새 내용을 저장한다', () async {
+      final created = await dataSource.createReservation(
+        _testReservation(storeId: storeId),
+      );
+      final originalCreatedAt = (await docRef(
+        storeId,
+        created.id,
+      ).get()).data()!['createdAt'];
+      final moving = created.copyWith(storeId: toStoreId);
+      await dataSource.moveReservation(storeId, moving);
+
+      await dataSource.moveReservation(
+        storeId,
+        moving.copyWith(memo: '다시 저장한 메모'),
+      );
+
+      expect((await docRef(storeId, created.id).get()).exists, false);
+      final moved = (await docRef(toStoreId, created.id).get()).data()!;
+      expect(moved['memo'], '다시 저장한 메모');
+      expect(moved['createdAt'], originalCreatedAt);
+    });
+
     test(
-      '원래 점포에 문서가 없으면 ReservationNotFoundException을 던지고 아무것도 만들지 않는다',
+      '두 점포 모두에 문서가 없으면 ReservationNotFoundException을 던지고 아무것도 만들지 않는다',
       () async {
         final missing = _testReservation(storeId: toStoreId);
 

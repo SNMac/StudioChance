@@ -164,6 +164,27 @@ void main() {
       );
     });
 
+    test('저장됐는데 응답을 받지 못한 점포를 다시 저장하면 자기 이름을 중복으로 보지 않는다', () async {
+      final saved = fakeUser.storeInfos.first;
+      when(() => mockUserRepo.getCurrentUser())
+          .thenAnswer((_) async => right(fakeUser));
+      when(
+        () => mockStoreRepo.createStore(
+          store: any(named: 'store'),
+          color: any(named: 'color'),
+          memo: any(named: 'memo'),
+        ),
+      ).thenAnswer((_) async => right(fakeStore));
+
+      final result = await useCase.createStore(
+        store: fakeStore.copyWith(id: saved.id, name: saved.name),
+        color: StoreColor.blue,
+        memo: '',
+      );
+
+      expectRight(result);
+    });
+
     test('같은 점포 내 공간명이 중복되면 left(SpaceNameDuplicateException)를 반환하고 Repository를 호출하지 않는다', () async {
       when(() => mockUserRepo.getCurrentUser())
           .thenAnswer((_) async => right(fakeUser));

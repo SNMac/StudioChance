@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/common/enums/store_color.dart';
+import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
@@ -127,6 +128,50 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(userReadCount, readBefore + 1);
+  });
+
+  /// 지금까지 저장을 요청한 점포들의 ID
+  List<String> requestedStoreIds() => verify(
+    () => mockStoreUseCase.createStore(
+      store: captureAny(named: 'store'),
+      color: any(named: 'color'),
+      memo: any(named: 'memo'),
+    ),
+  ).captured.map((store) => (store as Store).id).toList();
+
+  testWidgets('저장에 실패한 뒤 다시 저장하면 같은 점포로 저장한다', (tester) async {
+    await openFilledCreationScreen(tester, parentPath: '/my-page');
+    when(
+      () => mockStoreUseCase.createStore(
+        store: any(named: 'store'),
+        color: any(named: 'color'),
+        memo: any(named: 'memo'),
+      ),
+    ).thenAnswer((_) async => left(StoreNetworkException(message: '응답 없음')));
+    await tester.tap(find.text('완료'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('완료'));
+    await tester.pumpAndSettle();
+
+    final ids = requestedStoreIds();
+    expect(ids, hasLength(2));
+    expect(ids.first, isNotEmpty);
+    expect(ids.toSet(), hasLength(1));
+  });
+
+  // 화면이 닫히는 동안 점포 추가를 다시 누르면 새 화면이 같은 컨트롤러를 이어 쓴다
+  testWidgets('저장에 성공한 뒤 이어서 저장하면 방금 만든 점포를 덮어쓰지 않는다', (tester) async {
+    await openFilledCreationScreen(tester, parentPath: '/onboarding');
+
+    await tester.tap(find.text('완료'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('완료'));
+    await tester.pumpAndSettle();
+
+    expect(requestedStoreIds().toSet(), hasLength(2));
   });
 
   testWidgets('온보딩에서 연 점포 생성은 직접 이동하지 않고 라우터 redirect에 맡긴다', (tester) async {

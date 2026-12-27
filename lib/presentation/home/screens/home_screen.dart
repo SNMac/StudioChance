@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
@@ -234,7 +235,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       0,
     );
     final initialReservation = Reservation(
-      id: '',
+      // 저장할 때마다 만들면, 저장됐는데 응답만 받지 못해 다시 저장할 때 예약이 하나 더 생긴다
+      id: const Uuid().v4(),
       storeSummary: defaultStoreSummary,
       writer: StoreMemberInfo(user: currentUser, role: defaultInfo.role),
       status: ReservationStatus.pending,

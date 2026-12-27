@@ -16,8 +16,13 @@ part 'store_creation_controller.g.dart';
 class StoreCreationController extends _$StoreCreationController
     with StoreFormMixin
     implements StoreFormControllerable {
+  /// 만들 점포의 ID. 저장할 때마다 만들면, 저장됐는데 응답만 받지 못해 다시 저장할 때
+  /// 점포가 하나 더 생긴다
+  late String _storeId;
+
   @override
   StoreFormState build() {
+    _storeId = const Uuid().v4();
     final defaultId = const Uuid().v4();
     return StoreFormState(
       color: StoreColor.red,
@@ -36,7 +41,7 @@ class StoreCreationController extends _$StoreCreationController
     if (!state.isValid) return null;
 
     final store = Store(
-      id: '',
+      id: _storeId,
       // 사용자가 끝에 친 공백이 그대로 저장되면 알림 문구 등에서 공백이
       // 겹친다. 중복 검사도 trim한 값으로 하므로 저장도 맞춘다.
       name: state.name.trim(),
@@ -90,6 +95,8 @@ class StoreCreationController extends _$StoreCreationController
           return false;
         },
         (_) {
+          // 화면이 닫히는 동안 다시 열면 이 컨트롤러를 이어 쓰므로, 방금 만든 점포를 덮어쓰지 않게 한다
+          _storeId = const Uuid().v4();
           ref.invalidate(currentUserProvider);
           state = state.copyWith(status: const AsyncData(null));
           return true;

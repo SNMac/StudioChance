@@ -1,6 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:logger/logger.dart';
 
+/// 사용자가 하는 저장의 트랜잭션 시도 횟수. 기본값(5회)은 재시도 간격이 늘어나
+/// 오프라인이라고 알리기까지 8초쯤 걸린다
+const int serverWriteMaxAttempts = 2;
+
 /// Firestore DataSource 공통 에러 핸들링 기반 클래스
 ///
 /// - Firebase 에러 코드 추출 / 파싱 예외 감지 / 도메인 예외 통과 로직을 단일 위치에 구현
@@ -34,8 +38,7 @@ abstract class FirestoreDataSourceBase {
     void Function(Transaction tx) write,
   ) => firestore.runTransaction(
     (tx) async => write(tx),
-    // 기본값(5회)은 재시도 간격이 늘어나 오프라인이라고 알리기까지 8초쯤 걸린다
-    maxAttempts: 2,
+    maxAttempts: serverWriteMaxAttempts,
   );
 
   Exception handleFirestoreError(Object e, [StackTrace? stackTrace]) {
