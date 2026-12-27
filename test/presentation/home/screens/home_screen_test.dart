@@ -14,9 +14,11 @@ import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/domain/entities/holiday_calendar.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
+import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/domain/use_cases/holiday_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/reservation_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 import 'package:studio_chance/presentation/home/screens/payment_instruction_screen.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_create_modal.dart';
@@ -45,11 +47,19 @@ void main() {
   late Completer<Either<Exception, Reservation>> creation;
 
   /// 예약을 구독할 때마다 부른다
-  late Stream<List<Reservation>> Function() watchReservations;
+  late Stream<List<Reservation>> Function(String storeId, DateTime month)
+  watchReservations;
 
   setUpAll(() => registerFallbackValue(FakeReservation()));
 
-  Future<void> pumpHome(WidgetTester tester) async {
+  setUp(() => watchReservations = (_, _) => Stream.value([]));
+
+  /// [settle]이 false면 첫 화면만 그린다. 토스트는 pumpAndSettle을 하는 동안 사라진다
+  Future<void> pumpHome(
+    WidgetTester tester, {
+    User? user,
+    bool settle = true,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(400, 1600);
     tester.view.devicePixelRatio = 1;
@@ -58,7 +68,6 @@ void main() {
     spaces = Completer();
     deletion = Completer();
     creation = Completer();
-    watchReservations = () => Stream.value([]);
     final holidayUseCase = MockHolidayUseCase();
     when(() => holidayUseCase.getHolidayCalendar(years: any(named: 'years')))
         .thenAnswer((_) async => right(const HolidayCalendar()));
@@ -72,7 +81,12 @@ void main() {
         start: any(named: 'start'),
         end: any(named: 'end'),
       ),
-    ).thenAnswer((_) => watchReservations());
+    ).thenAnswer(
+      (invocation) => watchReservations(
+        invocation.namedArguments[#storeId] as String,
+        invocation.namedArguments[#start] as DateTime,
+      ),
+    );
     when(
       () => reservationUseCase.createReservation(
         reservation: any(named: 'reservation'),
@@ -107,15 +121,18 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          currentUserProvider.overrideWith((ref) async => fakeUser),
+          currentUserProvider.overrideWith((ref) async => user ?? fakeUser),
           holidayUseCaseProvider.overrideWithValue(holidayUseCase),
           storeUseCaseProvider.overrideWithValue(storeUseCase),
           reservationUseCaseProvider.overrideWithValue(reservationUseCase),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+          routerConfig: router,
+          builder: (_, child) => ToastHost(child: child!),
+        ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
     container = ProviderScope.containerOf(
       tester.element(find.byType(HomeTabBar)),
     );
@@ -204,19 +221,143 @@ void main() {
   testWidgets('불러오지 못해 빈 예약은 다른 탭에 다녀오면 다시 불러온다', (tester) async {
     await pumpHome(tester);
     // 사용자 조회가 실패한 것처럼, 스스로 다시 연결하지 않는 오류
-    watchReservations = () =>
+    watchReservations = (_, _) =>
         Stream.error(UserNetworkException(message: '네트워크 오류'));
     container.invalidate(homeReservationsProvider);
     await tester.pumpAndSettle();
     final now = DateTime.now();
     final provider = homeReservationsProvider(DateTime(now.year, now.month));
-    expect(container.read(provider).value, isEmpty);
+    expect(container.read(provider).value?.reservations, isEmpty);
 
-    watchReservations = () => Stream.value([fakeReservation]);
+    watchReservations = (_, _) => Stream.value([fakeReservation]);
     await openTab(tester, '마이페이지');
     await openTab(tester, '홈');
 
-    expect(container.read(provider).value, [fakeReservation]);
+    expect(container.read(provider).value?.reservations, [fakeReservation]);
+  });
+
+  group('예약을 불러오지 못했을 때', () {
+    const failed = '테스트 점포의 예약을 불러오지 못했습니다';
+    final userWith2Stores = fakeUser.copyWith(
+      storeInfos: [
+        fakeUser.storeInfos.first,
+        fakeUser.storeInfos.first.copyWith(id: 'store-456', name: '두번째점포'),
+      ],
+    );
+
+    Stream<List<Reservation>> failure() =>
+        Stream.error(ReservationDataParsingException(message: '읽을 수 없는 예약'));
+
+    /// 토스트가 떴다가 사라질 만큼 시간을 보내며 [message]가 떴는지 본다
+    Future<bool> sawToast(
+      WidgetTester tester, [
+      String message = failed,
+    ]) async {
+      var seen = false;
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        seen = seen || find.text(message).evaluate().isNotEmpty;
+      }
+      expect(find.text(message), findsNothing);
+      return seen;
+    }
+
+    testWidgets('점포 이름으로 알리고, 다른 점포의 예약이 바뀌어도 다시 알리지 않는다', (tester) async {
+      final others = StreamController<List<Reservation>>.broadcast();
+      addTearDown(others.close);
+      watchReservations = (storeId, _) =>
+          storeId == 'store-123' ? failure() : others.stream;
+      await pumpHome(tester, user: userWith2Stores, settle: false);
+      await tester.pump();
+      others.add([]);
+      expect(await sawToast(tester), isTrue);
+
+      others.add([fakeReservation]);
+      expect(await sawToast(tester), isFalse);
+    });
+
+    testWidgets('여러 점포면 한 번에 알린다', (tester) async {
+      watchReservations = (_, _) => failure();
+      await pumpHome(tester, user: userWith2Stores, settle: false);
+
+      expect(await sawToast(tester, '테스트 점포 외 1곳의 예약을 불러오지 못했습니다'), isTrue);
+    });
+
+    testWidgets('미리 불러온 달의 실패는 그 달을 볼 때 알린다', (tester) async {
+      await pumpHome(tester);
+      watchReservations = (_, month) =>
+          month == DateTime(2031, 5) ? failure() : Stream.value([]);
+      final calendar = container.read(homeCalendarControllerProvider.notifier);
+      calendar.selectDateFromPicker(DateTime(2031, 3, 15));
+      expect(await sawToast(tester), isFalse);
+
+      // 사흘 중 마지막 날이 5월이다
+      calendar.selectDateFromPicker(DateTime(2031, 4, 29));
+      expect(await sawToast(tester), isTrue);
+
+      calendar.selectDateFromPicker(DateTime(2031, 4, 10));
+      expect(await sawToast(tester), isFalse);
+      calendar.selectDateFromPicker(DateTime(2031, 5, 10));
+      expect(await sawToast(tester), isFalse);
+    });
+
+    testWidgets('다시 불러왔다가 또 실패하면 새로 알린다', (tester) async {
+      final reservations = StreamController<List<Reservation>>.broadcast();
+      addTearDown(reservations.close);
+      watchReservations = (_, _) => reservations.stream;
+      final error = ReservationDataParsingException(message: '읽을 수 없는 예약');
+      await pumpHome(tester, settle: false);
+      await tester.pump();
+      reservations.addError(error);
+      expect(await sawToast(tester), isTrue);
+
+      reservations.add([fakeReservation]);
+      expect(await sawToast(tester), isFalse);
+      reservations.addError(error);
+      expect(await sawToast(tester), isTrue);
+    });
+
+    void reopenApp(WidgetTester tester) {
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+    }
+
+    testWidgets('홈에 다시 들어오면 또 알린다', (tester) async {
+      watchReservations = (_, _) => failure();
+      await pumpHome(tester);
+
+      router.go(SCRoute.myPage.path);
+      expect(await sawToast(tester), isFalse);
+      router.go(SCRoute.home.path);
+      expect(await sawToast(tester), isTrue);
+    });
+
+    testWidgets('앱을 다시 열면 홈을 보고 있을 때만 또 알린다', (tester) async {
+      var subscriptions = 0;
+      watchReservations = (_, _) {
+        subscriptions++;
+        return failure();
+      };
+      await pumpHome(tester);
+
+      reopenApp(tester);
+      expect(await sawToast(tester), isTrue);
+
+      router.go(SCRoute.myPage.path);
+      await tester.pumpAndSettle();
+      subscriptions = 0;
+      reopenApp(tester);
+      expect(await sawToast(tester), isFalse);
+      expect(subscriptions, 0);
+    });
   });
 
   testWidgets('안내문을 연 채 알림을 눌러 떠나도 뒤로 가기가 듣는다', (tester) async {

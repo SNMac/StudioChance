@@ -13,7 +13,8 @@ part of 'home_reservations_provider.dart';
 ///
 /// - 각 점포의 Firestore 변경을 직접 구독 → fetch 없이 즉시 반영
 /// - [ReservationNetworkException] 발생 시 5초 후 재연결 시도
-/// - 그 외 에러(권한 거부 등)는 해당 점포를 빈 목록으로 처리하고 재연결 없이 종료
+/// - 그 외 에러(권한 거부 등)는 재연결하지 않는다
+/// - 불러오지 못한 점포는 [LoadedHomeReservations.failedStoreIds]에 넣고 나머지 점포만 보여준다
 /// - 필터/사용자 변경 시 provider 재실행으로 새 구독 세트 생성
 
 @ProviderFor(homeReservations)
@@ -24,25 +25,27 @@ final homeReservationsProvider = HomeReservationsFamily._();
 ///
 /// - 각 점포의 Firestore 변경을 직접 구독 → fetch 없이 즉시 반영
 /// - [ReservationNetworkException] 발생 시 5초 후 재연결 시도
-/// - 그 외 에러(권한 거부 등)는 해당 점포를 빈 목록으로 처리하고 재연결 없이 종료
+/// - 그 외 에러(권한 거부 등)는 재연결하지 않는다
+/// - 불러오지 못한 점포는 [LoadedHomeReservations.failedStoreIds]에 넣고 나머지 점포만 보여준다
 /// - 필터/사용자 변경 시 provider 재실행으로 새 구독 세트 생성
 
 final class HomeReservationsProvider
     extends
         $FunctionalProvider<
-          AsyncValue<List<Reservation>>,
-          List<Reservation>,
-          Stream<List<Reservation>>
+          AsyncValue<LoadedHomeReservations>,
+          LoadedHomeReservations,
+          Stream<LoadedHomeReservations>
         >
     with
-        $FutureModifier<List<Reservation>>,
-        $StreamProvider<List<Reservation>> {
+        $FutureModifier<LoadedHomeReservations>,
+        $StreamProvider<LoadedHomeReservations> {
   /// 현재 사용자가 접근 가능한 점포 중 필터에서 선택된 점포의 [month] 기간 예약을
   /// 실시간으로 병합하여 스트림으로 반환한다.
   ///
   /// - 각 점포의 Firestore 변경을 직접 구독 → fetch 없이 즉시 반영
   /// - [ReservationNetworkException] 발생 시 5초 후 재연결 시도
-  /// - 그 외 에러(권한 거부 등)는 해당 점포를 빈 목록으로 처리하고 재연결 없이 종료
+  /// - 그 외 에러(권한 거부 등)는 재연결하지 않는다
+  /// - 불러오지 못한 점포는 [LoadedHomeReservations.failedStoreIds]에 넣고 나머지 점포만 보여준다
   /// - 필터/사용자 변경 시 provider 재실행으로 새 구독 세트 생성
   HomeReservationsProvider._({
     required HomeReservationsFamily super.from,
@@ -67,12 +70,12 @@ final class HomeReservationsProvider
 
   @$internal
   @override
-  $StreamProviderElement<List<Reservation>> $createElement(
+  $StreamProviderElement<LoadedHomeReservations> $createElement(
     $ProviderPointer pointer,
   ) => $StreamProviderElement(pointer);
 
   @override
-  Stream<List<Reservation>> create(Ref ref) {
+  Stream<LoadedHomeReservations> create(Ref ref) {
     final argument = this.argument as DateTime;
     return homeReservations(ref, argument);
   }
@@ -88,18 +91,19 @@ final class HomeReservationsProvider
   }
 }
 
-String _$homeReservationsHash() => r'5007758b27ac4cc296917b48fa98340c26644d77';
+String _$homeReservationsHash() => r'47bc74189c9a2f9c55b89c4d26259b89f6fe9350';
 
 /// 현재 사용자가 접근 가능한 점포 중 필터에서 선택된 점포의 [month] 기간 예약을
 /// 실시간으로 병합하여 스트림으로 반환한다.
 ///
 /// - 각 점포의 Firestore 변경을 직접 구독 → fetch 없이 즉시 반영
 /// - [ReservationNetworkException] 발생 시 5초 후 재연결 시도
-/// - 그 외 에러(권한 거부 등)는 해당 점포를 빈 목록으로 처리하고 재연결 없이 종료
+/// - 그 외 에러(권한 거부 등)는 재연결하지 않는다
+/// - 불러오지 못한 점포는 [LoadedHomeReservations.failedStoreIds]에 넣고 나머지 점포만 보여준다
 /// - 필터/사용자 변경 시 provider 재실행으로 새 구독 세트 생성
 
 final class HomeReservationsFamily extends $Family
-    with $FunctionalFamilyOverride<Stream<List<Reservation>>, DateTime> {
+    with $FunctionalFamilyOverride<Stream<LoadedHomeReservations>, DateTime> {
   HomeReservationsFamily._()
     : super(
         retry: null,
@@ -114,7 +118,8 @@ final class HomeReservationsFamily extends $Family
   ///
   /// - 각 점포의 Firestore 변경을 직접 구독 → fetch 없이 즉시 반영
   /// - [ReservationNetworkException] 발생 시 5초 후 재연결 시도
-  /// - 그 외 에러(권한 거부 등)는 해당 점포를 빈 목록으로 처리하고 재연결 없이 종료
+  /// - 그 외 에러(권한 거부 등)는 재연결하지 않는다
+  /// - 불러오지 못한 점포는 [LoadedHomeReservations.failedStoreIds]에 넣고 나머지 점포만 보여준다
   /// - 필터/사용자 변경 시 provider 재실행으로 새 구독 세트 생성
 
   HomeReservationsProvider call(DateTime month) =>
@@ -123,3 +128,63 @@ final class HomeReservationsFamily extends $Family
   @override
   String toString() => r'homeReservationsProvider';
 }
+
+/// 홈 달력에 보이는 날짜의 달마다 예약을 불러오지 못한 점포. 불러오는 중인 달은 들어 있지 않다.
+///
+/// 달력은 앞뒤 달도 미리 불러온다. 그 달의 실패까지 넣으면 보지도 않은 달을 먼저 알리게 된다
+
+@ProviderFor(visibleReservationFailures)
+final visibleReservationFailuresProvider =
+    VisibleReservationFailuresProvider._();
+
+/// 홈 달력에 보이는 날짜의 달마다 예약을 불러오지 못한 점포. 불러오는 중인 달은 들어 있지 않다.
+///
+/// 달력은 앞뒤 달도 미리 불러온다. 그 달의 실패까지 넣으면 보지도 않은 달을 먼저 알리게 된다
+
+final class VisibleReservationFailuresProvider
+    extends
+        $FunctionalProvider<
+          Map<DateTime, Set<String>>,
+          Map<DateTime, Set<String>>,
+          Map<DateTime, Set<String>>
+        >
+    with $Provider<Map<DateTime, Set<String>>> {
+  /// 홈 달력에 보이는 날짜의 달마다 예약을 불러오지 못한 점포. 불러오는 중인 달은 들어 있지 않다.
+  ///
+  /// 달력은 앞뒤 달도 미리 불러온다. 그 달의 실패까지 넣으면 보지도 않은 달을 먼저 알리게 된다
+  VisibleReservationFailuresProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'visibleReservationFailuresProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$visibleReservationFailuresHash();
+
+  @$internal
+  @override
+  $ProviderElement<Map<DateTime, Set<String>>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  Map<DateTime, Set<String>> create(Ref ref) {
+    return visibleReservationFailures(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Map<DateTime, Set<String>> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Map<DateTime, Set<String>>>(value),
+    );
+  }
+}
+
+String _$visibleReservationFailuresHash() =>
+    r'cbbed351a7f8691d62efe593e506ca89d7749713';

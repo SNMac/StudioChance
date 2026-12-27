@@ -16,6 +16,7 @@ import 'package:studio_chance/common/enums/reservation_status.dart';
 import 'package:studio_chance/common/exceptions/app_exception.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart';
 import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
@@ -43,9 +44,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TabLeaveMixin {
   bool _showLoadingOverlay = false;
   Timer? _overlayTimer;
 
+  /// 예약을 불러오지 못했다고 이미 알린 점포 (달마다). 5초마다 다시 연결하거나 달을 오갈 때 같은
+  /// 안내를 되풀이하지 않는다
+  final Map<DateTime, Set<String>> _notifiedFailures = {};
+  late final AppLifecycleListener _lifecycleListener;
+
   @override
   void initState() {
     super.initState();
+    _lifecycleListener = AppLifecycleListener(onShow: _onAppShown);
     // 예약 모달이 열리자마자 공휴일 요금을 계산할 수 있도록 올해·내년분을 미리 불러온다
     final thisYear = DateTime.now().year;
     ref.read(holidayCalendarControllerProvider.notifier).ensureYears({
@@ -57,10 +64,44 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TabLeaveMixin {
   /// 예약 구독을 끊고 다시 들어올 때 새로 구독한다. 불러오지 못한 점포는 다시 연결하지 않고
   /// 비워 두므로, 그대로 두면 앱을 끌 때까지 그 점포의 예약이 없는 것처럼 보인다
   @override
-  void onTabLeft() => ref.invalidate(homeReservationsProvider);
+  void onTabLeft() {
+    _notifiedFailures.clear();
+    ref.invalidate(homeReservationsProvider);
+  }
+
+  /// 앱을 끄지 않고 며칠씩 홈만 볼 수 있으므로, 앱을 다시 열 때마다 아직 불러오지 못한 점포를 알린다
+  void _onAppShown() {
+    _notifiedFailures.clear();
+    // 숨은 홈에서 읽으면 멈춰 둔 예약 구독을 다시 시작한다
+    if (!context.isInVisibleTab) return;
+    _notifyFailures(ref.read(visibleReservationFailuresProvider));
+  }
+
+  /// 달력에는 예약이 없는 것처럼 보이므로 불러오지 못한 점포를 알린다. 다시 불러왔다가 또 실패하면
+  /// 새로 알린다
+  void _notifyFailures(Map<DateTime, Set<String>> failures) {
+    final newStoreIds = <String>{};
+    failures.forEach((month, storeIds) {
+      newStoreIds.addAll(
+        storeIds.difference(_notifiedFailures[month] ?? const {}),
+      );
+      _notifiedFailures[month] = storeIds;
+    });
+
+    final storeInfos =
+        ref.read(currentUserProvider).value?.memberStoreInfos ?? const [];
+    final names = [
+      for (final info in storeInfos)
+        if (newStoreIds.contains(info.id)) info.name,
+    ];
+    if (names.isEmpty) return;
+    final others = names.length > 1 ? ' 외 ${names.length - 1}곳' : '';
+    showAppToast(context, '${names.first}$others의 예약을 불러오지 못했습니다');
+  }
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     _overlayTimer?.cancel();
     super.dispose();
   }
@@ -105,6 +146,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TabLeaveMixin {
         },
       );
     });
+
+    // 다른 탭을 보는 동안에는 듣지 않는다. 들으면 다른 탭 위에 안내를 띄운다
+    if (TabScope.isActiveOf(context)) {
+      ref.listen(
+        visibleReservationFailuresProvider,
+        (_, next) => _notifyFailures(next),
+      );
+    }
 
     // 관리자·스태프인 점포에만 예약을 만들 수 있다. 삭제 예정 점포는 뺀다
     final canCreateReservation = storeInfos.any(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -55,7 +57,7 @@ void main() {
 
   /// autoDispose provider는 구독자가 없으면 즉시 dispose되므로
   /// listen으로 살아있게 유지한 뒤 future를 읽는다.
-  Future<List<Reservation>> readFuture(ProviderContainer container) async {
+  Future<LoadedHomeReservations> readFuture(ProviderContainer container) async {
     final sub = container.listen(homeReservationsProvider(month), (_, _) {});
     addTearDown(sub.close);
     return container.read(homeReservationsProvider(month).future);
@@ -67,7 +69,7 @@ void main() {
 
     final result = await readFuture(container);
 
-    expect(result, isEmpty);
+    expect(result.reservations, isEmpty);
     verifyNever(
       () => mockUseCase.watchReservationsByDateRange(
         storeId: any(named: 'storeId'),
@@ -87,7 +89,7 @@ void main() {
 
     final result = await readFuture(container);
 
-    expect(result, isEmpty);
+    expect(result.reservations, isEmpty);
   });
 
   test('단일 점포의 예약을 반환한다', () async {
@@ -104,8 +106,8 @@ void main() {
 
     final result = await readFuture(container);
 
-    expect(result.length, 1);
-    expect(result.first.id, fakeReservation.id);
+    expect(result.reservations.length, 1);
+    expect(result.reservations.first.id, fakeReservation.id);
   });
 
   test('조회 범위가 month의 1일부터 다음달 1일까지이다', () async {
@@ -174,8 +176,11 @@ void main() {
 
     final result = await readFuture(container);
 
-    expect(result.length, 2);
-    expect(result.map((r) => r.id), containsAll(['res-001', 'res-002']));
+    expect(result.reservations.length, 2);
+    expect(
+      result.reservations.map((r) => r.id),
+      containsAll(['res-001', 'res-002']),
+    );
   });
 
   // 신청자는 아직 멤버가 아니라 Rules가 예약 읽기를 거부한다(PERMISSION_DENIED).
@@ -212,7 +217,7 @@ void main() {
 
     final result = await readFuture(container);
 
-    expect(result.map((r) => r.id), [fakeReservation.id]);
+    expect(result.reservations.map((r) => r.id), [fakeReservation.id]);
     verifyNever(
       () => mockUseCase.watchReservationsByDateRange(
         storeId: 'store-pending',
@@ -260,7 +265,32 @@ void main() {
 
     final result = await readFuture(container);
 
-    expect(result.length, 1);
-    expect(result.first.id, fakeReservation.id);
+    expect(result.reservations.length, 1);
+    expect(result.reservations.first.id, fakeReservation.id);
+    expect(result.failedStoreIds, {'store-456'});
+  });
+
+  test('실패한 점포를 다시 불러오면 실패 목록에서 뺀다', () async {
+    final reservations = StreamController<List<Reservation>>();
+    addTearDown(reservations.close);
+    when(
+      () => mockUseCase.watchReservationsByDateRange(
+        storeId: any(named: 'storeId'),
+        start: any(named: 'start'),
+        end: any(named: 'end'),
+      ),
+    ).thenAnswer((_) => reservations.stream);
+    final container = createContainer(useCase: mockUseCase, user: fakeUser);
+    addTearDown(container.dispose);
+
+    reservations.addError(Exception('읽을 수 없는 예약'));
+    final failed = await readFuture(container);
+    expect(failed.failedStoreIds, {'store-123'});
+
+    reservations.add([fakeReservation]);
+    await pumpEventQueue();
+    final recovered = container.read(homeReservationsProvider(month)).value;
+    expect(recovered?.failedStoreIds, isEmpty);
+    expect(recovered?.reservations, [fakeReservation]);
   });
 }

@@ -369,7 +369,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
     );
     final reservationsList = visibleReservationsOf([
       for (final month in [prevMonth, currMonth, nextMonth, next2Month])
-        ref.watch(homeReservationsProvider(month)).value,
+        ref.watch(homeReservationsProvider(month)).value?.reservations,
     ], selectedStoreIds: ref.watch(homeStoreFilterControllerProvider));
     final (allEvents, reservationsMap, allDayCountByDate) =
         buildEventsFromReservations(reservationsList);
