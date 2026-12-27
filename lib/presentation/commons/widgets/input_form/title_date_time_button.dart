@@ -75,7 +75,9 @@ class _TitleDateTimeButtonState extends State<TitleDateTimeButton> {
                 Flexible(
                   child: FormValueCapsule(
                     text: widget.content,
-                    color: widget.isOpen ? context.systemBlue : context.label,
+                    color: widget.isOpen
+                        ? Theme.of(context).colorScheme.primary
+                        : context.label,
                   ),
                 ),
               ],

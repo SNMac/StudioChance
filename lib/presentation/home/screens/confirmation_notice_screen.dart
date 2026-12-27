@@ -9,7 +9,6 @@ import 'package:studio_chance/presentation/commons/extensions/phone_formatter.da
 import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_update_controller.dart';
-import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
@@ -61,11 +60,17 @@ class ConfirmationNoticeScreen extends ConsumerWidget {
         title: '확정 안내문',
         actions: [
           IconButton(
-            icon: Icon(CupertinoIcons.share, color: context.systemBlue),
+            icon: Icon(
+              CupertinoIcons.share,
+              color: Theme.of(context).colorScheme.primary,
+            ),
             onPressed: () => SharePlus.instance.share(ShareParams(text: text)),
           ),
           IconButton(
-            icon: Icon(CupertinoIcons.doc_on_doc, color: context.systemBlue),
+            icon: Icon(
+              CupertinoIcons.doc_on_doc,
+              color: Theme.of(context).colorScheme.primary,
+            ),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: text));
               showAppToast(context, '복사했습니다');

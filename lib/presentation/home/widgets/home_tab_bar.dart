@@ -59,7 +59,7 @@ class HomeTabBar extends StatelessWidget {
     // 비선택 아이콘/텍스트 색상
     const Color inactiveColor = Color(0xFF999999);
     // 선택된 아이콘/텍스트 색상
-    final Color activeColor = context.systemBlue;
+    final Color activeColor = Theme.of(context).colorScheme.primary;
     final int selectedIndex = _selectedIndexOf(context);
 
     return Container(

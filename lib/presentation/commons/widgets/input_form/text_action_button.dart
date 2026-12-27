@@ -6,7 +6,7 @@ import 'package:studio_chance/presentation/commons/extensions/context_colors.dar
 
 /// iOS plain text button 스타일.
 /// 투명 배경 + titleMedium, 텍스트 중앙 정렬.
-/// [isDestructive]가 true이면 systemRed, 아니면 systemBlue.
+/// [isDestructive]가 true이면 systemRed, 아니면 강조색.
 class TextActionButton extends StatelessWidget {
   final String title;
   final VoidCallback? onPressed;
@@ -32,7 +32,9 @@ class TextActionButton extends StatelessWidget {
         child: Text(
           title,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: isDestructive ? context.systemRed : context.systemBlue,
+            color: isDestructive
+                ? context.systemRed
+                : Theme.of(context).colorScheme.primary,
             fontWeight: fontWeight,
           ),
         ),

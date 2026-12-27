@@ -309,7 +309,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TabLeaveMixin {
 
 // ── FAB 위젯 ──────────────────────────────────────────────────────────────────
 
-/// 예약 등록 버튼 (44×44 원형, systemBlue 배경, plus 아이콘)
+/// 예약 등록 버튼 (44×44 원형, 강조색 배경, plus 아이콘)
 class _AddReservationFab extends StatelessWidget {
   const _AddReservationFab({required this.onPressed, required this.enabled});
 
@@ -318,13 +318,15 @@ class _AddReservationFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return GestureDetector(
       onTap: enabled ? onPressed : null,
       child: Container(
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: context.systemBlue,
+          color: colorScheme.primary,
           shape: BoxShape.circle,
           boxShadow: const [
             BoxShadow(
@@ -335,7 +337,11 @@ class _AddReservationFab extends StatelessWidget {
           ],
         ),
         alignment: Alignment.center,
-        child: const Icon(CupertinoIcons.plus, size: 20, color: Colors.white),
+        child: Icon(
+          CupertinoIcons.plus,
+          size: 20,
+          color: colorScheme.onPrimary,
+        ),
       ),
     );
   }

@@ -73,8 +73,12 @@ class _ImagePreviewPage extends StatelessWidget {
                         child: TextButton(
                           onPressed: () => Navigator.pop(context, true),
                           style: TextButton.styleFrom(
-                            backgroundColor: context.systemBlue,
-                            foregroundColor: Colors.white,
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primary,
+                            foregroundColor: Theme.of(context)
+                                .colorScheme
+                                .onPrimary,
                             textStyle: textTheme.bodyLarge,
                             minimumSize: const Size.fromHeight(44),
                           ),

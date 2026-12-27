@@ -1,5 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
+// ── 강조색 ───────────────────────────────────────────────────────────────────
+// 화면에서는 이 상수 대신 `Theme.of(context).colorScheme`의 primary·onPrimary를 쓴다.
+// 다크는 앱 아이콘의 문 색이다. 흰 배경에서는 대비가 낮아 라이트는 같은 색조를 진하게 했다
+const Color accentColor = Color(0xFF017EB3);
+const Color accentDarkColor = Color(0xFF27B8FE);
+const Color onAccentColor = Color(0xFFFFFFFF);
+const Color onAccentDarkColor = appIconBackgroundColor;
+
+// 강조색의 15%. 강조색을 바꾸면 함께 바꾼다
+const Color accentContainerColor = Color(0x26017EB3);
+const Color accentContainerDarkColor = Color(0x2627B8FE);
+
 /// 앱 아이콘과 스플래시의 배경색.
 /// Android `colors.xml`의 `app_icon_background`, iOS `LaunchScreen.storyboard`와
 /// `AppIcon*.icon`, 로그인 화면의 `app_icon.svg`에도 같은 값이 있다

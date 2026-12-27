@@ -207,7 +207,9 @@ class _LoadFailure extends StatelessWidget {
             onPressed: onRetry,
             child: Text(
               '다시 시도',
-              style: textTheme.bodyLarge?.copyWith(color: context.systemBlue),
+              style: textTheme.bodyLarge?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
             ),
           ),
         ],

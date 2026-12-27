@@ -239,7 +239,9 @@ class _StoreFilterModalState extends ConsumerState<StoreFilterModal>
                                             ? Icon(
                                                 CupertinoIcons.checkmark_alt,
                                                 size: 20,
-                                                color: context.systemBlue,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
                                               )
                                             : null,
                                       ),

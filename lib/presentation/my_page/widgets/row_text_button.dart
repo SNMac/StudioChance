@@ -22,7 +22,9 @@ class RowTextButton extends StatelessWidget {
         label,
         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
           fontWeight: FontWeight.w600,
-          color: onPressed == null ? context.tertiaryLabel : context.systemBlue,
+          color: onPressed == null
+              ? context.tertiaryLabel
+              : Theme.of(context).colorScheme.primary,
         ),
       ),
     );

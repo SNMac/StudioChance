@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:studio_chance/constants/app_constants.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
+import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/status_bar_style.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 import 'package:studio_chance/presentation/providers/consent_sync_controller.dart';
@@ -138,10 +139,10 @@ class MyApp extends ConsumerWidget {
               CupertinoColors.systemGroupedBackground.color,
           colorScheme: ColorScheme.light(
             brightness: Brightness.light,
-            primary: CupertinoColors.systemBlue.color,
-            onPrimary: CupertinoColors.white,
-            primaryContainer: const Color(0x26007AFF),
-            onPrimaryContainer: CupertinoColors.systemBlue.color,
+            primary: accentColor,
+            onPrimary: onAccentColor,
+            primaryContainer: accentContainerColor,
+            onPrimaryContainer: accentColor,
             error: CupertinoColors.systemRed.color,
             onError: CupertinoColors.white,
             errorContainer: const Color(0x26FF3B30),
@@ -150,8 +151,8 @@ class MyApp extends ConsumerWidget {
 
           cupertinoOverrideTheme: CupertinoThemeData(
             brightness: Brightness.light,
-            primaryColor: CupertinoColors.systemBlue.color,
-            primaryContrastingColor: CupertinoColors.white,
+            primaryColor: accentColor,
+            primaryContrastingColor: onAccentColor,
           ),
         ),
 
@@ -174,10 +175,10 @@ class MyApp extends ConsumerWidget {
               CupertinoColors.systemGroupedBackground.darkColor,
           colorScheme: ColorScheme.dark(
             brightness: Brightness.dark,
-            primary: CupertinoColors.systemBlue.darkColor,
-            onPrimary: CupertinoColors.white,
-            primaryContainer: const Color(0x260091FF),
-            onPrimaryContainer: CupertinoColors.systemBlue.darkColor,
+            primary: accentDarkColor,
+            onPrimary: onAccentDarkColor,
+            primaryContainer: accentContainerDarkColor,
+            onPrimaryContainer: accentDarkColor,
             error: CupertinoColors.systemRed.darkColor,
             onError: CupertinoColors.white,
             errorContainer: const Color(0x26FF453A),
@@ -186,8 +187,8 @@ class MyApp extends ConsumerWidget {
 
           cupertinoOverrideTheme: CupertinoThemeData(
             brightness: Brightness.dark,
-            primaryColor: CupertinoColors.systemBlue.darkColor,
-            primaryContrastingColor: CupertinoColors.white,
+            primaryColor: accentDarkColor,
+            primaryContrastingColor: onAccentDarkColor,
           ),
         ),
       ),

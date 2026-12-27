@@ -584,7 +584,7 @@ class _SpaceOptionHeader extends StatelessWidget {
                         ? CupertinoIcons.chevron_down
                         : CupertinoIcons.chevron_right,
                     size: 16,
-                    color: context.systemBlue,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ),
@@ -641,7 +641,7 @@ class _SpaceOptionHeader extends StatelessWidget {
                   child: Icon(
                     CupertinoIcons.doc_on_doc,
                     size: 18,
-                    color: context.systemBlue,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ),
@@ -657,7 +657,7 @@ class _SpaceOptionHeader extends StatelessWidget {
                     child: Icon(
                       CupertinoIcons.plus,
                       size: 24,
-                      color: context.systemBlue,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
