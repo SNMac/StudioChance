@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'package:studio_chance/domain/entities/holiday_calendar.dart';
 import 'package:studio_chance/domain/entities/price_setting.dart';
+import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/domain/entities/store_summary.dart';
 import 'package:studio_chance/common/enums/payment_method.dart';
@@ -118,4 +119,40 @@ extension ReservationPriceSnapshot on Reservation {
           currentJudgement != snapshot.contains(key);
     });
   }
+}
+
+/// 예약 시간이 겹치는지 판정하는 규칙.
+///
+/// `spaceOptions`는 이 예약 점포의 공간 목록이다. 공간이 비어 있거나 점포에서 지운 공간의 예약은
+/// 화면의 공간 이름·요금 계산과 같이 첫 번째 공간의 예약으로 본다 ([SpaceOptionLookup.spaceFor]).
+extension ReservationOverlap on Reservation {
+  /// [other]와 같은 점포의 같은 공간을 같은 시간에 쓰는지 여부.
+  ///
+  /// 종료 시각은 이용 시간에 넣지 않으므로 앞 예약이 끝나는 시각에 시작하면 겹치지 않는다.
+  /// 취소한 예약과 자기 자신은 겹치지 않는 것으로 본다.
+  bool overlapsWith(Reservation other, List<SpaceOption> spaceOptions) =>
+      id != other.id &&
+      status != ReservationStatus.canceled &&
+      other.status != ReservationStatus.canceled &&
+      startTime.isBefore(other.endTime) &&
+      other.startTime.isBefore(endTime) &&
+      _usesSameSpaceAs(other, spaceOptions);
+
+  /// [original]을 이 예약으로 고칠 때 겹치는 예약이 있는지 확인해야 하는지 여부.
+  ///
+  /// 시간·점포·공간을 바꾸거나 취소한 예약을 되살릴 때만 확인한다. 이미 겹친 예약에서 메모처럼
+  /// 관계없는 값만 고칠 때마다 다시 묻지 않게 한다.
+  bool needsOverlapCheckFrom(
+    Reservation original,
+    List<SpaceOption> spaceOptions,
+  ) =>
+      original.status == ReservationStatus.canceled ||
+      !startTime.isAtSameMomentAs(original.startTime) ||
+      !endTime.isAtSameMomentAs(original.endTime) ||
+      !_usesSameSpaceAs(original, spaceOptions);
+
+  bool _usesSameSpaceAs(Reservation other, List<SpaceOption> spaceOptions) =>
+      storeSummary.id == other.storeSummary.id &&
+      spaceOptions.spaceFor(spaceOptionId)?.id ==
+          spaceOptions.spaceFor(other.spaceOptionId)?.id;
 }

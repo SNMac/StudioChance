@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
 import 'package:studio_chance/data/models/reservation_model.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/repositories/reservation_repository_impl.dart';
@@ -156,6 +157,54 @@ void main() {
       );
 
       expectLeft(result);
+    });
+  });
+
+  // =========================================================================
+  // getOverlappingReservations
+  // =========================================================================
+
+  group('getOverlappingReservations', () {
+    final start = DateTime(2026, 5, 1, 10);
+    final end = DateTime(2026, 5, 1, 12);
+
+    test('겹치는 예약을 엔티티로 반환한다', () async {
+      when(
+        () => mockReservationDs.getOverlappingReservations(
+          'store-123',
+          start,
+          end,
+        ),
+      ).thenAnswer((_) async => [fakeReservationModel]);
+      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
+          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
+      when(() => mockUserDs.getUserProfile('user-123'))
+          .thenAnswer((_) async => fakeUserModel);
+
+      final result = await repository.getOverlappingReservations(
+        storeId: 'store-123',
+        currentUid: 'user-123',
+        start: start,
+        end: end,
+      );
+
+      expect(expectRight(result).map((r) => r.id), [fakeReservationModel.id]);
+    });
+
+    // 겹치는 예약이 없는 것으로 보이면 경고 없이 저장된다
+    test('조회하지 못하면 빈 목록이 아니라 left를 반환한다', () async {
+      when(
+        () => mockReservationDs.getOverlappingReservations(any(), any(), any()),
+      ).thenThrow(ReservationNetworkException(message: '오프라인'));
+
+      final result = await repository.getOverlappingReservations(
+        storeId: 'store-123',
+        currentUid: 'user-123',
+        start: start,
+        end: end,
+      );
+
+      expect(expectLeft(result), isA<ReservationNetworkException>());
     });
   });
 

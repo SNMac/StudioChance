@@ -263,6 +263,51 @@ void main() {
   });
 
   // =========================================================================
+  // getOverlappingReservations
+  // =========================================================================
+
+  group('getOverlappingReservations', () {
+    Future<List<String>> overlappingNames() async => [
+      for (final r in await dataSource.getOverlappingReservations(
+        storeId,
+        DateTime(2026, 6, 10, 10),
+        DateTime(2026, 6, 10, 12),
+      ))
+        r.customerName,
+    ];
+
+    Future<void> seed(String name, DateTime start, DateTime end) =>
+        dataSource.createReservation(
+          _testReservation(
+            id: name,
+            storeId: storeId,
+            customerName: name,
+            startTime: start,
+            endTime: end,
+          ),
+        );
+
+    test('먼저 시작해 아직 끝나지 않은 예약까지 겹치는 예약을 모두 반환한다', () async {
+      await seed(
+        '안쪽',
+        DateTime(2026, 6, 10, 11),
+        DateTime(2026, 6, 10, 11, 30),
+      );
+      await seed('전날부터', DateTime(2026, 6, 9, 22), DateTime(2026, 6, 10, 11));
+      await seed('며칠', DateTime(2026, 6, 8), DateTime(2026, 6, 12));
+
+      expect(await overlappingNames(), unorderedEquals(['안쪽', '전날부터', '며칠']));
+    });
+
+    test('시작할 때 끝나거나 끝날 때 시작하는 예약은 반환하지 않는다', () async {
+      await seed('앞', DateTime(2026, 6, 10, 8), DateTime(2026, 6, 10, 10));
+      await seed('뒤', DateTime(2026, 6, 10, 12), DateTime(2026, 6, 10, 14));
+
+      expect(await overlappingNames(), isEmpty);
+    });
+  });
+
+  // =========================================================================
   // watchReservationsByDateRange
   // =========================================================================
 
