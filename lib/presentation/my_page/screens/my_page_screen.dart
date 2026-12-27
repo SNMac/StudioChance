@@ -23,6 +23,7 @@ import 'package:studio_chance/presentation/my_page/widgets/row_text_button.dart'
 import 'package:studio_chance/presentation/commons/widgets/store_color_dot.dart';
 import 'package:studio_chance/presentation/providers/account_deletion_controller.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
+import 'package:studio_chance/presentation/providers/consent_controller.dart';
 import 'package:studio_chance/presentation/providers/server_clock_offset_provider.dart';
 import 'package:studio_chance/presentation/providers/invite_code_controller.dart';
 import 'package:studio_chance/presentation/providers/my_store_settings_controller.dart';
@@ -33,7 +34,7 @@ import 'package:studio_chance/presentation/providers/store_detail_provider.dart'
 import 'package:studio_chance/presentation/providers/store_membership_controller.dart';
 import 'package:studio_chance/router/router_path.dart';
 
-/// 마이페이지 — 프로필, 내 점포, 문의·리뷰, 버전·라이선스.
+/// 마이페이지 — 프로필, 내 점포, 문의·리뷰, 버전·개인정보 설정·라이선스.
 ///
 /// 점포별 기능(점포 정보 수정·승인 대기·멤버 관리·나가기·삭제)은 점포 행을 탭해
 /// 여는 점포 상세 화면에, 닉네임 변경·소셜 로그인 연동·로그아웃·계정 삭제는 프로필을 탭해
@@ -45,7 +46,7 @@ class MyPageScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider).asData?.value;
 
-    // 마이페이지와 그 아래 화면(계정·계정 삭제·점포 상세·위임·내 설정, 승인 대기 모달)의 실패를 여기서
+    // 마이페이지와 그 아래 화면(계정·계정 삭제·개인정보 설정·점포 상세·위임·내 설정, 승인 대기 모달)의 실패를 여기서
     // 한 번만 알린다. 마이페이지는 /my-page 아래 화면이 열려 있는 동안 그 뒤에서 계속
     // mounted 상태라, 아래 화면도 같은 컨트롤러를 들으면 다이얼로그가 두 번 뜬다.
     // 모달은 사용자가 먼저 닫아 버릴 수 있어 모달 쪽 리스너는 결과를 놓칠 수 있다.
@@ -56,6 +57,7 @@ class MyPageScreen extends ConsumerWidget {
       myStoreSettingsControllerProvider,
       pendingMemberControllerProvider,
       inviteCodeControllerProvider,
+      consentControllerProvider,
     ]) {
       ref.listen(provider, (_, next) {
         next.whenOrNull(error: (e, _) => showErrorDialog(context, e));

@@ -1,0 +1,87 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:studio_chance/common/enums/consent_type.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
+import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_caption.dart';
+import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
+import 'package:studio_chance/presentation/commons/widgets/input_form/title_switch_button.dart';
+import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
+import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
+import 'package:studio_chance/presentation/providers/consent_controller.dart';
+
+/// 개인정보 설정 — 스크린샷 전송과 사용 데이터 수집에 동의하거나 철회한다 (ADR-0010)
+///
+/// 저장 실패는 뒤에 깔린 마이페이지가 알린다.
+class PrivacySettingsScreen extends ConsumerStatefulWidget {
+  const PrivacySettingsScreen({super.key});
+
+  @override
+  ConsumerState<PrivacySettingsScreen> createState() =>
+      _PrivacySettingsScreenState();
+}
+
+class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
+  /// 이 화면에서 바꾼 값. 저장과 사용자 정보 갱신을 기다리지 않고 토글에 바로 보여준다
+  final _changed = <ConsentType, bool>{};
+
+  Future<void> _change(ConsentType type, bool isAgreed) async {
+    if (ref.read(consentControllerProvider).isLoading) return;
+
+    setState(() => _changed[type] = isAgreed);
+    final isSaved = await ref
+        .read(consentControllerProvider.notifier)
+        .save(type, isAgreed: isAgreed);
+    if (!isSaved && mounted) setState(() => _changed[type] = !isAgreed);
+  }
+
+  Widget _buildSwitch(ConsentType type, {required String title}) {
+    final isSavedAsAgreed = ref.watch(
+      currentUserProvider.select(
+        (user) => user.value?.hasAgreedTo(type) ?? false,
+      ),
+    );
+    return TitleSwitchButton(
+      title: title,
+      value: _changed[type] ?? isSavedAsAgreed,
+      onChanged: (value) => _change(type, value),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: context.systemGroupedBackground,
+      appBar: const CustomAppBar(title: '개인정보 설정'),
+      body: SingleChildScrollView(
+        child: SafeAreaWithPadding(
+          padding: const EdgeInsetsDirectional.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 24,
+            children: [
+              GroupedFormContainer(
+                footer: const GroupedFormCaption.footer(
+                  "'스크린샷으로 자동 입력'을 쓰면 스크린샷(예약자 이름·연락처 포함)과 "
+                  '내 점포·공간 이름을 Google의 AI(Gemini)로 보내 예약 정보를 입력합니다.',
+                ),
+                children: [
+                  _buildSwitch(ConsentType.screenshot, title: '스크린샷 전송'),
+                ],
+              ),
+              GroupedFormContainer(
+                footer: const GroupedFormCaption.footer(
+                  '앱을 개선하기 위해 사용 데이터를 Google(Firebase)로 보냅니다.',
+                ),
+                children: [
+                  _buildSwitch(ConsentType.usageData, title: '사용 데이터 수집'),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

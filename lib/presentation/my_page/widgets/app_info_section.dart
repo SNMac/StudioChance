@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -11,8 +12,9 @@ import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_fo
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_navigation_button.dart';
 import 'package:studio_chance/presentation/my_page/support_email.dart';
 import 'package:studio_chance/presentation/providers/app_info_provider.dart';
+import 'package:studio_chance/router/router_path.dart';
 
-/// 마이페이지 하단 — 문의·리뷰 카드와 버전·라이선스 카드
+/// 마이페이지 하단 — 문의·리뷰 카드와 버전·개인정보 설정·라이선스 카드
 class AppInfoSection extends ConsumerWidget {
   const AppInfoSection({super.key});
 
@@ -44,6 +46,10 @@ class AppInfoSection extends ConsumerWidget {
               content: packageInfo?.version ?? '',
               isChangeable: true,
               showChevron: false,
+            ),
+            TitleNavigationButton(
+              title: '개인정보 설정',
+              onPressed: () => context.push(SCRoute.privacySettings.fullPath),
             ),
             TitleNavigationButton(
               title: '오픈소스 라이선스',

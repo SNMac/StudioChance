@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/domain/use_cases/auth_use_case_provider.dart';
+import 'package:studio_chance/domain/use_cases/consent_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/user_use_case_provider.dart';
 import 'package:studio_chance/presentation/commons/store_input/screens/store_form_screen.dart';
@@ -32,6 +33,7 @@ class MyPageHarness {
   final storeUseCase = MockStoreUseCase();
   final userUseCase = MockUserUseCase();
   final authUseCase = MockAuthUseCase();
+  final consentUseCase = MockConsentUseCase();
 
   /// 연동된 소셜 계정. 바꾸면 다음에 다시 읽을 때 반영된다
   List<SocialProvider> linkedProviders = [SocialProvider.google];
@@ -64,6 +66,7 @@ class MyPageHarness {
         storeUseCaseProvider.overrideWith((ref) => storeUseCase),
         userUseCaseProvider.overrideWith((ref) => userUseCase),
         authUseCaseProvider.overrideWith((ref) => authUseCase),
+        consentUseCaseProvider.overrideWith((ref) => consentUseCase),
         // 삭제 예정 점포의 남은 기간 표시가 서버 시각을 구한다 (기기 시계와 같다고 둔다)
         serverClockOffsetProvider.overrideWith((ref) async => Duration.zero),
         packageInfoProvider.overrideWith(

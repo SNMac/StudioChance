@@ -26,6 +26,7 @@ import 'package:studio_chance/presentation/my_page/screens/account_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/delegate_admin_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/my_page_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/my_store_color_screen.dart';
+import 'package:studio_chance/presentation/my_page/screens/privacy_settings_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/store_alias_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/store_detail_screen.dart';
 import 'package:studio_chance/presentation/my_page/screens/store_memo_screen.dart';
@@ -175,6 +176,11 @@ GoRoute myPageRoute() => GoRoute(
           ),
         ),
       ],
+    ),
+    // 개인정보 설정 — 스크린샷 전송·사용 데이터 수집 동의
+    GoRoute(
+      path: SCRoute.privacySettings.path,
+      builder: (context, state) => const PrivacySettingsScreen(),
     ),
     // 점포 상세 — 위치는 storeDetailLocation(storeId)
     GoRoute(
