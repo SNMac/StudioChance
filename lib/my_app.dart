@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 import 'package:studio_chance/presentation/providers/notification_controller.dart';
+import 'package:studio_chance/presentation/providers/usage_data_collection_controller.dart';
 import 'package:studio_chance/router/app_router.dart';
 
 class MyApp extends ConsumerWidget {
@@ -18,6 +19,9 @@ class MyApp extends ConsumerWidget {
     // 알림 권한 요청·기기 등록·딥링크 처리를 앱 생명주기 동안 유지한다.
     // (로그인 전에는 컨트롤러 내부에서 아무 동작도 하지 않는다)
     ref.watch(notificationControllerProvider);
+
+    // 사용 데이터 수집을 로그인한 계정의 동의에 맞춘다.
+    ref.watch(usageDataCollectionControllerProvider);
 
     final TextTheme textTheme = TextTheme(
       headlineLarge: TextStyle(
