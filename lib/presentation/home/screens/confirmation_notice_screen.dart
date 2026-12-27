@@ -44,7 +44,7 @@ class ConfirmationNoticeScreen extends ConsumerWidget {
     return storeAsync.when(
       loading: () => const Scaffold(
         appBar: CustomAppBar(title: '확정 안내문'),
-        body: Center(child: CircularProgressIndicator()),
+        body: Center(child: CircularProgressIndicator.adaptive()),
       ),
       error: (_, _) => _buildContent(context, textTheme, null),
       data: (store) => _buildContent(context, textTheme, store),

@@ -48,7 +48,7 @@ class StatsScreen extends ConsumerWidget {
                 // 기간이나 점포를 바꾸면 이전 값을 들고 다시 불러온다. 제목과 숫자의 기간이
                 // 어긋나 보이지 않도록 이전 값 대신 불러오는 중을 보여준다
                 AsyncValue(isLoading: true) => const Center(
-                  child: CupertinoActivityIndicator(),
+                  child: CircularProgressIndicator.adaptive(),
                 ),
                 AsyncValue(hasError: true) => _LoadFailure(
                   onRetry: () => ref.invalidate(reservationStatsProvider),
