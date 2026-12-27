@@ -37,8 +37,10 @@ abstract interface class NotificationRepository {
   Future<PushMessage?> getInitialMessage();
 
   /// 로컬 알림 초기화 (Android 채널 생성 포함)
+  ///
+  /// [onTap]에는 탭한 알림의 메시지가 전달된다. 제목과 본문은 담기지 않는다.
   Future<Either<Exception, void>> initLocalNotifications({
-    required void Function(String? payload) onTap,
+    required void Function(PushMessage message) onTap,
   });
 
   /// iOS 포그라운드에서 시스템이 알림 배너를 직접 표시하도록 설정한다.

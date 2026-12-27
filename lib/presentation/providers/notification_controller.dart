@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
@@ -8,7 +7,6 @@ import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/constants/notification_constants.dart';
-import 'package:studio_chance/data/models/push_message_mapper.dart';
 import 'package:studio_chance/domain/entities/push_message.dart';
 import 'package:studio_chance/domain/use_cases/notification_use_case_provider.dart';
 import 'package:studio_chance/presentation/my_page/widgets/pending_member_modal.dart';
@@ -122,7 +120,7 @@ class NotificationController extends _$NotificationController {
       _handleMessage(pending);
     });
 
-    await useCase.initLocalNotifications(onTap: _handlePayload);
+    await useCase.initLocalNotifications(onTap: _handleMessage);
     if (generation != _buildGeneration) return;
 
     // iOS는 시스템이 포그라운드 배너를 표시하도록 켠다. 이 설정을 끄면
@@ -183,22 +181,6 @@ class NotificationController extends _$NotificationController {
       (error) => _logger.w('FCM 등록 실패 (무시)', error: error),
       (_) {},
     );
-  }
-
-  /// 로컬 알림 payload(JSON 문자열)를 메시지로 되돌려 처리한다.
-  ///
-  /// `showLocalNotification`이 저장한 payload는 `PushMessage.data`를
-  /// `jsonEncode`한 것이므로, 복원도 동일한 변환기(`pushMessageFromData`)를
-  /// 사용해 중복 구현을 피한다.
-  void _handlePayload(String? payload) {
-    if (payload == null || payload.isEmpty) return;
-
-    try {
-      final decoded = jsonDecode(payload) as Map<String, dynamic>;
-      _handleMessage(pushMessageFromData(decoded));
-    } catch (e) {
-      _logger.w('알림 payload 파싱 실패', error: e);
-    }
   }
 
   /// 멤버 구성 변화 알림이면 내 점포 목록·역할과 해당 점포 정보를 다시 읽는다.

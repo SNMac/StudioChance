@@ -144,10 +144,15 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<Either<Exception, void>> initLocalNotifications({
-    required void Function(String? payload) onTap,
+    required void Function(PushMessage message) onTap,
   }) async {
     try {
-      await _localNotificationDataSource.initialize(onTap: onTap);
+      await _localNotificationDataSource.initialize(
+        onTap: (payload) {
+          final message = _messageFromPayload(payload);
+          if (message != null) onTap(message);
+        },
+      );
       return right(null);
     } catch (e) {
       _logger.e('로컬 알림 초기화 실패');
@@ -169,6 +174,18 @@ class NotificationRepositoryImpl implements NotificationRepository {
     } catch (e) {
       _logger.e('로컬 알림 표시 실패');
       return left(toException(e));
+    }
+  }
+
+  /// [showLocalNotification]이 `jsonEncode`한 payload를 메시지로 되돌린다.
+  PushMessage? _messageFromPayload(String? payload) {
+    if (payload == null || payload.isEmpty) return null;
+
+    try {
+      return pushMessageFromData(jsonDecode(payload) as Map<String, dynamic>);
+    } catch (e) {
+      _logger.w('알림 payload 파싱 실패', error: e);
+      return null;
     }
   }
 }

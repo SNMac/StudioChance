@@ -80,7 +80,7 @@ class FakeNotificationUseCase implements NotificationUseCase {
 
   @override
   Future<Either<Exception, void>> initLocalNotifications({
-    required void Function(String? payload) onTap,
+    required void Function(PushMessage message) onTap,
   }) async => right(null);
 
   @override

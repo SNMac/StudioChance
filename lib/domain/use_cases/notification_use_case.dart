@@ -24,7 +24,7 @@ abstract interface class NotificationUseCase {
   Future<PushMessage?> getInitialMessage();
 
   Future<Either<Exception, void>> initLocalNotifications({
-    required void Function(String? payload) onTap,
+    required void Function(PushMessage message) onTap,
   });
 
   /// iOS 포그라운드에서 시스템이 알림 배너를 직접 표시하도록 설정한다.
@@ -72,7 +72,7 @@ class NotificationUseCaseImpl implements NotificationUseCase {
 
   @override
   Future<Either<Exception, void>> initLocalNotifications({
-    required void Function(String? payload) onTap,
+    required void Function(PushMessage message) onTap,
   }) => _notificationRepository.initLocalNotifications(onTap: onTap);
 
   @override
