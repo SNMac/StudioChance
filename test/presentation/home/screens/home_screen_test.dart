@@ -36,6 +36,10 @@ import 'package:studio_chance/router/router_path.dart';
 import '../../../helpers/fake_entities.dart';
 import '../../../helpers/mocks.dart';
 
+/// 홈을 열면 오늘과 가까운 달의 예약과 올해·내년의 공휴일을 미리 불러온다. 언제 실행해도 겹치지
+/// 않도록 지난 해를 쓴다
+const _farYear = 2011;
+
 /// 탭을 옮겨도 홈이 살아 있을 때의 동작
 void main() {
   late GoRouter router;
@@ -206,7 +210,7 @@ void main() {
   testWidgets('월간 캘린더를 펼친 동안만 보고 있는 달의 앞뒤 두 달까지 예약을 불러온다', (tester) async {
     await pumpHome(tester);
     final calendar = container.read(homeCalendarControllerProvider.notifier)
-      ..selectDateFromPicker(DateTime(2031, 3, 15));
+      ..selectDateFromPicker(DateTime(_farYear, 3, 15));
     await tester.pumpAndSettle();
     final loaded = <DateTime>{};
     watchReservations = (_, month) {
@@ -215,13 +219,13 @@ void main() {
     };
 
     // 접혀 있으면 달을 넘겨도 3일 캘린더가 불러온 2~5월에서 늘지 않는다
-    calendar.setDisplayedMonth(DateTime(2031, 9));
+    calendar.setDisplayedMonth(DateTime(_farYear, 9));
     await tester.pumpAndSettle();
     expect(loaded, isEmpty);
 
     calendar.toggleMonthlyCalendar();
     await tester.pumpAndSettle();
-    expect(loaded, {for (var m = 7; m <= 11; m++) DateTime(2031, m)});
+    expect(loaded, {for (var m = 7; m <= 11; m++) DateTime(_farYear, m)});
 
     loaded.clear();
     await tester.fling(
@@ -230,8 +234,8 @@ void main() {
       1000,
     );
     await tester.pumpAndSettle();
-    expect(find.text('2031년 10월'), findsOneWidget);
-    expect(loaded, {DateTime(2031, 12)});
+    expect(find.text('$_farYear년 10월'), findsOneWidget);
+    expect(loaded, {DateTime(_farYear, 12)});
   });
 
   testWidgets('월간 캘린더의 점은 점포 3곳까지 그리고 더 있으면 +를 붙인다', (tester) async {
@@ -275,18 +279,18 @@ void main() {
     await pumpHome(tester);
     final calendar = container.read(homeCalendarControllerProvider.notifier);
 
-    calendar.selectDateFromPicker(DateTime(2031, 5, 15));
+    calendar.selectDateFromPicker(DateTime(_farYear, 5, 15));
     await tester.pumpAndSettle();
-    expect(holidayYears, contains(2031));
-    expect(holidayYears, isNot(contains(2032)));
+    expect(holidayYears, contains(_farYear));
+    expect(holidayYears, isNot(contains(_farYear + 1)));
 
     // 12월 달력에는 다음 해 1월, 1월 달력에는 전년 12월의 날짜도 보인다
-    calendar.setDisplayedMonth(DateTime(2031, 12));
+    calendar.setDisplayedMonth(DateTime(_farYear, 12));
     await tester.pumpAndSettle();
-    expect(holidayYears, contains(2032));
-    calendar.setDisplayedMonth(DateTime(2040));
+    expect(holidayYears, contains(_farYear + 1));
+    calendar.setDisplayedMonth(DateTime(_farYear + 9));
     await tester.pumpAndSettle();
-    expect(holidayYears, containsAll([2039, 2040]));
+    expect(holidayYears, containsAll([_farYear + 8, _farYear + 9]));
   });
 
   group('불러오지 못한 공휴일은', () {
@@ -507,9 +511,21 @@ void main() {
 
       testWidgets('오늘 버튼을 누른 것과 같은 위치로 맞춘다', (tester) async {
         preferences = Completer();
-        await pumpHome(tester, height: 800, preferences: preferences.future);
+        // 화면이 낮을수록 자정 직후에도 맨 위가 아닌 곳으로 스크롤한다
+        await pumpHome(tester, height: 300, preferences: preferences.future);
+        final initial = position(tester).pixels;
         await loadPreferences(tester);
         final loaded = position(tester).pixels;
+
+        final now = DateTime.now();
+        final centered =
+            72 * (now.hour + now.minute / 60) -
+            position(tester).viewportDimension / 2;
+        if (centered < 3) {
+          markTestSkipped('자정 직후에는 배율과 관계없이 맨 위라 다시 맞췄는지 알 수 없다');
+          return;
+        }
+        expect(loaded, greaterThan(initial));
 
         container.read(homeCalendarControllerProvider.notifier).goToToday();
         await tester.pumpAndSettle();
@@ -650,29 +666,29 @@ void main() {
     testWidgets('미리 불러온 달의 실패는 그 달을 볼 때 알린다', (tester) async {
       await pumpHome(tester);
       watchReservations = (_, month) =>
-          month == DateTime(2031, 5) ? failure() : Stream.value([]);
+          month == DateTime(_farYear, 5) ? failure() : Stream.value([]);
       final calendar = container.read(homeCalendarControllerProvider.notifier);
-      calendar.selectDateFromPicker(DateTime(2031, 3, 15));
+      calendar.selectDateFromPicker(DateTime(_farYear, 3, 15));
       expect(await sawToast(tester), isFalse);
 
       // 사흘 중 마지막 날이 5월이다
-      calendar.selectDateFromPicker(DateTime(2031, 4, 29));
+      calendar.selectDateFromPicker(DateTime(_farYear, 4, 29));
       expect(await sawToast(tester), isTrue);
 
-      calendar.selectDateFromPicker(DateTime(2031, 4, 10));
+      calendar.selectDateFromPicker(DateTime(_farYear, 4, 10));
       expect(await sawToast(tester), isFalse);
-      calendar.selectDateFromPicker(DateTime(2031, 5, 10));
+      calendar.selectDateFromPicker(DateTime(_farYear, 5, 10));
       expect(await sawToast(tester), isFalse);
     });
 
     testWidgets('월간 캘린더에서 보고 있는 달의 실패는 펼쳐져 있을 때 알린다', (tester) async {
       await pumpHome(tester);
       watchReservations = (_, month) =>
-          month == DateTime(2031, 9) ? failure() : Stream.value([]);
+          month == DateTime(_farYear, 9) ? failure() : Stream.value([]);
       final calendar = container.read(homeCalendarControllerProvider.notifier)
-        ..selectDateFromPicker(DateTime(2031, 3, 15));
+        ..selectDateFromPicker(DateTime(_farYear, 3, 15));
       await tester.pumpAndSettle();
-      calendar.setDisplayedMonth(DateTime(2031, 9));
+      calendar.setDisplayedMonth(DateTime(_farYear, 9));
       expect(await sawToast(tester), isFalse);
 
       calendar.toggleMonthlyCalendar();
@@ -682,15 +698,15 @@ void main() {
     testWidgets('월간 캘린더가 미리 불러온 달의 실패는 그 달로 넘겼을 때 알린다', (tester) async {
       await pumpHome(tester);
       watchReservations = (_, month) =>
-          month == DateTime(2031, 9) ? failure() : Stream.value([]);
+          month == DateTime(_farYear, 9) ? failure() : Stream.value([]);
       final calendar = container.read(homeCalendarControllerProvider.notifier)
-        ..selectDateFromPicker(DateTime(2031, 3, 15))
+        ..selectDateFromPicker(DateTime(_farYear, 3, 15))
         ..toggleMonthlyCalendar();
       await tester.pumpAndSettle();
-      calendar.setDisplayedMonth(DateTime(2031, 8));
+      calendar.setDisplayedMonth(DateTime(_farYear, 8));
       expect(await sawToast(tester), isFalse);
 
-      calendar.setDisplayedMonth(DateTime(2031, 9));
+      calendar.setDisplayedMonth(DateTime(_farYear, 9));
       expect(await sawToast(tester), isTrue);
     });
 

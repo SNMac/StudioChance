@@ -595,12 +595,13 @@ void main() {
         ),
       );
       final field = find.widgetWithText(TextField, '-5,000');
-      await tester.tap(field);
       const keyboardHeight = 800.0;
+      final keyboardTop = tester.view.physicalSize.height - keyboardHeight;
+      expect(tester.getRect(field).top, greaterThan(keyboardTop));
+      await tester.tap(field);
       tester.view.viewInsets = const FakeViewPadding(bottom: keyboardHeight);
       await tester.pumpAndSettle();
 
-      final keyboardTop = tester.view.physicalSize.height - keyboardHeight;
       expect(tester.getRect(field).bottom, lessThanOrEqualTo(keyboardTop));
     });
 
@@ -1349,6 +1350,7 @@ void main() {
         await turnWheel(tester, '퇴실 일', wheel: 2, items: 1);
 
         expect(find.textContaining('2051.'), findsNothing);
+        expect(find.text('2050. 12. 31. (토)'), findsOneWidget);
       });
 
       testWidgets('자동 입력이 범위 밖의 날짜를 읽으면 넣지 않고 확인하라고 알린다', (tester) async {
