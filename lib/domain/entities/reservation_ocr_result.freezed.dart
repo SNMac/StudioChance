@@ -220,8 +220,8 @@ return $default(_that.platform,_that.customerName,_that.customerPhone,_that.star
 /// @nodoc
 
 
-class _ReservationOcrResult implements ReservationOcrResult {
-  const _ReservationOcrResult({this.platform, this.customerName, this.customerPhone, this.startTime, this.endTime, this.isAllDay, this.headCount, this.memo, this.storeName, this.spaceName});
+class _ReservationOcrResult extends ReservationOcrResult {
+  const _ReservationOcrResult({this.platform, this.customerName, this.customerPhone, this.startTime, this.endTime, this.isAllDay, this.headCount, this.memo, this.storeName, this.spaceName}): super._();
   
 
 @override final  ReservationPlatform? platform;

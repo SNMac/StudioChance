@@ -3,6 +3,8 @@ import { logger } from 'firebase-functions/v2';
 import { defineSecret } from 'firebase-functions/params';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 
+import { currentYearInKst } from './current_year_in_kst.js';
+import { describeError } from './describe_error.js';
 import { fetchOfficialYear } from './fetch_official_year.js';
 import { HolidayDays } from './holiday_days.js';
 import { HolidayYearDoc, planHolidayWrites } from './plan_holiday_writes.js';
@@ -16,11 +18,9 @@ const OFFICIAL_YEAR_OFFSETS = [-1, 0, 1, 2];
 
 /**
  * 예측 공휴일로 채우는 마지막 연도 — `korean-lunar-calendar`가 양력 2050-12-31까지만 지원한다.
- * 올해부터 이 연도까지 채우며, 2051년 이후 예약은 공휴일 여부를 확인할 수 없다.
+ * 올해부터 이 연도까지 채운다. 앱의 달력도 이 연도까지만 다룬다 (`data_constants.dart`의 `calendarMaxYear`).
  */
-const PREDICTED_LAST_YEAR = 2050;
-
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+export const PREDICTED_LAST_YEAR = 2050;
 
 /**
  * 매일 04:00 KST. dev는 10분 늦게 시작한다 — 같은 초에 시작하면 두 프로젝트의 요청이 합쳐져
@@ -52,8 +52,7 @@ export const syncHolidays = onSchedule(
     minBackoffSeconds: 20 * 60,
   },
   async () => {
-    // 서버 시계는 UTC라 1월 1일 0~9시에 작년으로 계산되지 않도록 KST로 연도를 구한다
-    const thisYear = new Date(Date.now() + KST_OFFSET_MS).getUTCFullYear();
+    const thisYear = currentYearInKst();
     const officialYears = OFFICIAL_YEAR_OFFSETS.map((offset) => thisYear + offset);
 
     const official = new Map<number, HolidayDays>();
@@ -108,17 +107,3 @@ export const syncHolidays = onSchedule(
     }
   },
 );
-
-/**
- * 로그용 오류 설명. Error 객체는 구조화 로그에서 {}로 직렬화되므로 문자열로 꺼낸다.
- * fetch는 네트워크 실패를 모두 "fetch failed"로 던지고 실제 원인(연결 시간 초과 등)을
- * `cause`에 담으므로 함께 남긴다.
- */
-function describeError(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  const cause = error.cause;
-  if (cause === undefined) return error.message;
-  const code = (cause as { code?: unknown }).code;
-  const causeText = cause instanceof Error ? cause.message : String(cause);
-  return `${error.message} (cause: ${code ? `${String(code)} ` : ''}${causeText})`;
-}

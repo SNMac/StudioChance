@@ -130,6 +130,7 @@ final class HomeReservationsFamily extends $Family
 }
 
 /// 홈 달력에 보이는 날짜의 달마다 예약을 불러오지 못한 점포. 불러오는 중인 달은 들어 있지 않다.
+/// 월간 캘린더를 펼쳤으면 거기서 보고 있는 달도 넣는다.
 ///
 /// 달력은 앞뒤 달도 미리 불러온다. 그 달의 실패까지 넣으면 보지도 않은 달을 먼저 알리게 된다
 
@@ -138,6 +139,7 @@ final visibleReservationFailuresProvider =
     VisibleReservationFailuresProvider._();
 
 /// 홈 달력에 보이는 날짜의 달마다 예약을 불러오지 못한 점포. 불러오는 중인 달은 들어 있지 않다.
+/// 월간 캘린더를 펼쳤으면 거기서 보고 있는 달도 넣는다.
 ///
 /// 달력은 앞뒤 달도 미리 불러온다. 그 달의 실패까지 넣으면 보지도 않은 달을 먼저 알리게 된다
 
@@ -150,6 +152,7 @@ final class VisibleReservationFailuresProvider
         >
     with $Provider<Map<DateTime, Set<String>>> {
   /// 홈 달력에 보이는 날짜의 달마다 예약을 불러오지 못한 점포. 불러오는 중인 달은 들어 있지 않다.
+  /// 월간 캘린더를 펼쳤으면 거기서 보고 있는 달도 넣는다.
   ///
   /// 달력은 앞뒤 달도 미리 불러온다. 그 달의 실패까지 넣으면 보지도 않은 달을 먼저 알리게 된다
   VisibleReservationFailuresProvider._()
@@ -187,4 +190,4 @@ final class VisibleReservationFailuresProvider
 }
 
 String _$visibleReservationFailuresHash() =>
-    r'cbbed351a7f8691d62efe593e506ca89d7749713';
+    r'e9249a4b0a1800eb7eab5a2ccc0539de0b231ce2';

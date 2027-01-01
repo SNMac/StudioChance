@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ANALYTICS_INSTANCE_IDS_FIELD } from '../analytics/delete_analytics_data.js';
+import { BACKFILL_FIRST_YEAR } from '../holidays/backfill_past_holidays.js';
+import { PREDICTED_LAST_YEAR } from '../holidays/sync_holidays.js';
 import { INVITE_CODE_AVAILABLE_MIN } from '../invite/invite_code.js';
 import { FCM_INSTALLATIONS_COLLECTION } from '../notifications/fcm_installations.js';
 import { JOIN_REQUEST_TYPE } from '../notifications/join_request_payload.js';
@@ -134,6 +136,15 @@ test('초대 코드 유효 시간이 Functions와 앱에서 같다', () => {
   );
 
   assert.equal(Number(dartMinutes), INVITE_CODE_AVAILABLE_MIN);
+});
+
+test('앱의 달력 범위가 공휴일 달력을 채우는 범위와 같다', () => {
+  const dataConstants = read('lib/constants/data_constants.dart');
+  const yearOf = (name: string) =>
+    Number(capture(dataConstants, new RegExp(`const int ${name} = (\\d+);`), name));
+
+  assert.equal(yearOf('calendarMinYear'), BACKFILL_FIRST_YEAR);
+  assert.equal(yearOf('calendarMaxYear'), PREDICTED_LAST_YEAR);
 });
 
 test('멤버 역할 값과 표시 이름이 Functions와 앱에서 같다', () => {

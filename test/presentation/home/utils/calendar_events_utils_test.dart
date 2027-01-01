@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studio_chance/common/enums/reservation_status.dart';
+import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
+import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/reservation_summary.dart';
 import 'package:studio_chance/presentation/home/utils/calendar_events_utils.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_cell.dart';
@@ -522,6 +525,104 @@ void main() {
       );
 
       expect(visible.map((r) => r.id), ['a1']);
+    });
+  });
+
+  // ===========================================================================
+  // reservationDotsByDate
+  // ===========================================================================
+
+  group('reservationDotsByDate', () {
+    final storeInfos = [
+      for (final (id, color) in [
+        ('a', StoreColor.red),
+        ('b', StoreColor.blue),
+        ('c', StoreColor.green),
+        ('d', StoreColor.blue),
+      ])
+        fakeUser.storeInfos.first.copyWith(id: id, color: color),
+    ];
+
+    Reservation reservation(
+      String storeId,
+      DateTime start,
+      DateTime end, {
+      ReservationStatus status = ReservationStatus.confirmed,
+      bool isAllDay = false,
+    }) => fakeReservation.copyWith(
+      id: '$storeId-$start-$status',
+      storeSummary: fakeStoreSummary.copyWith(id: storeId),
+      startTime: start,
+      endTime: end,
+      status: status,
+      isAllDay: isAllDay,
+    );
+
+    Map<DateTime, List<StoreColor>> dotsOf(List<Reservation> reservations) =>
+        reservationDotsByDate(reservations, storeInfos: storeInfos);
+
+    final day = DateTime(2026, 5, 18);
+    DateTime at(int dayOffset, [int hour = 0]) =>
+        DateTime(2026, 5, 18 + dayOffset, hour);
+
+    test('한 점포에 예약이 여러 건이어도 점은 하나다', () {
+      final dots = dotsOf([
+        reservation('a', at(0, 10), at(0, 11)),
+        reservation('a', at(0, 12), at(0, 13)),
+      ]);
+
+      expect(dots[day], [StoreColor.red]);
+      expect(dots.keys, [day]);
+    });
+
+    test('예약한 순서와 관계없이 점포 목록 순서로 두고, 색이 같은 점포는 점도 둘이다', () {
+      final dots = dotsOf([
+        reservation('d', at(0, 9), at(0, 10)),
+        reservation('b', at(0, 11), at(0, 12)),
+        reservation('a', at(0, 13), at(0, 14)),
+      ]);
+
+      expect(dots[day], [StoreColor.red, StoreColor.blue, StoreColor.blue]);
+    });
+
+    test('입금 대기는 넣고 예약 취소는 뺀다', () {
+      final dots = dotsOf([
+        reservation(
+          'a',
+          at(0, 10),
+          at(0, 11),
+          status: ReservationStatus.canceled,
+        ),
+        reservation(
+          'b',
+          at(0, 10),
+          at(0, 11),
+          status: ReservationStatus.pending,
+        ),
+        reservation(
+          'a',
+          at(1, 10),
+          at(1, 11),
+          status: ReservationStatus.canceled,
+        ),
+      ]);
+
+      expect(dots[day], [StoreColor.blue]);
+      expect(dots[at(1)], isNull);
+    });
+
+    test('여러 날에 걸친 예약은 걸친 날마다 둔다', () {
+      final dots = dotsOf([reservation('a', at(0, 22), at(2, 2))]);
+
+      expect(dots.keys, [at(0), at(1), at(2)]);
+    });
+
+    test('자정에 끝나는 예약은 다음 날에 두지 않는다', () {
+      expect(dotsOf([reservation('a', at(0, 22), at(1))]).keys, [at(0)]);
+      expect(dotsOf([reservation('a', at(0), at(2), isAllDay: true)]).keys, [
+        at(0),
+        at(1),
+      ]);
     });
   });
 }

@@ -1,6 +1,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:studio_chance/common/utils/date_time_clamp.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/providers/hour_height_preference_provider.dart';
 
@@ -97,10 +99,16 @@ class HomeCalendarController extends _$HomeCalendarController {
   }
 
   /// 날짜 선택: selectedStartDate 및 displayedMonth 업데이트 (월간 캘린더 상태 유지)
+  ///
+  /// 사흘이 모두 캘린더 범위에 들도록 맞춘다. 마지막 날을 고르면 그날이 세 번째 열에 온다
   void selectDate(DateTime date) {
+    final start = DateTime(date.year, date.month, date.day).clampTo(
+      calendarStart,
+      DateTime(calendarMaxYear + 1, 1, 1 - threeDayVisibleColumnCount),
+    );
     state = state.copyWith(
-      selectedStartDate: DateTime(date.year, date.month, date.day),
-      displayedMonth: DateTime(date.year, date.month, 1),
+      selectedStartDate: start,
+      displayedMonth: DateTime(start.year, start.month, 1),
     );
   }
 
@@ -124,11 +132,7 @@ class HomeCalendarController extends _$HomeCalendarController {
   void goToToday() {
     _threeDayTransition = CalendarTransitionKind.animate;
     _monthlyTransition = CalendarTransitionKind.animate;
-    final now = DateTime.now();
-    state = state.copyWith(
-      selectedStartDate: DateTime(now.year, now.month, now.day),
-      displayedMonth: DateTime(now.year, now.month, 1),
-    );
+    selectDate(DateTime.now());
     ref.read(scrollToCurrentTimeTriggerProvider.notifier).trigger();
   }
 
@@ -139,27 +143,14 @@ class HomeCalendarController extends _$HomeCalendarController {
     );
   }
 
-  /// 날짜를 days만큼 이동, displayedMonth는 이동 후 날짜 기준으로 업데이트
-  void navigateDays(int days) {
-    final newStart = state.selectedStartDate.add(Duration(days: days));
-    state = state.copyWith(
-      selectedStartDate: newStart,
-      displayedMonth: DateTime(newStart.year, newStart.month, 1),
-    );
-  }
-
   /// 3일 캘린더 스와이프 시 날짜 이동 (ThreeDayCalendar.onPageChanged에서 호출)
   /// 월 경계 통과 시 월간 캘린더 animateToPage
   void selectDateFromSwipe(DateTime date) {
-    final newStart = DateTime(date.year, date.month, date.day);
     final newMonth = DateTime(date.year, date.month, 1);
     if (newMonth != state.displayedMonth) {
       _monthlyTransition = CalendarTransitionKind.animate;
     }
-    state = state.copyWith(
-      selectedStartDate: newStart,
-      displayedMonth: newMonth,
-    );
+    selectDate(date);
   }
 
   /// 월간 캘린더 날짜 탭 시 이동 (monthly_calendar_grid.dart에서 호출)

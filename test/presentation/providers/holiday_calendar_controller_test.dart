@@ -89,6 +89,24 @@ void main() {
     expect(state.isUnconfirmed(DateTime(2030, 1, 1)), isTrue);
   });
 
+  test('한 연도를 읽지 못해도 함께 요청한 다른 연도는 불러온다', () async {
+    // 오프라인에서는 기기에 받아 둔 연도만 읽을 수 있고, 하나라도 없으면 그 조회 전체가 실패한다
+    when(
+      () => useCase.getHolidayCalendar(
+        years: any(named: 'years', that: contains(2029)),
+      ),
+    ).thenAnswer((_) async => left(Exception('네트워크 오류')));
+    final container = buildContainer();
+
+    await container
+        .read(holidayCalendarControllerProvider.notifier)
+        .ensureYears({2029, 2030});
+
+    final state = container.read(holidayCalendarControllerProvider);
+    expect(state.isUnconfirmed(DateTime(2029, 1, 1)), isTrue);
+    expect(state.calendar.isHoliday(DateTime(2030, 1, 1)), isFalse);
+  });
+
   test('공휴일 달력이 없는 연도(동기화 범위 밖)도 확인 실패로 본다', () async {
     when(() => useCase.getHolidayCalendar(years: {2099}))
         .thenAnswer((_) async => right(const HolidayCalendar()));

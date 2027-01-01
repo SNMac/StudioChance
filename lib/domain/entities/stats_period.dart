@@ -26,14 +26,14 @@ abstract class StatsPeriod with _$StatsPeriod {
   DateTime get start => switch (unit) {
     StatsPeriodUnit.day => DateTime(year, month),
     StatsPeriodUnit.month => DateTime(year),
-    StatsPeriodUnit.year => DateTime(calendarMinYear),
+    StatsPeriodUnit.year => calendarStart,
   };
 
   /// 범위의 끝 (제외)
   DateTime get end => switch (unit) {
     StatsPeriodUnit.day => DateTime(year, month + 1),
     StatsPeriodUnit.month => DateTime(year + 1),
-    StatsPeriodUnit.year => DateTime(calendarMaxYear + 1),
+    StatsPeriodUnit.year => calendarEnd,
   };
 
   /// 비교할 지난 기간. 전체 기간(년)은 비교할 기간이 없어 null이다

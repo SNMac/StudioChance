@@ -27,9 +27,10 @@ abstract class HolidayCalendarState with _$HolidayCalendarState {
       settledYears.contains(date.year) && calendar.isHoliday(date) == null;
 }
 
-/// 예약 모달이 가격을 동기로 계산할 수 있도록 공휴일 달력을 연도별로 들고 있는 컨트롤러.
+/// 예약 모달이 가격을 동기로 계산하고 캘린더가 공휴일을 표시할 수 있도록 공휴일 달력을 연도별로
+/// 들고 있는 컨트롤러.
 ///
-/// 홈 진입 시 올해·내년분을 미리 불러오고, 모달에서 다른 연도를 고르면 그 연도를
+/// 홈 진입 시 올해·내년분을 미리 불러오고, 캘린더에서 다른 연도를 보거나 모달에서 고르면 그 연도를
 /// [ensureYears]로 불러온다. Firestore 오프라인 캐시가 있어 대부분 바로 응답한다.
 @Riverpod(keepAlive: true)
 class HolidayCalendarController extends _$HolidayCalendarController {
@@ -53,6 +54,10 @@ class HolidayCalendarController extends _$HolidayCalendarController {
         .toSet(),
   );
 
+  /// 읽지 못했던 연도를 다시 불러온다. 캘린더는 공휴일을 읽지 못해도 안내하지 않으므로, 앱을
+  /// 다시 열거나 홈에 다시 들어올 때 부른다
+  Future<void> retryFailedYears() => _load({..._failedYears});
+
   /// [years]를 이미 불러왔더라도 다시 조회한다.
   ///
   /// 앱을 켜둔 사이 서버 동기화로 공휴일 달력이 바뀌면(임시공휴일, 예측→공식 교체)
@@ -60,39 +65,40 @@ class HolidayCalendarController extends _$HolidayCalendarController {
   /// 예약 모달을 열 때 호출해 공간 옵션을 새로 받는 것과 같은 수준으로 맞춘다.
   Future<void> refreshYears(Set<int> years) => _load(years);
 
-  Future<void> _load(Set<int> years) async {
-    final targets = years.where((y) => !_loadingYears.contains(y)).toSet();
-    if (targets.isEmpty) return;
+  /// 연도마다 따로 조회한다. 오프라인에서는 기기에 받아 두지 않은 연도를 읽지 못하는데, 한 번에
+  /// 조회하면 받아 둔 연도까지 함께 실패한다
+  Future<void> _load(Set<int> years) => Future.wait([
+    for (final year in years)
+      if (!_loadingYears.contains(year)) _loadYear(year),
+  ]);
 
-    _loadingYears.addAll(targets);
+  Future<void> _loadYear(int year) async {
+    _loadingYears.add(year);
     final result = await ref
         .read(holidayUseCaseProvider)
-        .getHolidayCalendar(years: targets);
-    _loadingYears.removeAll(targets);
+        .getHolidayCalendar(years: {year});
+    _loadingYears.remove(year);
     if (!ref.mounted) return;
 
     final calendar = result.fold(
       (error) {
-        _logger.w('공휴일 달력 조회 실패 — years: $targets', error: error);
-        _failedYears.addAll(targets);
+        _logger.w('공휴일 달력 조회 실패 — year: $year', error: error);
+        _failedYears.add(year);
         return state.calendar;
       },
       (loaded) {
-        _failedYears.removeAll(targets);
+        _failedYears.remove(year);
         // 다시 조회한 연도는 결과로 통째로 바꾼다 — 문서가 사라진 연도도 반영되도록
-        final kept = {
-          for (final MapEntry(key: year, value: days)
-              in state.calendar.daysByYear.entries)
-            if (!targets.contains(year)) year: days,
-        };
         return state.calendar.copyWith(
-          daysByYear: {...kept, ...loaded.daysByYear},
+          daysByYear: {...state.calendar.daysByYear}
+            ..remove(year)
+            ..addAll(loaded.daysByYear),
         );
       },
     );
     state = state.copyWith(
       calendar: calendar,
-      settledYears: {...state.settledYears, ...targets},
+      settledYears: {...state.settledYears, year},
     );
   }
 }

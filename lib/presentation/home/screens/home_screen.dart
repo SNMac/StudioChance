@@ -58,8 +58,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TabLeaveMixin {
     ref.read(holidayCalendarControllerProvider.notifier).ensureYears({
       thisYear,
       thisYear + 1,
+      ..._yearsShownWith(
+        ref.read(homeCalendarControllerProvider).displayedMonth,
+      ),
     });
   }
+
+  /// [month]를 볼 때 캘린더에 보이는 연도. 1월과 12월에는 앞뒤 해의 날짜도 보인다
+  Set<int> _yearsShownWith(DateTime month) => {
+    for (final offset in [-1, 0, 1])
+      DateTime(month.year, month.month + offset).year,
+  };
 
   /// 예약 구독을 끊고 다시 들어올 때 새로 구독한다. 불러오지 못한 점포는 다시 연결하지 않고
   /// 비워 두므로, 그대로 두면 앱을 끌 때까지 그 점포의 예약이 없는 것처럼 보인다
@@ -67,13 +76,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TabLeaveMixin {
   void onTabLeft() {
     _notifiedFailures.clear();
     ref.invalidate(homeReservationsProvider);
+    unawaited(
+      context.untilTabVisible().then((_) {
+        if (mounted) _retryFailedHolidays();
+      }),
+    );
   }
+
+  void _retryFailedHolidays() =>
+      ref.read(holidayCalendarControllerProvider.notifier).retryFailedYears();
 
   /// 앱을 끄지 않고 며칠씩 홈만 볼 수 있으므로, 앱을 다시 열 때마다 아직 불러오지 못한 점포를 알린다
   void _onAppShown() {
     _notifiedFailures.clear();
     // 숨은 홈에서 읽으면 멈춰 둔 예약 구독을 다시 시작한다
     if (!context.isInVisibleTab) return;
+    _retryFailedHolidays();
     _notifyFailures(ref.read(visibleReservationFailuresProvider));
   }
 
@@ -120,6 +138,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TabLeaveMixin {
     );
     final selectedStartDate = ref.watch(
       homeCalendarControllerProvider.select((s) => s.selectedStartDate),
+    );
+
+    ref.listen(
+      homeCalendarControllerProvider.select((s) => s.displayedMonth),
+      (_, month) => ref
+          .read(holidayCalendarControllerProvider.notifier)
+          .ensureYears(_yearsShownWith(month)),
     );
 
     ref.listen(homeReservationActionsControllerProvider, (_, next) {

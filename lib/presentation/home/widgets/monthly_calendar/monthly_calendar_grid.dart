@@ -1,22 +1,31 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:studio_chance/common/enums/store_color.dart';
+import 'package:studio_chance/constants/data_constants.dart';
+import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/widgets/store_color_dot.dart';
 import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
+import 'package:studio_chance/presentation/home/utils/calendar_day_kind.dart';
+import 'package:studio_chance/presentation/providers/holiday_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
+
+/// 이전/다음 달 날짜의 숫자와 점의 불투명도
+const double _fadedOpacity = 0.3;
 
 /// 월간 캘린더 날짜 그리드 (5행 × 7열 고정)
 class MonthlyCalendarGrid extends ConsumerWidget {
   /// 표시할 연월 (day=1 고정)
   final DateTime displayedMonth;
 
-  /// 3일 캘린더의 첫 번째 날짜
-  final DateTime selectedStartDate;
+  /// 날짜(자정)마다 점으로 그릴 점포 색
+  final Map<DateTime, List<StoreColor>> reservationDots;
 
   const MonthlyCalendarGrid({
     super.key,
     required this.displayedMonth,
-    required this.selectedStartDate,
+    required this.reservationDots,
   });
 
   /// 해당 월의 날짜 수 계산
@@ -44,7 +53,10 @@ class MonthlyCalendarGrid extends ConsumerWidget {
     final prevYear = month == 1 ? year - 1 : year;
     final prevMonthDays = _daysInMonth(prevYear, prevMonth);
 
-    // 선택된 3일 범위
+    // 선택된 3일 범위. 3일 캘린더를 넘길 때마다 바뀌므로, 점을 계산하는 부모 대신 여기서 구독한다
+    final selectedStartDate = ref.watch(
+      homeCalendarControllerProvider.select((s) => s.selectedStartDate),
+    );
     final selectedDay1 = DateTime(
       selectedStartDate.year,
       selectedStartDate.month,
@@ -52,6 +64,10 @@ class MonthlyCalendarGrid extends ConsumerWidget {
     );
     final selectedDay2 = selectedDay1.add(const Duration(days: 1));
     final selectedDay3 = selectedDay1.add(const Duration(days: 2));
+
+    final holidays = ref.watch(
+      holidayCalendarControllerProvider.select((s) => s.calendar),
+    );
 
     return Column(
       children: List.generate(6, (row) {
@@ -89,6 +105,10 @@ class MonthlyCalendarGrid extends ConsumerWidget {
               }
 
               final cellDate = DateTime(cellYear, cellMonth, day);
+              // 첫 달과 마지막 달에는 캘린더 범위 밖의 날짜도 보인다
+              final isInCalendar =
+                  !cellDate.isBefore(calendarStart) &&
+                  cellDate.isBefore(calendarEnd);
 
               // 오늘 날짜 판별 (today는 루프 밖에서 한 번만 계산)
               final bool isToday =
@@ -96,28 +116,25 @@ class MonthlyCalendarGrid extends ConsumerWidget {
                   cellDate.month == today.month &&
                   cellDate.day == today.day;
 
-              // 기본 텍스트 색상 (요일 기준)
-              final Color baseColor;
-              if (col == 0) {
-                baseColor = context.systemRed;
-              } else if (col == 6) {
-                baseColor = context.systemBlue;
-              } else {
-                baseColor = context.label;
-              }
-
-              // 이전/다음 달 날짜는 opacity 0.3 적용
-              final Color textColor = isCurrentMonth
-                  ? baseColor
-                  : baseColor.withValues(alpha: 0.3);
+              // 기본 텍스트 색상 (요일·공휴일 기준)
+              final baseColor = switch (calendarDayKindOf(cellDate, holidays)) {
+                CalendarDayKind.sundayOrHoliday => context.systemRed,
+                CalendarDayKind.saturday => context.systemBlue,
+                CalendarDayKind.weekday => context.label,
+              };
 
               // 선택 상태 결정
               final bool isSelected1 = cellDate == selectedDay1;
               final bool isSelected2 = cellDate == selectedDay2;
               final bool isSelected3 = cellDate == selectedDay3;
 
+              // 이전/다음 달 날짜는 숫자와 점을 흐리게 한다. 선택한 첫째 날과 오늘은 흐리게 하지 않는다
+              final isFaded = !isCurrentMonth && !isSelected1 && !isToday;
+
               BoxDecoration? decoration;
-              Color finalTextColor = textColor;
+              Color finalTextColor = isFaded
+                  ? baseColor.withValues(alpha: _fadedOpacity)
+                  : baseColor;
               Widget? innerCircle;
 
               if (isSelected1) {
@@ -176,28 +193,46 @@ class MonthlyCalendarGrid extends ConsumerWidget {
                 finalTextColor = Colors.transparent; // innerCircle이 텍스트를 그림
               }
 
+              final storeColors = reservationDots[cellDate];
+
               return Expanded(
                 child: CupertinoButton(
                   minimumSize: Size.zero,
                   padding: EdgeInsets.zero,
-                  onPressed: () {
-                    ref
-                        .read(homeCalendarControllerProvider.notifier)
-                        .selectDateFromMonthly(cellDate);
-                  },
+                  onPressed: isInCalendar
+                      ? () => ref
+                            .read(homeCalendarControllerProvider.notifier)
+                            .selectDateFromMonthly(cellDate)
+                      : null,
                   child: Center(
                     child: Container(
                       width: 40,
                       height: 40,
                       decoration: decoration,
-                      alignment: Alignment.center,
-                      child:
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
                           innerCircle ??
-                          Text(
-                            '$day',
-                            style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(fontSize: 16, color: finalTextColor),
-                          ),
+                              Text(
+                                '$day',
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(
+                                      fontSize: 16,
+                                      color: finalTextColor,
+                                    ),
+                              ),
+                          if (storeColors != null)
+                            Positioned(
+                              bottom: 2,
+                              child: isFaded
+                                  ? Opacity(
+                                      opacity: _fadedOpacity,
+                                      child: _ReservationDotRow(storeColors),
+                                    )
+                                  : _ReservationDotRow(storeColors),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -206,6 +241,36 @@ class MonthlyCalendarGrid extends ConsumerWidget {
           ),
         );
       }),
+    );
+  }
+}
+
+/// 그날 예약이 있는 점포의 색 점. 다 그리지 못한 점포가 있으면 뒤에 `+`를 붙인다
+class _ReservationDotRow extends StatelessWidget {
+  const _ReservationDotRow(this.storeColors);
+
+  final List<StoreColor> storeColors;
+
+  @override
+  Widget build(BuildContext context) {
+    // `+`가 점보다 커도 점의 위치가 다른 칸과 같도록 높이를 고정한다
+    return SizedBox(
+      height: monthlyCalendarDotSize,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 2,
+        children: [
+          for (final color in storeColors.take(monthlyCalendarMaxDotCount))
+            StoreColorDot(color: color, size: monthlyCalendarDotSize),
+          if (storeColors.length > monthlyCalendarMaxDotCount)
+            // 선택한 날의 반전된 배경에서도 보이도록 배경에 따라 바뀌지 않는 회색을 쓴다
+            const Icon(
+              CupertinoIcons.plus,
+              size: monthlyCalendarDotSize + 1,
+              color: CupertinoColors.systemGrey,
+            ),
+        ],
+      ),
     );
   }
 }

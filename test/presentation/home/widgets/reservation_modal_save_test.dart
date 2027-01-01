@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -1072,4 +1073,147 @@ void main() {
       expect(find.text('예약 수정'), findsOneWidget);
     });
   });
+
+  // 달력에서 볼 수 없는 날짜에 예약이 저장되면 찾을 수 없다
+  for (final (name, open) in [
+    (
+      '예약 등록',
+      (WidgetTester tester, Reservation reservation) => openModal(
+        tester,
+        (context, actions) => showReservationCreateModal(
+          context,
+          reservation,
+          initialSpaceOptions: fakeStore.spaceOptions,
+          onSaved: actions.createReservation,
+        ),
+      ),
+    ),
+    (
+      '예약 수정',
+      (WidgetTester tester, Reservation reservation) async {
+        await openModal(
+          tester,
+          (context, actions) => showReservationDetailModal(
+            context,
+            reservation,
+            initialSpaceOptions: fakeStore.spaceOptions,
+            onSaved:
+                (
+                  updated, {
+                  required original,
+                  required applyCurrentPrice,
+                  required allowOverlap,
+                }) => actions.updateReservation(
+                  updated,
+                  original: original,
+                  allowOverlap: allowOverlap,
+                ),
+            onDeleted: actions.deleteReservation,
+          ),
+        );
+        await tester.tap(find.text('편집'));
+        await tester.pumpAndSettle();
+      },
+    ),
+  ]) {
+    group('$name 창의 날짜는 달력이 다루는 범위까지만 고를 수 있다', () {
+      Reservation between(DateTime start, DateTime end) =>
+          fakeReservation.copyWith(startTime: start, endTime: end);
+
+      /// [label] 휠을 펼치고 [wheel]번째 열(날짜·시·분)을 [items]칸 돌린다
+      Future<void> turnWheel(
+        WidgetTester tester,
+        String label, {
+        required int wheel,
+        required int items,
+      }) async {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find
+              .descendant(
+                of: find.byType(CupertinoDatePicker),
+                matching: find.byType(CupertinoPicker),
+              )
+              .at(wheel),
+          Offset(0, -32.0 * items),
+          touchSlopY: 0,
+          warnIfMissed: false,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('퇴실은 마지막 날의 자정까지 고를 수 있다', (tester) async {
+        await open(
+          tester,
+          between(DateTime(2050, 12, 31, 22), DateTime(2050, 12, 31, 23)),
+        );
+        await turnWheel(tester, '퇴실 일시', wheel: 0, items: 1);
+
+        expect(find.text('2050. 12. 31. (토) 22:00'), findsOneWidget);
+        expect(find.text('2051. 01. 01. (일) 00:00'), findsOneWidget);
+      });
+
+      testWidgets('입실을 늦춰 퇴실이 함께 밀려도 마지막 날의 자정을 넘지 않는다', (tester) async {
+        await open(
+          tester,
+          between(DateTime(2050, 12, 31, 22, 30), DateTime(2050, 12, 31, 23)),
+        );
+        await turnWheel(tester, '입실 일시', wheel: 1, items: 1);
+
+        expect(find.text('2050. 12. 31. (토) 23:30'), findsOneWidget);
+        expect(find.text('2051. 01. 01. (일) 00:00'), findsOneWidget);
+      });
+
+      testWidgets('입실은 마지막 날을 넘지 않는다', (tester) async {
+        await open(
+          tester,
+          between(DateTime(2050, 12, 31, 22), DateTime(2050, 12, 31, 23)),
+        );
+        await turnWheel(tester, '입실 일시', wheel: 0, items: 1);
+
+        expect(find.textContaining('2050. 12. 31. (토)'), findsWidgets);
+        expect(find.textContaining('2051. 01. 01. (일) 2'), findsNothing);
+      });
+
+      testWidgets('퇴실을 앞당겨 입실이 함께 밀려도 첫날보다 이르지 않다', (tester) async {
+        await open(
+          tester,
+          between(DateTime(2004, 1, 1, 0, 30), DateTime(2004, 1, 1, 1, 10)),
+        );
+        await turnWheel(tester, '퇴실 일시', wheel: 1, items: -1);
+
+        expect(find.text('2004. 01. 01. (목) 00:00'), findsOneWidget);
+        expect(find.text('2004. 01. 01. (목) 00:10'), findsOneWidget);
+      });
+
+      testWidgets('하루종일 예약의 퇴실 일은 마지막 날까지다', (tester) async {
+        await open(
+          tester,
+          between(
+            DateTime(2050, 12, 30),
+            DateTime(2050, 12, 31),
+          ).copyWith(isAllDay: true),
+        );
+        // 연도 열을 한 칸 돌리면 2051년이 된다
+        await turnWheel(tester, '퇴실 일', wheel: 2, items: 1);
+
+        expect(find.textContaining('2051.'), findsNothing);
+      });
+
+      testWidgets('자동 입력이 범위 밖의 날짜를 읽으면 넣지 않고 확인하라고 알린다', (tester) async {
+        await open(tester, fakeReservation);
+        await readScreenshot(
+          tester,
+          startTime: DateTime(2062, 5, 1, 10),
+          endTime: DateTime(2062, 5, 1, 12),
+        );
+
+        expect(find.text(ocrAlertTitle), findsOneWidget);
+        expect(find.textContaining('시작 시간, 종료 시간'), findsOneWidget);
+        expect(find.text('2026. 05. 01. (금) 10:00'), findsOneWidget);
+        expect(find.text('2026. 05. 01. (금) 12:00'), findsOneWidget);
+      });
+    });
+  }
 }

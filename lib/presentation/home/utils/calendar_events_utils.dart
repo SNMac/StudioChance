@@ -1,8 +1,11 @@
 import 'dart:math';
 
+import 'package:studio_chance/common/enums/reservation_status.dart';
+import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/reservation_summary.dart';
+import 'package:studio_chance/domain/entities/user_store_info.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_cell.dart';
 
 /// 캘린더에 그릴 예약 — 월별 예약 목록을 합치고 [selectedStoreIds] 점포의 예약만 남긴다.
@@ -50,7 +53,7 @@ buildEventsFromReservations(List<Reservation> reservations) {
   for (final s in summaries.values) {
     events.add(ReservationDisplayData(summary: s));
     if (!s.isAllDay) continue;
-    for (final date in _allDayDatesOf(s)) {
+    for (final date in _datesBetween(s.startTime, s.endTime)) {
       allDayCountByDate[date] = (allDayCountByDate[date] ?? 0) + 1;
     }
   }
@@ -60,14 +63,40 @@ buildEventsFromReservations(List<Reservation> reservations) {
   return (events, reservationsMap, allDayCountByDate);
 }
 
-/// 종일 예약이 걸친 날짜들(자정). 종료 시각은 마지막 날의 다음 날 자정이므로 그날은 넣지 않는다.
-Iterable<DateTime> _allDayDatesOf(ReservationSummary summary) sync* {
-  final start = summary.startTime;
+/// 예약이 걸친 날짜들(자정). 자정에 끝나면 그날은 넣지 않는다. 종일 예약의 종료 시각도 마지막 날의
+/// 다음 날 자정이다.
+Iterable<DateTime> _datesBetween(DateTime start, DateTime end) sync* {
   var date = DateTime(start.year, start.month, start.day);
   do {
     yield date;
     date = DateTime(date.year, date.month, date.day + 1);
-  } while (date.isBefore(summary.endTime));
+  } while (date.isBefore(end));
+}
+
+/// 날짜(자정)마다 그날 예약이 있는 점포의 색. 월간 캘린더가 점으로 그린다. 예약이 없는 날은 키가
+/// 없다.
+///
+/// 점포를 쓰는 예약이 있는 날을 보여주므로 예약 취소는 뺀다. 순서는 [storeInfos](점포 목록)를
+/// 따른다.
+Map<DateTime, List<StoreColor>> reservationDotsByDate(
+  List<Reservation> reservations, {
+  required List<UserStoreInfo> storeInfos,
+}) {
+  final storeIdsByDate = <DateTime, Set<String>>{};
+  for (final r in reservations) {
+    if (r.status == ReservationStatus.canceled) continue;
+    for (final date in _datesBetween(r.startTime, r.endTime)) {
+      (storeIdsByDate[date] ??= {}).add(r.storeSummary.id);
+    }
+  }
+
+  return {
+    for (final MapEntry(key: date, value: storeIds) in storeIdsByDate.entries)
+      date: [
+        for (final info in storeInfos)
+          if (storeIds.contains(info.id)) info.color,
+      ],
+  };
 }
 
 /// 특정 날짜에 표시할 이벤트를 필터링한다.
@@ -88,7 +117,12 @@ List<ReservationDisplayData> eventsForDate(
     if (e.summary.isAllDay != allDay) continue;
 
     if (allDay) {
-      if (_allDayDatesOf(e.summary).contains(dateStart)) result.add(e);
+      if (_datesBetween(
+        e.summary.startTime,
+        e.summary.endTime,
+      ).contains(dateStart)) {
+        result.add(e);
+      }
       continue;
     }
 

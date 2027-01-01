@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:studio_chance/common/utils/date_time_clamp.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/form_value_capsule.dart';
@@ -16,6 +17,10 @@ class TitleDateTimeButton extends StatefulWidget {
   final ValueChanged<DateTime> onDateTimeChanged;
   final bool use24hFormat;
 
+  /// 고를 수 있는 가장 이른 값과 늦은 값 (둘 다 포함). null이면 제한하지 않는다
+  final DateTime? minimumDateTime;
+  final DateTime? maximumDateTime;
+
   const TitleDateTimeButton({
     super.key,
     required this.title,
@@ -26,6 +31,8 @@ class TitleDateTimeButton extends StatefulWidget {
     required this.onDateTimeChanged,
     this.mode = CupertinoDatePickerMode.time,
     this.use24hFormat = true,
+    this.minimumDateTime,
+    this.maximumDateTime,
   });
 
   @override
@@ -45,6 +52,15 @@ class _TitleDateTimeButtonState extends State<TitleDateTimeButton> {
 
   void _onExpandAnimationEnd() {
     if (!widget.isOpen) setState(() => _isPickerBuilt = false);
+  }
+
+  /// 휠이 처음 가리킬 값. 범위 밖이면 CupertinoDatePicker가 assert로 실패한다
+  DateTime get _initialDateTime {
+    final initial = widget.initialDateTime;
+    return initial.clampTo(
+      widget.minimumDateTime ?? initial,
+      widget.maximumDateTime ?? initial,
+    );
   }
 
   @override
@@ -124,7 +140,14 @@ class _TitleDateTimeButtonState extends State<TitleDateTimeButton> {
                             // 않는다).
                             key: ValueKey((widget.mode, widget.isOpen)),
                             mode: widget.mode,
-                            initialDateTime: widget.initialDateTime,
+                            initialDateTime: _initialDateTime,
+                            minimumDate: widget.minimumDateTime,
+                            // CupertinoDatePicker의 날짜 열은 maximumDate가 자정이면 그날을
+                            // 보여주지 않는다. 시각은 분 단위라 1밀리초를 더해도 고를 수 있는
+                            // 값은 그대로다
+                            maximumDate: widget.maximumDateTime?.add(
+                              const Duration(milliseconds: 1),
+                            ),
                             use24hFormat: widget.use24hFormat,
                             onDateTimeChanged: widget.onDateTimeChanged,
                           )

@@ -9,6 +9,8 @@ import 'package:studio_chance/domain/entities/store_summary.dart';
 import 'package:studio_chance/common/enums/payment_method.dart';
 import 'package:studio_chance/common/enums/reservation_platform.dart';
 import 'package:studio_chance/common/enums/reservation_status.dart';
+import 'package:studio_chance/common/utils/date_time_clamp.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 
 part 'reservation.freezed.dart';
 
@@ -136,6 +138,31 @@ extension ReservationPriceSnapshot on Reservation {
     });
   }
 }
+
+/// 예약할 수 있는 입실·퇴실 시각의 범위 (모두 포함). 캘린더에서 볼 수 없는 날짜에는 예약을 만들지
+/// 않는다. 마지막 날의 자정에 끝나는 예약도 있으므로 퇴실은 그다음 날 00:00까지 받는다
+final DateTime earliestReservationStart = calendarStart;
+final DateTime latestReservationStart = calendarEnd.subtract(
+  const Duration(minutes: 1),
+);
+final DateTime earliestReservationEnd = calendarStart.add(
+  const Duration(minutes: 1),
+);
+final DateTime latestReservationEnd = calendarEnd;
+
+Duration _pushedStay(bool isAllDay) =>
+    isAllDay ? const Duration(days: 1) : const Duration(hours: 1);
+
+/// 입실을 [start]로 늦춰 퇴실과 같거나 지났을 때 새로 잡을 퇴실. 하루종일이면 하루, 아니면 한 시간
+/// 뒤다
+DateTime pushedReservationEnd(DateTime start, {required bool isAllDay}) => start
+    .add(_pushedStay(isAllDay))
+    .clampTo(earliestReservationEnd, latestReservationEnd);
+
+/// 퇴실을 [end]로 앞당겨 입실과 같거나 이를 때 새로 잡을 입실. [pushedReservationEnd]와 간격이 같다
+DateTime pushedReservationStart(DateTime end, {required bool isAllDay}) => end
+    .subtract(_pushedStay(isAllDay))
+    .clampTo(earliestReservationStart, latestReservationStart);
 
 /// 하루종일 예약의 입실·퇴실 시각. [start]의 날짜부터 [end]까지 쓰는 날짜를 하루 단위로 잡는다.
 ///

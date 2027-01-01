@@ -10,11 +10,13 @@ import 'package:studio_chance/domain/entities/store_summary.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
 import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
+import 'package:studio_chance/presentation/home/utils/calendar_day_kind.dart';
 import 'package:studio_chance/presentation/home/utils/calendar_events_utils.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/all_day_row.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/current_time_indicator.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/time_grid.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
+import 'package:studio_chance/presentation/providers/holiday_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_reservations_provider.dart';
 import 'package:studio_chance/presentation/providers/home_store_filter_controller.dart';
@@ -43,10 +45,10 @@ class ThreeDayCalendar extends ConsumerStatefulWidget {
 }
 
 class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
-  // 캘린더 지원 범위의 시작일 (2001.01.01 ~ 2100.12.31)
-  static final _referenceDate = DateTime(calendarMinYear);
+  // 첫 페이지의 날짜는 calendarStart다
+  static final _pageCount = calendarEnd.difference(calendarStart).inDays;
 
-  // 기준일(2001.01.01) 기준 오늘의 페이지 인덱스
+  // 오늘의 페이지 인덱스
   static final _initialPage = _todayPageIndex();
 
   static int _todayPageIndex() {
@@ -55,7 +57,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
       now.year,
       now.month,
       now.day,
-    ).difference(_referenceDate).inDays;
+    ).difference(calendarStart).inDays;
   }
 
   late final PageController _pageController;
@@ -294,7 +296,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
   }
 
   DateTime _dateForPage(int page) {
-    return _referenceDate.add(Duration(days: page));
+    return calendarStart.add(Duration(days: page));
   }
 
   /// 화면에 보이는 3일 각각의 종일 이벤트 수.
@@ -380,6 +382,9 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
       dayCounts: allDayCounts,
       isExpanded: _isAllDayExpanded,
     );
+    final holidays = ref.watch(
+      holidayCalendarControllerProvider.select((s) => s.calendar),
+    );
     final storeInfos = ref.watch(
       currentUserProvider.select((async) => async.value?.memberStoreInfos),
     );
@@ -411,7 +416,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
       homeCalendarControllerProvider.select((s) => s.selectedStartDate),
       (prev, next) {
         if (prev == next) return;
-        final targetPage = next.difference(_referenceDate).inDays;
+        final targetPage = next.difference(calendarStart).inDays;
         if (!_pageController.hasClients ||
             _pageController.page?.round() == targetPage) {
           return;
@@ -602,6 +607,9 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
                         .selectDateFromSwipe(_dateForPage(index));
                   },
                   itemBuilder: (context, index) {
+                    // itemCount로 끝을 정하면 열 너비가 나누어떨어지지 않는 화면에서
+                    // 2만 페이지 가까이 쌓인 소수점 오차가 Flutter의 assert에 걸린다
+                    if (index >= _pageCount) return null;
                     final date = _dateForPage(index);
                     // Stack + Positioned(right border) → 헤더 행 아래부터만 right border 표시
                     return Stack(
@@ -614,6 +622,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
                               child: _DayHeaderCell(
                                 date: date,
                                 isToday: _isToday(date),
+                                kind: calendarDayKindOf(date, holidays),
                               ),
                             ),
                             Container(
@@ -740,16 +749,18 @@ class _AllDayToggleButton extends StatelessWidget {
 // ─── 헤더 셀 ────────────────────────────────────────────────────────────────
 
 class _DayHeaderCell extends StatelessWidget {
-  const _DayHeaderCell({required this.date, required this.isToday});
+  const _DayHeaderCell({
+    required this.date,
+    required this.isToday,
+    required this.kind,
+  });
 
   final DateTime date;
   final bool isToday;
+  final CalendarDayKind kind;
 
   static const _weekdayLabels = ['월', '화', '수', '목', '금', '토', '일'];
   String get _weekdayLabel => _weekdayLabels[date.weekday - 1];
-
-  bool get _isSaturday => date.weekday == DateTime.saturday;
-  bool get _isSunday => date.weekday == DateTime.sunday;
 
   @override
   Widget build(BuildContext context) {
@@ -761,7 +772,7 @@ class _DayHeaderCell extends StatelessWidget {
           Text(
             _weekdayLabel,
             style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: _weekdayTextColor(context)),
+                ?.copyWith(color: isToday ? context.label : _dayColor(context)),
           ),
           const SizedBox(width: 4),
           _buildDayNumber(context),
@@ -770,18 +781,11 @@ class _DayHeaderCell extends StatelessWidget {
     );
   }
 
-  Color _weekdayTextColor(BuildContext context) {
-    if (isToday) return context.label;
-    if (_isSaturday) return context.systemBlue;
-    if (_isSunday) return context.systemRed;
-    return context.secondaryLabel;
-  }
-
-  Color _dayNumberColor(BuildContext context) {
-    if (_isSaturday) return context.systemBlue;
-    if (_isSunday) return context.systemRed;
-    return context.secondaryLabel;
-  }
+  Color _dayColor(BuildContext context) => switch (kind) {
+    CalendarDayKind.sundayOrHoliday => context.systemRed,
+    CalendarDayKind.saturday => context.systemBlue,
+    CalendarDayKind.weekday => context.secondaryLabel,
+  };
 
   Widget _buildDayNumber(BuildContext context) {
     final dayText = date.day.toString();
@@ -804,7 +808,7 @@ class _DayHeaderCell extends StatelessWidget {
     return Text(
       dayText,
       style: Theme.of(context).textTheme.bodyMedium
-          ?.copyWith(color: _dayNumberColor(context)),
+          ?.copyWith(color: _dayColor(context)),
     );
   }
 }

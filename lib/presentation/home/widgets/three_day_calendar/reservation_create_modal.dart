@@ -373,6 +373,8 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
 
   void _applyOcrResult(ReservationOcrResult result) {
     final unmatched = <String>[];
+    final startTime = result.bookableStartTime;
+    final endTime = result.bookableEndTime;
 
     setState(() {
       if (result.customerName != null) {
@@ -388,19 +390,23 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
         unmatched.add('연락처');
       }
       _headCountController.text = result.headCount?.toString() ?? '';
-      if (result.startTime != null) {
-        _startTime = result.startTime!;
+      if (startTime != null) {
+        _startTime = startTime;
       } else {
         unmatched.add('시작 시간');
       }
-      if (result.endTime != null) _endTime = result.endTime!;
+      if (endTime != null) {
+        _endTime = endTime;
+      } else if (result.endTime != null) {
+        unmatched.add('종료 시간');
+      }
       _isAllDay = result.isAllDay ?? false;
       if (_isAllDay) {
         // 읽은 시각을 그대로 두면 하루종일인데 그 시간만 쓰는 예약으로 저장된다.
         // 입실만 읽었으면 퇴실은 자동 입력하기 전 값이라 쓰지 않는다
         final range = allDayRangeOf(
           start: _startTime,
-          end: result.startTime == null ? _endTime : result.endTime,
+          end: startTime == null ? _endTime : endTime,
         );
         _startTime = range.start;
         _endTime = range.end;
@@ -854,13 +860,14 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
               ? CupertinoDatePickerMode.date
               : CupertinoDatePickerMode.dateAndTime,
           initialDateTime: _startTime,
+          minimumDateTime: earliestReservationStart,
+          maximumDateTime: _isAllDay ? calendarLastDay : latestReservationStart,
           onDateTimeChanged: (dt) {
             setState(() {
               _startTime = dt;
-              final minEnd = _isAllDay
-                  ? dt.add(const Duration(days: 1))
-                  : dt.add(const Duration(hours: 1));
-              if (!_endTime.isAfter(dt)) _endTime = minEnd;
+              if (!_endTime.isAfter(dt)) {
+                _endTime = pushedReservationEnd(dt, isAllDay: _isAllDay);
+              }
             });
             _recalculatePrice();
           },
@@ -877,15 +884,18 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
               ? CupertinoDatePickerMode.date
               : CupertinoDatePickerMode.dateAndTime,
           initialDateTime: displayEndTime,
+          minimumDateTime: _isAllDay ? calendarStart : earliestReservationEnd,
+          maximumDateTime: _isAllDay ? calendarLastDay : latestReservationEnd,
           onDateTimeChanged: (dt) {
             final newEnd = _isAllDay ? dt.add(const Duration(days: 1)) : dt;
             setState(() {
               _endTime = newEnd;
               // 퇴실이 입실과 같거나 이전이면 입실을 퇴실 1시간/1일 앞으로 밀어냄
               if (!newEnd.isAfter(_startTime)) {
-                _startTime = _isAllDay
-                    ? newEnd.subtract(const Duration(days: 1))
-                    : newEnd.subtract(const Duration(hours: 1));
+                _startTime = pushedReservationStart(
+                  newEnd,
+                  isAllDay: _isAllDay,
+                );
               }
             });
             _recalculatePrice();
