@@ -11,6 +11,7 @@
     "test:emulator": "npm run build && firebase emulators:exec --config ../firebase.emulator.json --only firestore,auth --project demo-studio-chance \"node --test lib/rules/**/*.test.js lib/queries/**/*.test.js\"",
     "test": "npm run test:unit && npm run test:emulator",
     "delete-account": "npm run build && node lib/scripts/delete_account.js",
+    "backfill-holidays": "npm run build && node lib/scripts/backfill_holidays.js",
     "serve": "npm run build && firebase emulators:start --only functions",
     "logs": "firebase functions:log"
   },
