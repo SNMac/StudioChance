@@ -212,7 +212,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 - **`cascadeStoreDelete`** (`functions/src/stores/`): 점포 문서가 지워지면(TTL·영구 삭제·계정 삭제) `recursiveDelete`로 예약 등 서브컬렉션을 지우고, 멤버·승인 대기자의 점포 항목(`users/{uid}/storeInfos/{storeId}`)을 지운다. TTL은 서브컬렉션을 지우지 않고, 점포 삭제는 점포 항목을 남긴다
 - **`purgeDeletedUsers`** (`functions/src/users/`): 매주 월요일 04:30 KST. 삭제한 지 7일(`PURGE_GRACE_DAYS`)이 지났고 작성한 예약이 하나도 남지 않은 삭제된 계정의 문서와 남은 기기 등록을 지운다 (ADR-0005)
   - 만든 지 30일이 지나도록 닉네임을 정하지 않은 계정도 로그인 정보(Auth)까지 지운다 (ADR-0011). 계정을 삭제한 뒤에 남은 로그인 정보나 다시 만들어진 문서도 지운다 (ADR-0005)
-- 메일로 받은 계정 삭제 요청은 `npm run delete-account`(`functions/src/scripts/delete_account.ts`)로 처리한다. 점포 정리 규칙은 앱의 `AuthUseCase.delete`와 같아야 하므로 한쪽을 바꾸면 다른 쪽도 바꾼다
+- 메일로 받은 계정 삭제 요청은 `npm run delete-account`(`functions/src/scripts/delete_account.ts`)로 처리한다. 점포 정리 규칙은 앱의 `AuthUseCase.delete`와 같아야 하므로 한쪽을 바꾸면 다른 쪽도 바꾼다. 본인 확인을 포함한 절차: `docs/operations.md`
 - 지워지기 전까지 기한이 지난 점포가 남아 있으므로 `currentUserProvider`가 서버 시각으로 판정해 그 점포를 점포 목록에서 뺀다 (`User.withoutExpiredStores`). `getStore`는 삭제 예정 점포도 돌려주니 쓰는 쪽이 `Store.isScheduledForDeletion`을 본다
 - dev 동작 확인 절차: `docs/operations.md`
 
