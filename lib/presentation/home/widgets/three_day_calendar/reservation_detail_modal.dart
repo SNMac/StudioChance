@@ -364,16 +364,14 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
   }
 
   void _onAdjustmentFocusChanged() {
-    final raw = _adjustmentController.text
-        .replaceAll(',', '')
-        .replaceAll('원', '');
+    final raw = _adjustmentController.text.replaceAll('원', '');
     if (_adjustmentFocusNode.hasFocus) {
       _adjustmentController.value = TextEditingValue(
         text: raw,
         selection: TextSelection.collapsed(offset: raw.length),
       );
     } else {
-      final price = int.tryParse(raw);
+      final price = int.tryParse(raw.replaceAll(',', ''));
       if (price != null && price != 0) {
         final formatted = price.formattedPrice;
         _adjustmentController.value = TextEditingValue(
@@ -631,6 +629,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     final unmatched = <String>[];
     final startTime = result.bookableStartTime;
     final endTime = result.bookableEndTime;
+    final isAllDay = result.isAllDay ?? _isAllDay;
 
     setState(() {
       if (result.customerName != null) {
@@ -653,10 +652,16 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       }
       if (endTime != null) {
         _endTime = endTime;
-      } else if (result.endTime != null) {
-        unmatched.add('종료 시간');
+      } else {
+        if (result.endTime != null || (startTime != null && !isAllDay)) {
+          unmatched.add('종료 시간');
+        }
+        // 자동 입력하기 전 퇴실을 그대로 두면 읽은 입실과 이어져 며칠짜리 예약이 될 수 있다
+        if (startTime != null) {
+          _endTime = pushedReservationEnd(startTime, isAllDay: isAllDay);
+        }
       }
-      if (result.isAllDay != null) _isAllDay = result.isAllDay!;
+      _isAllDay = isAllDay;
       if (_isAllDay) {
         // 읽은 시각을 그대로 두면 하루종일인데 그 시간만 쓰는 예약으로 저장된다.
         // 입실만 읽었으면 퇴실은 자동 입력하기 전 값이라 쓰지 않는다
@@ -672,30 +677,33 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     });
 
     final ocrStoreName = result.storeName;
-    StoreSummary? matchedStore;
+    StoreSummary? changedStore;
     if (ocrStoreName != null && _availableStores.length > 1) {
       // 동일 이름 점포가 2개 이상이면 어느 쪽인지 특정할 수 없으므로 모호한 매칭으로 처리
       final candidates = _availableStores
           .where((s) => s.name == ocrStoreName)
           .toList();
-      matchedStore = candidates.length == 1 ? candidates.first : null;
-      if (matchedStore != null) {
+      final matchedStore = candidates.length == 1 ? candidates.first : null;
+      if (matchedStore == null) {
+        unmatched.add('점포');
+      } else if (matchedStore.id != _storeSummary.id) {
+        // 저장하면 예약이 새 점포로 옮겨지는데 직접 고를 때처럼 묻지 않으므로 확인하라고 알린다
+        unmatched.add('점포');
+        changedStore = matchedStore;
         setState(() {
-          _storeSummary = matchedStore!;
+          _storeSummary = matchedStore;
           _spaceOptions = null;
           _spaceOptionsLoadFailed = false;
           _spaceOptionId = null;
         });
-      } else {
-        unmatched.add('점포');
       }
     }
 
     _pendingSpaceNameFromOcr = result.spaceName;
     _pendingOcrUnmatched = unmatched;
     final spaces = _spaceOptions;
-    if (matchedStore != null) {
-      _loadSpaceOptions(matchedStore.id);
+    if (changedStore != null) {
+      _loadSpaceOptions(changedStore.id);
     } else if (_spaceOptionsLoadFailed) {
       _reloadSpaceOptions();
     } else if (spaces != null) {
@@ -713,6 +721,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
   void _onCancelPressed() {
     if (_isEditing) {
       // 편집 중 취소 → 변경 내용 폐기 + 읽기 전용 복귀
+      ref.read(reservationOcrControllerProvider.notifier).cancel();
       _resetFields();
       _syncScrollPosition(toEdit: false);
       setState(() {
@@ -841,12 +850,13 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       consentControllerProvider.select((s) => s.isLoading),
     );
     ref.listen(reservationOcrControllerProvider, (_, next) {
+      // 편집을 취소한 뒤 도착한 결과를 넣으면 읽기 전용 화면이 저장된 예약과 달라진다
+      if (!mounted || !_isEditing) return;
       next.whenOrNull(
         data: (result) {
-          if (result != null && mounted) _applyOcrResult(result);
+          if (result != null) _applyOcrResult(result);
         },
         error: (e, _) {
-          if (!mounted) return;
           if (e is AppException && !e.isSilentable) {
             showCustomAlertDialog(
               context: context,
@@ -1106,7 +1116,8 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     final allSpaceOptions = await Future.wait(
       _availableStores.map((s) => notifier.getStoreSpaceOptions(s.id)),
     );
-    if (!mounted) return;
+    // 조회하는 사이 편집을 취소했으면 스크린샷을 보내지 않는다
+    if (!mounted || !_isEditing) return;
 
     // 점포명이 프롬프트의 매칭 키이므로, 이름이 중복되면 목록 전달 자체를 생략
     final storeNames = _availableStores.map((s) => s.name).toList();
@@ -1589,9 +1600,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
           focusNode: _adjustmentFocusNode,
           onChanged: (_) => setState(() {}),
           keyboardType: const TextInputType.numberWithOptions(signed: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[-0-9]')),
-          ],
+          inputFormatters: [const PriceInputFormatter(allowNegative: true)],
         ),
         TitleTextLabel(
           title: '최종 요금',

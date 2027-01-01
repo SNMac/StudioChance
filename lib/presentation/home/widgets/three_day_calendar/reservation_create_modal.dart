@@ -375,6 +375,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
     final unmatched = <String>[];
     final startTime = result.bookableStartTime;
     final endTime = result.bookableEndTime;
+    final isAllDay = result.isAllDay ?? false;
 
     setState(() {
       if (result.customerName != null) {
@@ -397,10 +398,16 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
       }
       if (endTime != null) {
         _endTime = endTime;
-      } else if (result.endTime != null) {
-        unmatched.add('종료 시간');
+      } else {
+        if (result.endTime != null || (startTime != null && !isAllDay)) {
+          unmatched.add('종료 시간');
+        }
+        // 자동 입력하기 전 퇴실을 그대로 두면 읽은 입실과 이어져 며칠짜리 예약이 될 수 있다
+        if (startTime != null) {
+          _endTime = pushedReservationEnd(startTime, isAllDay: isAllDay);
+        }
       }
-      _isAllDay = result.isAllDay ?? false;
+      _isAllDay = isAllDay;
       if (_isAllDay) {
         // 읽은 시각을 그대로 두면 하루종일인데 그 시간만 쓰는 예약으로 저장된다.
         // 입실만 읽었으면 퇴실은 자동 입력하기 전 값이라 쓰지 않는다
@@ -416,29 +423,30 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
     });
 
     final ocrStoreName = result.storeName;
-    StoreSummary? matchedStore;
+    StoreSummary? changedStore;
     if (ocrStoreName != null && _availableStores.length > 1) {
       // 동일 이름 점포가 2개 이상이면 어느 쪽인지 특정할 수 없으므로 모호한 매칭으로 처리
       final candidates = _availableStores
           .where((s) => s.name == ocrStoreName)
           .toList();
-      matchedStore = candidates.length == 1 ? candidates.first : null;
-      if (matchedStore != null) {
+      final matchedStore = candidates.length == 1 ? candidates.first : null;
+      if (matchedStore == null) {
+        unmatched.add('점포');
+      } else if (matchedStore.id != _storeSummary.id) {
+        changedStore = matchedStore;
         setState(() {
-          _storeSummary = matchedStore!;
+          _storeSummary = matchedStore;
           _spaceOptions = const [];
           _isLoadingSpaceOptions = true;
           _spaceOptionId = null;
         });
-      } else {
-        unmatched.add('점포');
       }
     }
 
     _pendingSpaceNameFromOcr = result.spaceName;
     _pendingOcrUnmatched = unmatched;
-    if (matchedStore != null) {
-      _loadSpaceOptions(matchedStore.id);
+    if (changedStore != null) {
+      _loadSpaceOptions(changedStore.id);
     } else if (!_isLoadingSpaceOptions) {
       if (_spaceOptions.isNotEmpty) {
         _finishOcr(_spaceOptions);

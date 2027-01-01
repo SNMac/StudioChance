@@ -36,6 +36,7 @@ import '../../../helpers/mocks.dart';
 
 /// 사진을 고르고 분석하는 대신 분석을 마친 결과를 바로 낸다
 class _FakeOcrController extends ReservationOcrController {
+  void startAnalyzing() => state = const AsyncLoading();
   void emit(ReservationOcrResult result) => state = AsyncData(result);
 }
 
@@ -210,6 +211,11 @@ void main() {
     priceSetting: fakeStore.spaceOptions.first.priceSetting,
   );
 
+  _FakeOcrController ocrController(WidgetTester tester) =>
+      ProviderScope.containerOf(
+        tester.element(find.text('열기', skipOffstage: false)),
+      ).read(reservationOcrControllerProvider.notifier) as _FakeOcrController;
+
   /// 자동 입력 결과를 예약 창에 넣는다. 따로 넘기지 않으면 일시·점포·공간은 읽지 못한 것이다
   Future<void> readScreenshot(
     WidgetTester tester, {
@@ -219,12 +225,7 @@ void main() {
     DateTime? endTime,
     bool? isAllDay,
   }) async {
-    final container = ProviderScope.containerOf(
-      tester.element(find.text('열기', skipOffstage: false)),
-    );
-    (container.read(
-      reservationOcrControllerProvider.notifier,
-    ) as _FakeOcrController).emit(
+    ocrController(tester).emit(
       ReservationOcrResult(
         customerName: '김철수',
         customerPhone: '01012345678',
@@ -525,6 +526,38 @@ void main() {
       expect(saved.isAllDay, isTrue);
       expect(saved.startTime, DateTime(2026, 5, 24));
       expect(saved.endTime, DateTime(2026, 5, 25));
+    });
+
+    testWidgets('이미 고른 점포의 스크린샷을 읽으면 고른 공간을 그대로 둔다', (tester) async {
+      await openModal(
+        tester,
+        (context, actions) => showReservationCreateModal(
+          context,
+          fakeReservation.copyWith(spaceOptionId: '2홀'),
+          availableStores: [fakeStoreSummary, otherStore],
+          initialSpaceOptions: [space('1홀'), space('2홀')],
+          onSaved: actions.createReservation,
+        ),
+      );
+      await readScreenshot(
+        tester,
+        storeName: fakeStoreSummary.name,
+        startTime: DateTime(2026, 5, 24, 9),
+        endTime: DateTime(2026, 5, 24, 22),
+      );
+      result.complete(true);
+      await tester.tap(find.text('저장'));
+      await tester.pumpAndSettle();
+
+      final saved =
+          verify(
+                () => reservationUseCase.createReservation(
+                  reservation: captureAny(named: 'reservation'),
+                  allowOverlap: any(named: 'allowOverlap'),
+                ),
+              ).captured.single
+              as Reservation;
+      expect(saved.spaceOptionId, '2홀');
     });
 
     testWidgets('저장을 연달아 눌러도 한 번만 만들고, 끝날 때까지 닫히지 않는다', (tester) async {
@@ -963,6 +996,79 @@ void main() {
       expect(saved.endTime, DateTime(2026, 4, 25));
     });
 
+    testWidgets('이미 고른 점포의 스크린샷을 읽으면 고른 공간을 그대로 둔다', (tester) async {
+      await openWithSpaces(
+        tester,
+        reservation: fakeReservation.copyWith(spaceOptionId: '2홀'),
+        initialSpaceOptions: [space('1홀'), space('2홀')],
+      );
+      await edit(tester);
+      await readScreenshot(
+        tester,
+        storeName: fakeStoreSummary.name,
+        startTime: DateTime(2026, 5, 24, 9),
+        endTime: DateTime(2026, 5, 24, 22),
+      );
+      expect(find.text(ocrAlertTitle), findsNothing);
+      result.complete(true);
+      await tester.tap(find.text('완료'));
+      await tester.pumpAndSettle();
+
+      expect(savedReservation().spaceOptionId, '2홀');
+    });
+
+    // 저장하면 예약이 그 점포로 옮겨진다
+    testWidgets('다른 점포의 스크린샷을 읽으면 점포를 바꾸고 확인하라고 알린다', (tester) async {
+      await openWithSpaces(tester, initialSpaceOptions: [space('1홀')]);
+      await edit(tester);
+      await readScreenshot(
+        tester,
+        storeName: otherStore.name,
+        startTime: DateTime(2026, 5, 24, 9),
+        endTime: DateTime(2026, 5, 24, 22),
+      );
+      spaceRequests[otherStore.id]!.single.complete([space('B홀')]);
+      await tester.pumpAndSettle();
+
+      expect(find.text(otherStore.name), findsOneWidget);
+      expect(find.text('다음 항목을 직접 확인해 주세요:\n점포'), findsOneWidget);
+    });
+
+    testWidgets('스크린샷을 분석하는 동안 편집을 취소하면 분석을 중단하고 결과를 넣지 않는다', (tester) async {
+      await openForEdit(tester);
+      ocrController(tester).startAnalyzing();
+      await tester.pumpAndSettle();
+      expect(find.text('분석 중...'), findsOneWidget);
+
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+      expect(
+        ProviderScope.containerOf(tester.element(find.text('예약 정보')))
+            .read(reservationOcrControllerProvider)
+            .isLoading,
+        isFalse,
+      );
+      await readScreenshot(tester);
+
+      expect(find.text(ocrAlertTitle), findsNothing);
+      expect(find.text('홍길동'), findsOneWidget);
+      expect(find.text('김철수'), findsNothing);
+    });
+
+    testWidgets('추가 요금/할인의 부호는 맨 앞에만 들어간다', (tester) async {
+      await openForEdit(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, '-5,000원'),
+        '-3000-',
+      );
+      await tester.pump();
+      result.complete(true);
+      await tester.tap(find.text('완료'));
+      await tester.pumpAndSettle();
+
+      expect(savedReservation().priceAdjustment, -3000);
+    });
+
     testWidgets('열 때 공간 목록이 비어 있어도 다시 불러올 수 있다', (tester) async {
       await openWithSpaces(tester, initialSpaceOptions: []);
       await edit(tester);
@@ -1214,6 +1320,26 @@ void main() {
         expect(find.text('2026. 05. 01. (금) 10:00'), findsOneWidget);
         expect(find.text('2026. 05. 01. (금) 12:00'), findsOneWidget);
       });
+
+      for (final (reason, endTime) in [
+        ('읽지 못하면', null),
+        ('범위 밖으로 읽으면', DateTime(2062, 5, 1, 12)),
+      ]) {
+        testWidgets('자동 입력이 입실만 넣고 퇴실을 $reason 퇴실을 새 입실에 맞추고 확인하라고 알린다', (
+          tester,
+        ) async {
+          await open(tester, fakeReservation);
+          await readScreenshot(
+            tester,
+            startTime: DateTime(2026, 4, 24, 15),
+            endTime: endTime,
+          );
+
+          expect(find.textContaining('종료 시간'), findsOneWidget);
+          expect(find.text('2026. 04. 24. (금) 15:00'), findsOneWidget);
+          expect(find.text('2026. 04. 24. (금) 16:00'), findsOneWidget);
+        });
+      }
     });
   }
 }
