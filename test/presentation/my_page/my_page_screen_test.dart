@@ -189,7 +189,12 @@ void main() {
     verifyNever(() => harness.storeUseCase.getStore(any()));
   });
 
-  testWidgets('점포 상세에서 연 승인 대기 모달의 승인이 실패하면 오류 다이얼로그로 알린다', (tester) async {
+  /// 점포 상세에서 승인 대기 모달을 열어 한 명뿐인 신청을 승인한다. 승인은 [result]가 나올 때
+  /// 끝난다. 그때까지 로딩 인디케이터가 돌아 pumpAndSettle은 부르지 않는다
+  Future<void> openModalAndApprove(
+    WidgetTester tester, {
+    required Future<Either<Exception, void>> result,
+  }) async {
     final harness = MyPageHarness(user: fakeUser);
     final store = fakeStore.copyWith(
       waitingMemberInfos: [
@@ -207,19 +212,26 @@ void main() {
         targetUid: any(named: 'targetUid'),
         role: any(named: 'role'),
       ),
-    ).thenAnswer((_) async => left(Exception('네트워크 오류')));
+    ).thenAnswer((_) => result);
 
     await tester.pumpWidget(harness.build());
     await tester.pumpAndSettle();
-
     await tester.tap(find.text('테스트 점포'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('승인 대기'));
     await tester.pumpAndSettle();
-
     await tester.tap(find.text('승인'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('확인'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('점포 상세에서 연 승인 대기 모달의 승인이 실패하면 오류 다이얼로그로 알린다', (tester) async {
+    await openModalAndApprove(
+      tester,
+      result: Future.value(left(Exception('네트워크 오류'))),
+    );
     await tester.pumpAndSettle();
 
     // 실패는 뒤에 깔린 마이페이지가 한 번만 알린다
@@ -228,38 +240,8 @@ void main() {
   });
 
   testWidgets('승인이 끝나기 전에 모달을 닫아도 실패를 알린다', (tester) async {
-    final harness = MyPageHarness(user: fakeUser);
-    final store = fakeStore.copyWith(
-      waitingMemberInfos: [
-        StoreMemberInfo(
-          user: fakeUser.copyWith(id: 'applicant-1', nickname: '홍길동'),
-          role: UserRole.staff,
-        ),
-      ],
-    );
     final result = Completer<Either<Exception, void>>();
-    when(() => harness.storeUseCase.getStore(any()))
-        .thenAnswer((_) async => right(store));
-    when(
-      () => harness.storeUseCase.approveMember(
-        storeId: any(named: 'storeId'),
-        targetUid: any(named: 'targetUid'),
-        role: any(named: 'role'),
-      ),
-    ).thenAnswer((_) => result.future);
-
-    await tester.pumpWidget(harness.build());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('테스트 점포'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('승인 대기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('승인'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('확인'));
-    // 로딩 인디케이터가 도는 동안은 pumpAndSettle이 끝나지 않는다
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    await openModalAndApprove(tester, result: result.future);
 
     Navigator.of(tester.element(find.byType(PendingMemberModal))).pop();
     await tester.pumpAndSettle();
@@ -272,37 +254,8 @@ void main() {
   });
 
   testWidgets('승인이 끝나기 전에 다른 탭으로 옮겨도 그 탭 위에 실패를 한 번 알린다', (tester) async {
-    final harness = MyPageHarness(user: fakeUser);
-    final store = fakeStore.copyWith(
-      waitingMemberInfos: [
-        StoreMemberInfo(
-          user: fakeUser.copyWith(id: 'applicant-1', nickname: '홍길동'),
-          role: UserRole.staff,
-        ),
-      ],
-    );
     final result = Completer<Either<Exception, void>>();
-    when(() => harness.storeUseCase.getStore(any()))
-        .thenAnswer((_) async => right(store));
-    when(
-      () => harness.storeUseCase.approveMember(
-        storeId: any(named: 'storeId'),
-        targetUid: any(named: 'targetUid'),
-        role: any(named: 'role'),
-      ),
-    ).thenAnswer((_) => result.future);
-
-    await tester.pumpWidget(harness.build());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('테스트 점포'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('승인 대기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('승인'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('확인'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    await openModalAndApprove(tester, result: result.future);
 
     // 모달을 닫고 점포 상세에서 뒤로 간 다음 홈 탭으로 옮긴다
     Navigator.of(tester.element(find.byType(PendingMemberModal))).pop();

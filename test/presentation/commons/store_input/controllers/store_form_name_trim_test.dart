@@ -21,12 +21,8 @@ void main() {
     });
 
     test('수정 시에도 앞뒤 공백을 제거하고 저장한다', () {
-      // fakeStore의 공간은 이름이 비어 있어 isValid를 통과하지 못한다
-      final target = fakeStore.copyWith(
-        spaceOptions: [fakeStore.spaceOptions.first.copyWith(name: '기본 공간')],
-      );
       final notifier = container.read(
-        storeUpdateControllerProvider(target).notifier,
+        storeUpdateControllerProvider(fakeEditableStore).notifier,
       );
       notifier.setName('스튜디오찬스 1호점  ');
 

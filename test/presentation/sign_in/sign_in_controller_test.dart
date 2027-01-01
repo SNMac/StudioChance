@@ -17,12 +17,6 @@ import '../../helpers/fake_entities.dart';
 import '../../helpers/mocks.dart';
 
 void main() {
-  const authInfo = AuthInfo(
-    uid: 'user-123',
-    email: 'test@example.com',
-    displayName: '테스트 유저',
-    authProviders: ['google'],
-  );
   final user = fakeUser.copyWith(
     agreedNoticeVersions: {ConsentType.terms: ConsentType.terms.noticeVersion},
   );
@@ -44,12 +38,12 @@ void main() {
     authUseCase = MockAuthUseCase();
     when(() => authUseCase.authStateChanges())
         .thenAnswer((_) => authStates.stream);
-    when(() => authUseCase.fetchOrCreateUser(authInfo))
+    when(() => authUseCase.fetchOrCreateUser(fakeAuthInfo))
         .thenAnswer((_) async => loadUser());
     // Firebase는 로그인한 계정이 바뀔 때만 알린다. 같은 계정으로 다시 로그인하면 알리지 않는다
     var isSignedIn = false;
     when(() => authUseCase.signInWithGoogle()).thenAnswer((_) async {
-      if (!isSignedIn) authStates.add(authInfo);
+      if (!isSignedIn) authStates.add(fakeAuthInfo);
       isSignedIn = true;
       return loadUser();
     });
@@ -92,7 +86,7 @@ void main() {
     await signIn(tester);
 
     expect(status(), AppStatus.authenticated);
-    verify(() => authUseCase.fetchOrCreateUser(authInfo)).called(1);
+    verify(() => authUseCase.fetchOrCreateUser(fakeAuthInfo)).called(1);
   });
 
   testWidgets('로그인이 끝나기 전에 화면이 닫혀도 사용자 정보를 다시 읽고 들어간다', (tester) async {

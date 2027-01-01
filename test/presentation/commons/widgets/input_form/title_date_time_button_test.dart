@@ -5,9 +5,6 @@ import 'package:studio_chance/presentation/commons/widgets/input_form/title_date
 
 import '../../../../helpers/max_text_scale_wrapper.dart';
 
-/// `formattedDateTime`이 만드는 가장 긴 형태 (두 자리 월·일, 요일, 시각).
-const _dateTime = '2026. 11. 01. (일) 22:00';
-
 void main() {
   group('TitleDateTimeButton', () {
     testWidgets('mode이 dateAndTime에서 date로 바뀌어도 예외가 발생하지 않는다', (tester) async {
@@ -47,7 +44,7 @@ void main() {
           wrapAtMaxTextScale(
             TitleDateTimeButton(
               title: '입실 일시',
-              content: _dateTime,
+              content: longestDateTimeText,
               isOpen: false,
               onPressed: () {},
               mode: CupertinoDatePickerMode.dateAndTime,
@@ -61,18 +58,18 @@ void main() {
         expect(tester.takeException(), isNull);
         // 줄 수 제한이 없어 폭이 모자라면 말줄임 대신 줄바꿈된다. 글이 놓인 줄의 위치가 하나인지 본다
         final lineTops = tester
-            .renderObject<RenderParagraph>(find.text(_dateTime))
+            .renderObject<RenderParagraph>(find.text(longestDateTimeText))
             .getBoxesForSelection(
               const TextSelection(
                 baseOffset: 0,
-                extentOffset: _dateTime.length,
+                extentOffset: longestDateTimeText.length,
               ),
             )
             .map((box) => box.top)
             .toSet();
         expect(lineTops, hasLength(1));
         expect(
-          tester.getRect(find.text(_dateTime)).right,
+          tester.getRect(find.text(longestDateTimeText)).right,
           lessThanOrEqualTo(
             tester.getRect(find.byType(TitleDateTimeButton)).right,
           ),
@@ -95,7 +92,7 @@ void main() {
                 setParentState = setState;
                 return TitleDateTimeButton(
                   title: '입실 일시',
-                  content: _dateTime,
+                  content: longestDateTimeText,
                   isOpen: isOpen,
                   onPressed: () {},
                   mode: CupertinoDatePickerMode.dateAndTime,

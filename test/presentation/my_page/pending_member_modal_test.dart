@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:go_router/go_router.dart';
@@ -23,15 +24,34 @@ import '../../helpers/mocks.dart';
 Store storeWithWaiting(List<StoreMemberInfo> waiting) =>
     fakeStore.copyWith(waitingMemberInfos: waiting);
 
-Widget wrap(Widget child, {required Store store}) {
-  return ProviderScope(
-    overrides: [
-      storeDetailProvider(store.id).overrideWith((ref) async => store),
+/// [storeId] 점포의 승인 대기 모달을 띄운다.
+///
+/// showCustomAlertDialog의 확인 버튼이 go_router의 context.pop()을 쓰므로 GoRouter로 감싼다.
+/// [settles]가 false면 첫 화면만 그린다
+Future<void> pumpModal(
+  WidgetTester tester, {
+  required String storeId,
+  required List<Override> overrides,
+  bool settles = true,
+}) async {
+  final router = GoRouter(
+    initialLocation: '/',
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (_, _) => Scaffold(
+          body: PendingMemberModal(storeId: storeId, maxAvailableHeight: 600),
+        ),
+      ),
     ],
-    child: MaterialApp(
-      home: Scaffold(body: LayoutBuilder(builder: (_, constraints) => child)),
+  );
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: overrides,
+      child: MaterialApp.router(routerConfig: router),
     ),
   );
+  settles ? await tester.pumpAndSettle() : await tester.pump();
 }
 
 void main() {
@@ -47,13 +67,13 @@ void main() {
       ),
     ]);
 
-    await tester.pumpWidget(
-      wrap(
-        PendingMemberModal(storeId: store.id, maxAvailableHeight: 600),
-        store: store,
-      ),
+    await pumpModal(
+      tester,
+      storeId: store.id,
+      overrides: [
+        storeDetailProvider(store.id).overrideWith((ref) async => store),
+      ],
     );
-    await tester.pumpAndSettle();
 
     expect(find.text('홍길동'), findsOneWidget);
     expect(find.text(UserRole.staff.displayName), findsOneWidget);
@@ -62,40 +82,31 @@ void main() {
   testWidgets('로딩 중에는 "대기 중인 가입 신청이 없습니다" 문구를 보여주지 않는다', (tester) async {
     final store = storeWithWaiting([]);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          // 완료되지 않는 Future로 AsyncLoading 상태를 고정한다.
-          storeDetailProvider(store.id)
-              .overrideWith((ref) => Completer<Store?>().future),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: LayoutBuilder(
-              builder: (_, constraints) => PendingMemberModal(
-                storeId: store.id,
-                maxAvailableHeight: 600,
-              ),
-            ),
-          ),
-        ),
-      ),
+    await pumpModal(
+      tester,
+      storeId: store.id,
+      settles: false,
+      overrides: [
+        // 완료되지 않는 Future로 AsyncLoading 상태를 고정한다.
+        storeDetailProvider(store.id)
+            .overrideWith((ref) => Completer<Store?>().future),
+      ],
     );
-    await tester.pump();
 
+    expect(find.byType(PendingMemberModal), findsOneWidget);
     expect(find.text('대기 중인 가입 신청이 없습니다'), findsNothing);
   });
 
   testWidgets('대기자가 없으면 안내 문구를 보여준다', (tester) async {
     final store = storeWithWaiting([]);
 
-    await tester.pumpWidget(
-      wrap(
-        PendingMemberModal(storeId: store.id, maxAvailableHeight: 600),
-        store: store,
-      ),
+    await pumpModal(
+      tester,
+      storeId: store.id,
+      overrides: [
+        storeDetailProvider(store.id).overrideWith((ref) async => store),
+      ],
     );
-    await tester.pumpAndSettle();
 
     expect(find.text('대기 중인 가입 신청이 없습니다'), findsOneWidget);
   });
@@ -108,13 +119,13 @@ void main() {
       ),
     ]);
 
-    await tester.pumpWidget(
-      wrap(
-        PendingMemberModal(storeId: store.id, maxAvailableHeight: 600),
-        store: store,
-      ),
+    await pumpModal(
+      tester,
+      storeId: store.id,
+      overrides: [
+        storeDetailProvider(store.id).overrideWith((ref) async => store),
+      ],
     );
-    await tester.pumpAndSettle();
 
     expect(find.text('김철수'), findsOneWidget);
   });
@@ -124,9 +135,6 @@ void main() {
   // =========================================================================
 
   /// 신청자 둘(홍길동·김철수)이 있는 모달을 띄운다. [readStore]는 점포를 읽을 때마다 불린다.
-  ///
-  /// showCustomAlertDialog의 확인 버튼은 go_router의 context.pop()을 사용하므로
-  /// (custom_alert_dialog.dart) 순수 MaterialApp이 아닌 GoRouter 하네스가 필요하다.
   Future<void> pumpWithApplicants(
     WidgetTester tester,
     MockStoreUseCase mockStoreUseCase, {
@@ -142,33 +150,16 @@ void main() {
         role: UserRole.viewer,
       ),
     ]);
-    final router = GoRouter(
-      initialLocation: '/',
-      routes: [
-        GoRoute(
-          path: '/',
-          builder: (_, _) => Scaffold(
-            body: PendingMemberModal(
-              storeId: store.id,
-              maxAvailableHeight: 600,
-            ),
-          ),
+    await pumpModal(
+      tester,
+      storeId: store.id,
+      overrides: [
+        storeDetailProvider(store.id).overrideWith(
+          (ref) => readStore == null ? Future.value(store) : readStore(store),
         ),
+        storeUseCaseProvider.overrideWith((ref) => mockStoreUseCase),
       ],
     );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storeDetailProvider(store.id).overrideWith(
-            (ref) => readStore == null ? Future.value(store) : readStore(store),
-          ),
-          storeUseCaseProvider.overrideWith((ref) => mockStoreUseCase),
-        ],
-        child: MaterialApp.router(routerConfig: router),
-      ),
-    );
-    await tester.pumpAndSettle();
   }
 
   /// 로딩 인디케이터는 멈추지 않아 pumpAndSettle이 끝나지 않는다. 창이 여닫히는 시간만 보낸다
@@ -318,25 +309,14 @@ void main() {
   ) async {
     final store = storeWithWaiting([]);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storeDetailProvider(store.id).overrideWith((ref) async => store),
-          storeUseCaseProvider.overrideWith((ref) => mockStoreUseCase),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: LayoutBuilder(
-              builder: (_, constraints) => PendingMemberModal(
-                storeId: store.id,
-                maxAvailableHeight: 600,
-              ),
-            ),
-          ),
-        ),
-      ),
+    await pumpModal(
+      tester,
+      storeId: store.id,
+      overrides: [
+        storeDetailProvider(store.id).overrideWith((ref) async => store),
+        storeUseCaseProvider.overrideWith((ref) => mockStoreUseCase),
+      ],
     );
-    await tester.pumpAndSettle();
     return store;
   }
 
@@ -359,27 +339,16 @@ void main() {
       return right(const InviteInfo(inviteCode: 'A7K2P9'));
     });
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storeDetailProvider(storeWithoutCode.id).overrideWith(
-            (ref) async => issued ? storeWithCode : storeWithoutCode,
-          ),
-          storeUseCaseProvider.overrideWith((ref) => mockStoreUseCase),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: LayoutBuilder(
-              builder: (_, constraints) => PendingMemberModal(
-                storeId: storeWithoutCode.id,
-                maxAvailableHeight: 600,
-              ),
-            ),
-          ),
+    await pumpModal(
+      tester,
+      storeId: storeWithoutCode.id,
+      overrides: [
+        storeDetailProvider(storeWithoutCode.id).overrideWith(
+          (ref) async => issued ? storeWithCode : storeWithoutCode,
         ),
-      ),
+        storeUseCaseProvider.overrideWith((ref) => mockStoreUseCase),
+      ],
     );
-    await tester.pumpAndSettle();
 
     expect(find.text('A7K2P9'), findsNothing);
 
@@ -438,35 +407,14 @@ void main() {
       ),
     ).thenAnswer((_) async => right(const InviteInfo(inviteCode: 'Z5ESBX')));
 
-    // showCustomAlertDialog의 확인 버튼이 go_router의 context.pop()을 쓰므로
-    // 순수 MaterialApp이 아닌 GoRouter 하네스가 필요하다.
-    final router = GoRouter(
-      initialLocation: '/',
-      routes: [
-        GoRoute(
-          path: '/',
-          builder: (_, _) => Scaffold(
-            body: LayoutBuilder(
-              builder: (_, constraints) => PendingMemberModal(
-                storeId: store.id,
-                maxAvailableHeight: 600,
-              ),
-            ),
-          ),
-        ),
+    await pumpModal(
+      tester,
+      storeId: store.id,
+      overrides: [
+        storeDetailProvider(store.id).overrideWith((ref) async => store),
+        storeUseCaseProvider.overrideWith((ref) => mockStoreUseCase),
       ],
     );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storeDetailProvider(store.id).overrideWith((ref) async => store),
-          storeUseCaseProvider.overrideWith((ref) => mockStoreUseCase),
-        ],
-        child: MaterialApp.router(routerConfig: router),
-      ),
-    );
-    await tester.pumpAndSettle();
 
     // 확인 다이얼로그의 버튼도 '재발급'이라 아이콘은 tooltip으로 찾는다.
     await tester.tap(find.byTooltip('재발급'));
@@ -497,28 +445,17 @@ void main() {
       ),
     ).thenAnswer((_) async => right(const InviteInfo(inviteCode: 'A7K2P9')));
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storeDetailProvider(store.id).overrideWith((ref) {
-            // 발급 후 재조회만 붙잡아 그 창을 재현한다.
-            return blockRefetch ? blockedRefetch.future : Future.value(store);
-          }),
-          storeUseCaseProvider.overrideWith((ref) => mockStoreUseCase),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: LayoutBuilder(
-              builder: (_, constraints) => PendingMemberModal(
-                storeId: store.id,
-                maxAvailableHeight: 600,
-              ),
-            ),
-          ),
-        ),
-      ),
+    await pumpModal(
+      tester,
+      storeId: store.id,
+      overrides: [
+        storeDetailProvider(store.id).overrideWith((ref) {
+          // 발급 후 재조회만 붙잡아 그 창을 재현한다.
+          return blockRefetch ? blockedRefetch.future : Future.value(store);
+        }),
+        storeUseCaseProvider.overrideWith((ref) => mockStoreUseCase),
+      ],
     );
-    await tester.pumpAndSettle();
 
     blockRefetch = true;
     await tester.tap(find.text('발급'));
@@ -550,25 +487,14 @@ void main() {
     Store store, {
     Duration clockOffset = Duration.zero,
   }) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storeDetailProvider(store.id).overrideWith((ref) async => store),
-          serverClockOffsetProvider.overrideWith((ref) async => clockOffset),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: LayoutBuilder(
-              builder: (_, constraints) => PendingMemberModal(
-                storeId: store.id,
-                maxAvailableHeight: 600,
-              ),
-            ),
-          ),
-        ),
-      ),
+    await pumpModal(
+      tester,
+      storeId: store.id,
+      overrides: [
+        storeDetailProvider(store.id).overrideWith((ref) async => store),
+        serverClockOffsetProvider.overrideWith((ref) async => clockOffset),
+      ],
     );
-    await tester.pumpAndSettle();
   }
 
   testWidgets('저장된 코드의 유효 기간이 남았으면 열자마자 보여준다', (tester) async {
@@ -657,27 +583,16 @@ void main() {
     var fetchCount = 0;
     final store = storeWithWaiting([]);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storeDetailProvider(store.id).overrideWith((ref) async {
-            fetchCount++;
-            return store;
-          }),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: LayoutBuilder(
-              builder: (_, constraints) => PendingMemberModal(
-                storeId: store.id,
-                maxAvailableHeight: 600,
-              ),
-            ),
-          ),
-        ),
-      ),
+    await pumpModal(
+      tester,
+      storeId: store.id,
+      overrides: [
+        storeDetailProvider(store.id).overrideWith((ref) async {
+          fetchCount++;
+          return store;
+        }),
+      ],
     );
-    await tester.pumpAndSettle();
 
     expect(fetchCount, 2, reason: '모달을 열 때마다 최신 명단을 다시 조회해야 한다');
   });

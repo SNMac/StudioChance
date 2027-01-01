@@ -50,6 +50,11 @@ final fakeStore = Store(
   inviteInfo: null,
 );
 
+/// 점포 폼의 저장 조건을 채운 점포. [fakeStore]의 공간은 이름이 비어 있어 저장할 수 없다
+final fakeEditableStore = fakeStore.copyWith(
+  spaceOptions: [fakeStore.spaceOptions.first.copyWith(name: '기본 공간')],
+);
+
 final fakeStoreSummary = StoreSummary(
   id: 'store-123',
   name: '테스트 점포',

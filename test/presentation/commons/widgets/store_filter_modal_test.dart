@@ -61,11 +61,19 @@ void main() {
 
   testWidgets('점포가 있으면 전체 해제로 모두 숨기고 전체 선택으로 되돌린다', (tester) async {
     await openModal(tester, storeIds: ['s1', 's2']);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(StoreFilterModal)),
+    );
 
     expect(find.text('표시할 점포가 없습니다'), findsNothing);
     await tester.tap(find.text('전체 해제'));
     await tester.pumpAndSettle();
 
-    expect(find.text('전체 선택'), findsOneWidget);
+    expect(container.read(homeStoreFilterControllerProvider), isEmpty);
+    await tester.tap(find.text('전체 선택'));
+    await tester.pumpAndSettle();
+
+    expect(container.read(homeStoreFilterControllerProvider), {'s1', 's2'});
+    expect(find.text('전체 해제'), findsOneWidget);
   });
 }

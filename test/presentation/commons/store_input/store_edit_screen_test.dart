@@ -21,10 +21,7 @@ import 'package:studio_chance/router/router_path.dart';
 import '../../../helpers/fake_entities.dart';
 import '../../../helpers/mocks.dart';
 
-// fakeStore의 공간은 이름이 비어 있어 저장 버튼이 활성화되지 않는다
-final opened = fakeStore.copyWith(
-  spaceOptions: [fakeStore.spaceOptions.first.copyWith(name: '기본 공간')],
-);
+final opened = fakeEditableStore;
 
 void main() {
   late MockStoreUseCase mockStoreUseCase;
