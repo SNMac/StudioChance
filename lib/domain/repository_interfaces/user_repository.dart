@@ -8,10 +8,15 @@ import 'package:studio_chance/common/enums/store_color.dart';
 
 abstract interface class UserRepository {
   /// 로그인 후 호출: DB 조회 후 없으면 생성, 있으면 갱신하여 반환
-  Future<Either<Exception, User>> fetchOrCreateUser(AuthInfo authInfo);
+  /// - 삭제된 계정이면 아무것도 쓰지 않고 `UserAccountDeletedException`으로 실패한다.
+  ///   [startOverIfDeleted]가 true이면 새 사용자로 다시 만든다 (ADR-0005)
+  Future<Either<Exception, User>> fetchOrCreateUser(
+    AuthInfo authInfo, {
+    bool startOverIfDeleted = false,
+  });
 
   /// 현재 로그인된 사용자 정보 반환
-  /// - 로그인 상태가 아니거나 DB에 정보가 없으면 null 반환
+  /// - 로그인 상태가 아니거나 DB에 정보가 없거나 삭제된 계정이면 null 반환
   Future<Either<Exception, User?>> getCurrentUser();
 
   /// 사용자 프로필 정보 업데이트

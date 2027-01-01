@@ -64,6 +64,10 @@ abstract interface class AuthDataSource {
   /// 서버의 최신 사용자 정보를 받는다. 다른 기기에서 바꾼 연동은 이것을 불러야 보인다
   Future<void> reload();
 
+  /// ID 토큰을 서버에서 새로 받는다. 이미 받은 토큰은 계정이 삭제된 뒤에도 한 시간까지 유효해,
+  /// 계정이 남아 있는지는 새로 받아 봐야 안다
+  Future<void> refreshIdToken();
+
   /// 현재 계정에 소셜 계정을 연동한다. uid는 바뀌지 않고, 이메일이 달라도 된다
   /// - 다른 계정으로 이미 가입된 소셜 계정이면 [AuthCredentialAlreadyInUseException]
   Future<void> linkProvider(SocialProvider provider);
@@ -203,6 +207,15 @@ class FirebaseAuthDataSource implements AuthDataSource {
   Future<void> reload() async {
     try {
       await _requireCurrentUser().reload();
+    } catch (e) {
+      throw _handleFirebaseError(e);
+    }
+  }
+
+  @override
+  Future<void> refreshIdToken() async {
+    try {
+      await _requireCurrentUser().getIdToken(true);
     } catch (e) {
       throw _handleFirebaseError(e);
     }
@@ -400,6 +413,8 @@ class FirebaseAuthDataSource implements AuthDataSource {
 
         case 'invalid-credential':
         case 'no-such-provider': // unlink 실패 등
+        case 'user-token-expired': // 다른 기기에서 계정을 삭제했거나 세션을 끊었다
+        case 'invalid-user-token':
           return AuthInvalidCredentialException(message: msg, code: code);
 
         default:

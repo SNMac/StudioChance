@@ -133,4 +133,38 @@ void main() {
       );
     });
   });
+
+  group('refreshIdToken', () {
+    late _MockUser user;
+    late FirebaseAuthDataSource dataSource;
+
+    setUp(() {
+      final auth = _MockFirebaseAuth();
+      user = _MockUser();
+      when(() => auth.currentUser).thenReturn(user);
+      dataSource = FirebaseAuthDataSource(auth);
+    });
+
+    test('기기에 있는 토큰을 쓰지 않고 서버에서 새로 받는다', () async {
+      when(() => user.getIdToken(any())).thenAnswer((_) async => 'token');
+
+      await dataSource.refreshIdToken();
+
+      verify(() => user.getIdToken(true)).called(1);
+    });
+
+    Future<void> expectError<E extends Exception>(String code) async {
+      when(() => user.getIdToken(any()))
+          .thenThrow(FirebaseAuthException(code: code));
+      await expectLater(dataSource.refreshIdToken(), throwsA(isA<E>()));
+    }
+
+    test('계정이 없거나 세션이 끊긴 오류를 네트워크 오류와 구분한다', () async {
+      await expectError<AuthUserNotFoundException>('user-not-found');
+      await expectError<AuthUserDisabledException>('user-disabled');
+      await expectError<AuthInvalidCredentialException>('user-token-expired');
+      await expectError<AuthInvalidCredentialException>('invalid-user-token');
+      await expectError<AuthNetworkException>('network-request-failed');
+    });
+  });
 }

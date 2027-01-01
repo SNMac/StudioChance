@@ -216,7 +216,7 @@ class AuthEmailAlreadyInUseException extends AuthException {
 /// 자격 증명(Credential) 자체가 유효하지 않을 때 발생하는 예외
 ///
 /// 토큰이 만료되었거나, 변조되었거나, 인증 정보가 불일치할 때 발생합니다.
-/// Firebase Code: `invalid-credential`, `no-such-provider` 등
+/// Firebase Code: `invalid-credential`, `no-such-provider`, `user-token-expired` 등
 class AuthInvalidCredentialException extends AuthException {
   AuthInvalidCredentialException({required String message, String? code})
     : super(message, code: code);

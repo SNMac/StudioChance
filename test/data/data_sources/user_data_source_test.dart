@@ -235,13 +235,16 @@ void main() {
       });
     });
 
-    test('계정 삭제 후 getUser는 null을 반환한다', () async {
+    test('계정 삭제 후 getUser는 삭제된 계정으로 구분해 반환한다', () async {
       final user = _testUser();
       await dataSource.createUser(user);
 
       await dataSource.markAccountDeleted(user.id, nickname: '닉네임');
 
-      expect(await dataSource.getUser(user.id), isNull);
+      expect(
+        await dataSource.getUser(user.id),
+        UserModel.deleted(id: user.id, nickname: '닉네임'),
+      );
     });
 
     // Auth 삭제만 실패해 같은 uid로 다시 로그인한 경우 (ADR-0005)

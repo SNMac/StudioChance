@@ -201,4 +201,35 @@ void main() {
       expect(expectLeft(result), isA<AuthNetworkException>());
     });
   });
+
+  group('isSessionValid', () {
+    test('토큰을 새로 받으면 유효하다', () async {
+      when(() => mockAuthDs.refreshIdToken()).thenAnswer((_) async {});
+
+      expect(expectRight(await repository.isSessionValid()), isTrue);
+    });
+
+    test('계정이 삭제·정지되었거나 세션이 끊겼으면 유효하지 않다', () async {
+      for (final error in [
+        AuthUserNotFoundException(message: ''),
+        AuthUserDisabledException(message: ''),
+        AuthInvalidCredentialException(message: ''),
+      ]) {
+        when(() => mockAuthDs.refreshIdToken()).thenThrow(error);
+
+        expect(expectRight(await repository.isSessionValid()), isFalse);
+      }
+    });
+
+    test('네트워크 오류처럼 알 수 없으면 실패한다', () async {
+      for (final error in [
+        AuthNetworkException(message: ''),
+        AuthUnknownException(message: ''),
+      ]) {
+        when(() => mockAuthDs.refreshIdToken()).thenThrow(error);
+
+        expect(expectLeft(await repository.isSessionValid()), same(error));
+      }
+    });
+  });
 }

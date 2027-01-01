@@ -12,6 +12,7 @@ sealed class UserException extends AppException {
     // 2. 데이터 존재 여부
     UserNotFoundException() => '사용자를 찾을 수 없습니다',
     UserAlreadyExistsException() => '이미 등록된 사용자입니다',
+    UserAccountDeletedException() => '삭제된 계정입니다',
 
     // 3. 네트워크/환경/리소스
     UserNetworkException() => '네트워크 에러가 발생했습니다',
@@ -37,6 +38,7 @@ sealed class UserException extends AppException {
     // 2. 데이터 상태 (없음 / 이미 있음)
     UserNotFoundException() => '이미 삭제되었거나 존재하지 않는 사용자입니다.',
     UserAlreadyExistsException() => '이미 서버에 등록된 사용자입니다.',
+    UserAccountDeletedException() => '이 계정은 삭제되었습니다.\n다시 로그인해주세요.',
 
     // 3. 네트워크 및 리소스 이슈
     UserNetworkException() => '인터넷 연결 상태를 확인해주세요.',
@@ -63,6 +65,7 @@ sealed class UserException extends AppException {
     UserPermissionDeniedException() ||
     UserNotFoundException() ||
     UserAlreadyExistsException() ||
+    UserAccountDeletedException() ||
     UserNetworkException() ||
     UserResourceExhaustedException() ||
     UserTransactionException() ||
@@ -138,6 +141,15 @@ class UserUnknownException extends UserException {
 class UserAlreadyExistsException extends UserException {
   UserAlreadyExistsException({required String message, String? code})
     : super(message, code: code);
+}
+
+/// 삭제된 계정의 사용자 문서를 만났을 때 발생하는 예외 (앱이 판단한다)
+///
+/// 사용자 문서에 삭제 시각이 있으면 난다. 다른 기기에서 계정을 삭제했거나, 계정 삭제가 로그인 정보를
+/// 지우기 전에 멈춘 상태다 (ADR-0005).
+class UserAccountDeletedException extends UserException {
+  UserAccountDeletedException({String message = 'Account deleted'})
+    : super(message);
 }
 
 /// 요청 한도(Quota)를 초과하거나 리소스가 부족할 때 발생하는 예외

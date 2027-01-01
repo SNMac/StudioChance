@@ -17,7 +17,7 @@ part 'user_data_source.g.dart';
 /// - `users/{uid}/storeInfos/{storeId}`: 내 점포 항목. 본인과 그 점포의 관리자만 읽는다
 abstract interface class UserDataSource {
   /// 본인 정보 조회. 다른 사용자는 Rules가 거부하므로 [getUserProfile]을 쓴다
-  /// - 삭제된 계정(`deletedAt` 존재)은 null. 같은 uid로 다시 로그인하면 새 사용자로 시작한다 (ADR-0005)
+  /// - 문서가 없으면 null. 삭제된 계정(`deletedAt` 존재)은 `isDeleted`로 구분해 반환한다
   Future<UserModel?> getUser(String uid);
 
   /// 다른 사용자의 이름 표시용 조회 (멤버, 예약 작성자)
@@ -142,7 +142,13 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
 
       final [profileDoc, accountDoc] = await docsFuture;
       final profile = profileDoc.data();
-      if (profile == null || profile['deletedAt'] != null) return null;
+      if (profile == null) return null;
+      if (profile['deletedAt'] != null) {
+        return UserModel.deleted(
+          id: uid,
+          nickname: profile['nickname'] as String?,
+        );
+      }
       // 두 문서는 함께 만들어지지만 따로 읽으므로, 그 사이에 가입하면 한쪽만 보인다
       final account =
           accountDoc.data() ?? (await _accountDocRef(uid).get()).data();

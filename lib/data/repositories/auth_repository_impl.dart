@@ -177,6 +177,23 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Either<Exception, bool>> isSessionValid() async {
+    try {
+      await _authDataSource.refreshIdToken();
+      return right(true);
+    } catch (e) {
+      if (e is AuthUserNotFoundException ||
+          e is AuthUserDisabledException ||
+          e is AuthInvalidCredentialException) {
+        _logger.w('서버가 이 기기의 로그인을 더는 받아 주지 않음');
+        return right(false);
+      }
+      _logger.e('로그인이 유효한지 확인 실패');
+      return left(toException(e));
+    }
+  }
+
+  @override
   Future<Either<Exception, void>> linkProvider(SocialProvider provider) async {
     try {
       await _authDataSource.linkProvider(provider);

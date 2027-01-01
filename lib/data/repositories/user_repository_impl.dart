@@ -35,9 +35,19 @@ class UserRepositoryImpl implements UserRepository {
   });
 
   @override
-  Future<Either<Exception, User>> fetchOrCreateUser(AuthInfo authInfo) async {
+  Future<Either<Exception, User>> fetchOrCreateUser(
+    AuthInfo authInfo, {
+    bool startOverIfDeleted = false,
+  }) async {
     try {
       var userModel = await _userDataSource.getUser(authInfo.uid);
+      if (userModel != null && userModel.isDeleted) {
+        if (!startOverIfDeleted) {
+          _logger.w('삭제된 계정이라 사용자 정보를 돌려주지 않음');
+          return left(UserAccountDeletedException());
+        }
+        userModel = null;
+      }
       if (userModel != null) {
         // 기다리지 않는다 — 오프라인에서는 연결될 때까지 끝나지 않아 앱이 스플래시에서 멈춘다.
         // 쓰기는 Firestore가 기기에 보관했다가 연결되면 보내고, 실패는 DataSource가 로그로 남긴다
@@ -87,7 +97,7 @@ class UserRepositoryImpl implements UserRepository {
       if (authModel == null) return right(null);
 
       final userModel = await _userDataSource.getUser(authModel.uid);
-      if (userModel == null) return right(null);
+      if (userModel == null || userModel.isDeleted) return right(null);
 
       return right(userModel.toEntity());
     } catch (e) {

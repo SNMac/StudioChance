@@ -2,6 +2,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/exceptions/auth_exceptions.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/domain/entities/auth_info.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/domain/entities/user_store_info.dart';
@@ -11,6 +12,9 @@ import 'package:studio_chance/domain/repository_interfaces/notification_reposito
 import 'package:studio_chance/domain/repository_interfaces/user_repository.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case.dart';
 
+/// 로그아웃한 것이 로그인 상태 스트림에 나타나기를 기다리는 최대 시간
+const _signOutEventTimeout = Duration(seconds: 3);
+
 abstract interface class AuthUseCase {
   /// 로그인 상태 변경 `Stream`
   Stream<AuthInfo?> authStateChanges();
@@ -18,6 +22,13 @@ abstract interface class AuthUseCase {
   /// 인증 정보를 바탕으로 유저 조회/생성
   /// 앱 시작/로그인 상태 변경 시 Firebase Auth 세션과 Firestore User 문서를 연결하는
   /// 유일한 진입점. (AppAuthController에서 사용)
+  ///
+  /// 사용자 문서에 삭제 시각이 있으면 로그인이 아직 유효한지 서버에 확인한다 (ADR-0005)
+  /// - 유효하지 않으면 다른 기기에서 삭제한 계정의 남은 세션이다. 문서를 만들지 않고 로그아웃한다
+  /// - 유효하면 계정 삭제가 로그인 정보를 지우기 전에 멈춘 것이므로 새 사용자로 시작한다
+  /// - 이 기기에서 쓰고 있던 계정이면 유효해도 만들지 않고 `UserAccountDeletedException`으로 실패한다.
+  ///   지금 이 기기나 다른 기기에서 삭제하고 있어 로그인 정보가 곧 지워진다
+  /// - 네트워크 오류로 확인하지 못하면 만들지 않고 그 오류로 실패한다
   Future<Either<Exception, User>> fetchOrCreateUser(AuthInfo authInfo);
 
   /// Google 로그인
@@ -76,7 +87,11 @@ class AuthUseCaseImpl implements AuthUseCase {
   final NotificationRepository _notificationRepository;
   final StoreUseCase _storeUseCase;
 
-  const AuthUseCaseImpl({
+  /// 이 기기에서 쓰고 있는 계정. 사용자 정보를 읽으면 채우고 로그아웃하면 비운다.
+  /// 로그인 상태를 구독하는 동안 이 객체가 유지되므로 앱을 켜 둔 동안 남아 있다
+  String? _activeUid;
+
+  AuthUseCaseImpl({
     required this._authRepository,
     required this._userRepository,
     required this._notificationRepository,
@@ -90,7 +105,58 @@ class AuthUseCaseImpl implements AuthUseCase {
 
   @override
   Future<Either<Exception, User>> fetchOrCreateUser(AuthInfo authInfo) {
-    return _userRepository.fetchOrCreateUser(authInfo);
+    // 로그인할 때는 로그인 화면과 currentUserProvider가 함께 부른다. 확인하는 사이 다른 쪽이
+    // 새 사용자를 만들어도 쓰고 있던 계정으로 보지 않도록 시작할 때의 값으로 판단한다
+    final wasActive = _activeUid == authInfo.uid;
+
+    return TaskEither(() => _userRepository.fetchOrCreateUser(authInfo))
+        .orElse(
+          (error) => error is UserAccountDeletedException
+              ? _resolveDeletedAccount(authInfo, error, wasActive: wasActive)
+              : TaskEither.left(error),
+        )
+        .map((user) {
+          _activeUid = authInfo.uid;
+          return user;
+        })
+        .run();
+  }
+
+  /// 삭제된 계정으로 로그인되어 있을 때 새 사용자로 시작하거나 로그아웃한다 ([fetchOrCreateUser])
+  TaskEither<Exception, User> _resolveDeletedAccount(
+    AuthInfo authInfo,
+    UserAccountDeletedException error, {
+    required bool wasActive,
+  }) {
+    return TaskEither(() => _authRepository.isSessionValid())
+        .flatMap((isValid) {
+          if (!isValid) {
+            return TaskEither(() async {
+              await _signOutAndWaitForEvent();
+              return left(error);
+            });
+          }
+          if (wasActive) return TaskEither.left(error);
+          return TaskEither(
+            () => _userRepository.fetchOrCreateUser(
+              authInfo,
+              startOverIfDeleted: true,
+            ),
+          );
+        });
+  }
+
+  /// 로그아웃하고, 그것이 로그인 상태 스트림에 나타날 때까지 기다린다.
+  ///
+  /// 먼저 실패를 돌려주면 `currentUserProvider`가 로그인하지 않은 상태로 바뀌기 전에 잠깐 오류가
+  /// 되어 스플래시에 '사용자 정보를 불러오지 못했습니다'가 깜빡인다
+  Future<void> _signOutAndWaitForEvent() async {
+    final signedOut = _authRepository.authStateChanges().firstWhere(
+      (authInfo) => authInfo == null,
+      orElse: () => null,
+    );
+    await signOut();
+    await signedOut.timeout(_signOutEventTimeout, onTimeout: () => null);
   }
 
   @override
@@ -98,7 +164,7 @@ class AuthUseCaseImpl implements AuthUseCase {
     final authResult = await _authRepository.signInWithGoogle();
 
     return authResult.fold((error) => left(error), (authInfo) async {
-      return await _userRepository.fetchOrCreateUser(authInfo);
+      return await fetchOrCreateUser(authInfo);
     });
   }
 
@@ -107,12 +173,13 @@ class AuthUseCaseImpl implements AuthUseCase {
     final authResult = await _authRepository.signInWithApple();
 
     return authResult.fold((error) => left(error), (authInfo) async {
-      return await _userRepository.fetchOrCreateUser(authInfo);
+      return await fetchOrCreateUser(authInfo);
     });
   }
 
   @override
   Future<void> signOut() async {
+    _activeUid = null;
     // 로그아웃한 뒤에는 이 기기의 등록을 지울 권한이 없으므로 먼저 해제한다
     await _notificationRepository.unregister();
     await _authRepository.signOut();
