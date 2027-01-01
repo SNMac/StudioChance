@@ -1,3 +1,4 @@
+import 'package:firebase_app_installations/firebase_app_installations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:logger/logger.dart';
@@ -11,6 +12,9 @@ abstract interface class NotificationDataSource {
   /// 이 기기가 FCM에 등록될 때마다 FID(Firebase Installation ID)를 보내는 스트림.
   /// [register]가 끝났을 때와 FID가 바뀌어 SDK가 스스로 다시 등록했을 때 온다
   Stream<String> get onRegistered;
+
+  /// 이 기기의 FID. [onRegistered]가 보내는 값과 같고, FCM에 등록하지 않았어도 구할 수 있다
+  Future<String> getInstallationId();
 
   /// 알림 권한 요청
   Future<NotificationSettings> requestPermission();
@@ -40,11 +44,15 @@ abstract interface class NotificationDataSource {
 class FirebaseMessagingDataSource implements NotificationDataSource {
   final Logger _logger = Logger();
   final FirebaseMessaging _messaging;
+  final FirebaseInstallations _installations;
 
-  FirebaseMessagingDataSource(this._messaging);
+  FirebaseMessagingDataSource(this._messaging, this._installations);
 
   @override
   Stream<String> get onRegistered => _messaging.onRegistered;
+
+  @override
+  Future<String> getInstallationId() => _installations.getId();
 
   @override
   Future<NotificationSettings> requestPermission() async {
@@ -144,5 +152,8 @@ class FirebaseMessagingDataSource implements NotificationDataSource {
 
 @Riverpod(keepAlive: true)
 NotificationDataSource notificationDataSource(Ref ref) {
-  return FirebaseMessagingDataSource(FirebaseMessaging.instance);
+  return FirebaseMessagingDataSource(
+    FirebaseMessaging.instance,
+    FirebaseInstallations.instance,
+  );
 }

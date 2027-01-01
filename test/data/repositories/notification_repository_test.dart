@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -113,6 +115,56 @@ void main() {
         ),
         isEmpty,
       );
+    });
+  });
+
+  group('이번 실행에서 등록하지 못한 기기의 등록 해제', () {
+    late MockNotificationDataSource notifications;
+    late MockUserDataSource users;
+    late NotificationRepositoryImpl repository;
+
+    setUp(() {
+      notifications = MockNotificationDataSource();
+      users = MockUserDataSource();
+      repository = NotificationRepositoryImpl(
+        notificationDataSource: notifications,
+        localNotificationDataSource: localNotifications,
+        userDataSource: users,
+      );
+      when(notifications.getInstallationId).thenAnswer((_) async => 'fid');
+      when(notifications.unregister).thenAnswer((_) async {});
+      when(() => users.deleteFcmInstallation(any())).thenAnswer((_) async {});
+    });
+
+    test('지난 실행에서 저장한 이 기기의 등록을 지우고 FCM 등록을 해제한다', () async {
+      await repository.unregister();
+
+      verifyInOrder([
+        () => users.deleteFcmInstallation('fid'),
+        notifications.unregister,
+      ]);
+    });
+
+    test('FID를 구하지 못하면 아무것도 지우지 않고 끝난다', () async {
+      when(notifications.getInstallationId).thenThrow(Exception('FID 조회 실패'));
+
+      await repository.unregister();
+
+      verifyNever(() => users.deleteFcmInstallation(any()));
+      verifyNever(notifications.unregister);
+    });
+
+    // 시간을 앞당기려고 testWidgets를 쓴다
+    testWidgets('FID를 구하는 일이 끝나지 않아도 끝난다', (tester) async {
+      when(notifications.getInstallationId)
+          .thenAnswer((_) => Completer<String>().future);
+      var isDone = false;
+
+      unawaited(repository.unregister().then((_) => isDone = true));
+      await tester.pump(const Duration(seconds: 30));
+
+      expect(isDone, isTrue);
+      verifyNever(() => users.deleteFcmInstallation(any()));
     });
   });
 }

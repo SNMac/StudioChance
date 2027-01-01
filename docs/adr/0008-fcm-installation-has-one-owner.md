@@ -6,7 +6,7 @@ FCM이 registration token을 deprecated 처리하고 Firebase Installation ID(FI
 
 소유자를 옮기려면 Rules가 남의 문서를 덮어쓰는 것을 허용해야 한다. 쓰는 값이 본인 `uid`일 때만 허용하므로 다른 사람에게 알림을 떠넘길 수는 없다. 남의 FID를 아는 사람은 그 기기로 가는 알림을 끊을 수 있지만, FID는 소유자만 읽을 수 있고, 끊은 사람에게 알림 내용이 가지도 않으며, 앱을 다시 켜면 소유자가 돌아온다.
 
-등록은 `NotificationController` 한 곳에서만 한다. `onRegistered`를 먼저 구독하고 `register()`를 부르면, 이미 등록된 기기여도 SDK가 FID를 다시 보내므로 앱을 켤 때마다 문서가 갱신된다. 로그아웃은 마지막으로 받은 FID의 문서를 지우고 `unregister()`를 부른다. 이 가운데 알림을 실제로 멈추는 것은 문서 삭제다. FCM 자동 초기화가 켜져 있어, 로그아웃한 채 앱을 다시 켜면 SDK가 같은 FID로 스스로 다시 등록한다.
+등록은 `NotificationController` 한 곳에서만 한다. `onRegistered`를 먼저 구독하고 `register()`를 부르면, 이미 등록된 기기여도 SDK가 FID를 다시 보내므로 앱을 켤 때마다 문서가 갱신된다. 로그아웃은 마지막으로 받은 FID(이번 실행에서 받은 적이 없으면 직접 구한 FID)의 문서를 지우고 `unregister()`를 부른다. 이 가운데 알림을 실제로 멈추는 것은 문서 삭제다. FCM 자동 초기화가 켜져 있어, 로그아웃한 채 앱을 다시 켜면 SDK가 같은 FID로 스스로 다시 등록한다.
 
 FCM이 `messaging/installation-id-not-registered`로 답한 FID는 발송한 함수가 문서를 지운다. 계정 삭제는 본인 `uid`의 문서를 모두 지우고, 그 뒤 다른 기기의 남은 세션이 다시 만든 문서는 `purgeDeletedUsers`가 지운다.
 

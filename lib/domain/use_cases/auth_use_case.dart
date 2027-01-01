@@ -40,6 +40,11 @@ abstract interface class AuthUseCase {
   /// 로그아웃
   Future<void> signOut();
 
+  /// 앱 설치 후 첫 실행에 남아 있는 로그인을 지운다 (D9)
+  /// - 화면을 띄우기 전에 부르므로 [signOut]과 달리 기기 등록을 해제하지 않는다.
+  ///   이 설치에서는 등록한 적이 없고, 해제는 서버 응답을 기다린다
+  Future<void> clearLeftoverSession();
+
   /// 계정 삭제를 막는 점포(다른 멤버가 있는 관리자 점포). 비어 있으면 삭제할 수 있다.
   /// 계정 삭제 화면을 열기 전에 확인 화면과 안내 화면 중 무엇을 보일지 정하는 데 쓴다
   Future<Either<Exception, List<StoreRef>>> findStoresBlockingDeletion();
@@ -182,6 +187,12 @@ class AuthUseCaseImpl implements AuthUseCase {
     _activeUid = null;
     // 로그아웃한 뒤에는 이 기기의 등록을 지울 권한이 없으므로 먼저 해제한다
     await _notificationRepository.unregister();
+    await _authRepository.signOut();
+  }
+
+  @override
+  Future<void> clearLeftoverSession() async {
+    _activeUid = null;
     await _authRepository.signOut();
   }
 

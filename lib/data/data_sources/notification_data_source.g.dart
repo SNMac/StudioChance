@@ -55,4 +55,4 @@ final class NotificationDataSourceProvider
 }
 
 String _$notificationDataSourceHash() =>
-    r'e8ab83e409827ea26a2d31cbe6df81885c07f1c3';
+    r'14cadc522bc0f1b63582179b06da44cef99ac7e6';

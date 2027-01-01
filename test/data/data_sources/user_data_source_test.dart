@@ -408,6 +408,30 @@ void main() {
 
       expect(await _readInstallationOwners(fakeFirestore), {'tablet': 'u1'});
     });
+
+    // 등록한 적이 없거나 다른 계정으로 넘어간 기기에서 로그아웃하면 Rules가 거부한다
+    test('권한이 없어 지우지 못한 것은 Crashlytics에 남기지 않는다', () async {
+      final firestore = _MockFirestore();
+      final installations = _MockCollection();
+      final installation = _MockDocument();
+      when(() => firestore.collection('fcmInstallations'))
+          .thenReturn(installations);
+      when(() => installations.doc('phone')).thenReturn(installation);
+      when(installation.delete).thenThrow(
+        FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
+      );
+      final recorded = <Object>[];
+
+      await expectLater(
+        UserFirestoreDataSource(
+          firestore,
+          recordNonFatalError: (error, _, _) async => recorded.add(error),
+        ).deleteFcmInstallation('phone'),
+        throwsA(isA<UserPermissionDeniedException>()),
+      );
+
+      expect(recorded, isEmpty);
+    });
   });
 
   // =========================================================================

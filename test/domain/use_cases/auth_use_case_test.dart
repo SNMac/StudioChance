@@ -288,10 +288,24 @@ void main() {
       verifyNever(() => userDs.deleteFcmInstallation('old-fid'));
     });
 
-    test('등록한 적이 없으면 서버를 기다리지 않고 바로 로그아웃한다', () async {
-      // 앱 최초 실행의 인증 데이터 정리(D9)가 화면을 띄우기 전에 로그아웃을 부른다
+    test('이번 실행에서 등록한 적이 없으면 FID를 구해 그 기기 등록을 지운다', () async {
+      when(() => notificationDs.getInstallationId())
+          .thenAnswer((_) async => 'fid');
+
       await useCase.signOut();
 
+      verifyInOrder([
+        () => userDs.deleteFcmInstallation('fid'),
+        () => notificationDs.unregister(),
+        () => mockAuthRepo.signOut(),
+      ]);
+    });
+
+    test('첫 실행에 남은 로그인은 기기 등록을 해제하지 않고 바로 지운다', () async {
+      // 화면을 띄우기 전에 부르므로 서버를 기다리면 안 된다 (D9)
+      await useCase.clearLeftoverSession();
+
+      verifyNever(() => notificationDs.getInstallationId());
       verifyNever(() => userDs.deleteFcmInstallation(any()));
       verifyNever(() => notificationDs.unregister());
       verify(() => mockAuthRepo.signOut()).called(1);
