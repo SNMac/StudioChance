@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
+import 'package:studio_chance/domain/entities/reservation_summary.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/current_time_indicator.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_cell.dart';
@@ -259,6 +260,22 @@ class _TimeGridState extends ConsumerState<TimeGrid> {
     return (top: top, height: height);
   }
 
+  /// 상세 모달이 열려 있는 동안 [summary]의 셀을 하이라이트하고 맨 앞에 그린다
+  Future<void> _openWithHighlight(ReservationSummary summary) async {
+    final reservation = widget.reservations[summary.id];
+    if (reservation == null) return;
+    setState(() {
+      _highlightedId = summary.id;
+      _selectedId = summary.id;
+    });
+    await widget.onOpenDetailModal(reservation);
+    if (!mounted) return;
+    setState(() {
+      _highlightedId = null;
+      _selectedId = null;
+    });
+  }
+
   Future<void> _onCellTap(_PositionedItem item) async {
     if (item.groupEvents != null) {
       // ② N≥4 그룹 셀 탭 — 목록 모달 → 선택 → 상세 모달
@@ -267,25 +284,7 @@ class _TimeGridState extends ConsumerState<TimeGrid> {
         item.groupEvents!,
       );
       if (selected == null || !mounted) return;
-      setState(() {
-        _highlightedId = selected.id;
-        _selectedId = selected.id;
-      });
-      final reservation = widget.reservations[selected.id];
-      if (reservation == null) {
-        setState(() {
-          _highlightedId = null;
-          _selectedId = null;
-        });
-        return;
-      }
-      if (!mounted) return;
-      await widget.onOpenDetailModal(reservation);
-      if (!mounted) return;
-      setState(() {
-        _highlightedId = null;
-        _selectedId = null;
-      });
+      await _openWithHighlight(selected);
     } else if (item.event.isContinuation) {
       // ③ isContinuation 셀 탭 — 원본 날짜로 이동 + cross-widget 하이라이트 + 상세 모달
       final reservation = widget.reservations[item.event.summary.id];
@@ -308,25 +307,7 @@ class _TimeGridState extends ConsumerState<TimeGrid> {
       highlightNotifier.clear();
     } else {
       // ① 일반 셀 탭
-      setState(() {
-        _highlightedId = item.event.summary.id;
-        _selectedId = item.event.summary.id;
-      });
-      final reservation = widget.reservations[item.event.summary.id];
-      if (reservation == null) {
-        setState(() {
-          _highlightedId = null;
-          _selectedId = null;
-        });
-        return;
-      }
-      if (!mounted) return;
-      await widget.onOpenDetailModal(reservation);
-      if (!mounted) return;
-      setState(() {
-        _highlightedId = null;
-        _selectedId = null;
-      });
+      await _openWithHighlight(item.event.summary);
     }
   }
 

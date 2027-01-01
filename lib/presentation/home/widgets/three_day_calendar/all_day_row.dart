@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
+import 'package:studio_chance/domain/entities/reservation_summary.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/home/utils/calendar_events_utils.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_cell.dart';
@@ -40,11 +41,11 @@ class AllDayCell extends StatefulWidget {
 class _AllDayCellState extends State<AllDayCell> {
   String? _highlightedId;
 
-  Future<void> _onCellTap(ReservationDisplayData event) async {
-    final reservation = widget.reservations[event.summary.id];
+  /// 상세 모달이 열려 있는 동안 [summary]의 셀을 하이라이트한다
+  Future<void> _openWithHighlight(ReservationSummary summary) async {
+    final reservation = widget.reservations[summary.id];
     if (reservation == null) return;
-    setState(() => _highlightedId = event.summary.id);
-    if (!mounted) return;
+    setState(() => _highlightedId = summary.id);
     await widget.onOpenDetailModal(reservation);
     if (!mounted) return;
     setState(() => _highlightedId = null);
@@ -55,16 +56,7 @@ class _AllDayCellState extends State<AllDayCell> {
   Future<void> _onGroupTap(List<ReservationDisplayData> events) async {
     final selected = await showReservationListModal(context, events);
     if (selected == null || !mounted) return;
-    setState(() => _highlightedId = selected.id);
-    final reservation = widget.reservations[selected.id];
-    if (reservation == null) {
-      setState(() => _highlightedId = null);
-      return;
-    }
-    if (!mounted) return;
-    await widget.onOpenDetailModal(reservation);
-    if (!mounted) return;
-    setState(() => _highlightedId = null);
+    await _openWithHighlight(selected);
   }
 
   @override
@@ -102,7 +94,7 @@ class _AllDayCellState extends State<AllDayCell> {
     return _Slot(
       onTap: () => hasOverflow
           ? _onGroupTap(sortedEvents)
-          : _onCellTap(sortedEvents.first),
+          : _openWithHighlight(sortedEvents.first.summary),
       child: Stack(
         children: [
           ReservationCell(
@@ -136,7 +128,7 @@ class _AllDayCellState extends State<AllDayCell> {
       children: [
         for (final event in sortedEvents.take(cellCount))
           _Slot(
-            onTap: () => _onCellTap(event),
+            onTap: () => _openWithHighlight(event.summary),
             child: ReservationCell(
               data: event,
               isHighlighted: _highlightedId == event.summary.id,

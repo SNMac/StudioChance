@@ -242,31 +242,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
   }
 
   /// 현재 시간이 뷰포트 중앙에 오도록 스크롤
-  void _scrollToCurrentTime() {
-    final hourHeight = ref.read(homeCalendarControllerProvider).hourHeight;
-    final now = DateTime.now();
-    final currentOffset = hourHeight * (now.hour + now.minute / 60);
-
-    // 임의의 active controller로 viewportDimension 파악
-    double viewportHeight = 600; // fallback
-    for (final ctrl in _dayScrollControllers.values) {
-      if (ctrl.hasClients) {
-        viewportHeight = ctrl.position.viewportDimension;
-        break;
-      }
-    }
-    if (_timeColumnScrollController.hasClients) {
-      viewportHeight = _timeColumnScrollController.position.viewportDimension;
-    }
-
-    final maxExtent = (hourHeight * 24 - viewportHeight).clamp(
-      0.0,
-      double.infinity,
-    );
-    final target = (currentOffset - viewportHeight / 2).clamp(0.0, maxExtent);
-    _currentVerticalOffset = target;
-    _syncAllScrollControllers(target);
-  }
+  void _scrollToCurrentTime() => _scrollToTime(DateTime.now());
 
   /// 지정 시간이 뷰포트 중앙에 오도록 스크롤 (isContinuation 탭 후 호출)
   void _scrollToTime(DateTime time) {
@@ -305,7 +281,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
   /// 화면에 보이는 3일 각각의 종일 이벤트 수.
   ///
   /// [allDayCountByDate]는 [buildEventsFromReservations]가 미리 만들어 둔 맵이다 —
-  /// build마다(핀치 줌 중에는 매 프레임) 전체 이벤트를 다시 스캔하지 않기 위함.
+  /// build마다 전체 이벤트를 다시 스캔하지 않기 위함.
   List<int> _visibleAllDayCounts(Map<DateTime, int> allDayCountByDate) {
     return [
       for (int i = 0; i < threeDayVisibleColumnCount; i++)
@@ -354,9 +330,6 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
     // 탭에 다시 들어오면 다시 빌드해 오늘 날짜를 새로 구한다. 앱을 켠 채 자정을 넘길 수 있다
     TabScope.isActiveOf(context);
 
-    final hourHeight = ref.watch(
-      homeCalendarControllerProvider.select((s) => s.hourHeight),
-    );
     // 예약은 selectedStartDate 기준 과거 1달 + 현재 + 미래 2달 = 4개월 선로드
     // → 월간 캘린더 스크롤 시 예약 사라짐 방지 + 인접 달 즉시 표시
     final (prevMonth, currMonth, nextMonth, next2Month) = ref.watch(
@@ -561,36 +534,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
                       child: SingleChildScrollView(
                         controller: _timeColumnScrollController,
                         physics: const NeverScrollableScrollPhysics(),
-                        child: SizedBox(
-                          height: hourHeight * 24,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              // 시간 레이블 (1~23시)
-                              // FractionalTranslation(-0.5) → 레이블 중앙이 구분선 y와 정확히 일치
-                              for (int hour = 1; hour < 24; hour++)
-                                Positioned(
-                                  top: hourHeight * hour,
-                                  right: 2,
-                                  child: FractionalTranslation(
-                                    translation: const Offset(0, -0.5),
-                                    child: Text(
-                                      '${hour.toString().padLeft(2, '0')}:00',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(
-                                            color: context.secondaryLabel,
-                                          )
-                                          .tabularFigures,
-                                    ),
-                                  ),
-                                ),
-                              // 현재 시간 캡슐: 구분선보다 나중에 paint → 구분선 위에 렌더링
-                              CurrentTimeCapsule(hourHeight: hourHeight),
-                            ],
-                          ),
-                        ),
+                        child: const _TimeLabelColumn(),
                       ),
                     ),
                   ],
@@ -721,6 +665,47 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
               child: ColoredBox(color: context.separator),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── 시간 열 ────────────────────────────────────────────────────────────────
+
+/// 시간 레이블과 현재 시간 캡슐. 핀치 줌 중에는 높이가 매 프레임 바뀌므로, 예약을 변환하는
+/// [ThreeDayCalendar]까지 다시 빌드하지 않도록 여기서 구독한다
+class _TimeLabelColumn extends ConsumerWidget {
+  const _TimeLabelColumn();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hourHeight = ref.watch(
+      homeCalendarControllerProvider.select((s) => s.hourHeight),
+    );
+    return SizedBox(
+      height: hourHeight * 24,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // 시간 레이블 (1~23시)
+          // FractionalTranslation(-0.5) → 레이블 중앙이 구분선 y와 정확히 일치
+          for (int hour = 1; hour < 24; hour++)
+            Positioned(
+              top: hourHeight * hour,
+              right: 2,
+              child: FractionalTranslation(
+                translation: const Offset(0, -0.5),
+                child: Text(
+                  '${hour.toString().padLeft(2, '0')}:00',
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: context.secondaryLabel)
+                      .tabularFigures,
+                ),
+              ),
+            ),
+          // 현재 시간 캡슐: 구분선보다 나중에 paint → 구분선 위에 렌더링
+          CurrentTimeCapsule(hourHeight: hourHeight),
         ],
       ),
     );

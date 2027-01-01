@@ -13,11 +13,10 @@ import 'package:studio_chance/domain/entities/user_store_info.dart';
 import 'package:studio_chance/common/enums/payment_method.dart';
 import 'package:studio_chance/common/enums/reservation_platform.dart';
 import 'package:studio_chance/common/enums/reservation_status.dart';
-import 'package:studio_chance/common/exceptions/app_exception.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
-import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
+import 'package:studio_chance/presentation/commons/widgets/error_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart';
 import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
 import 'package:studio_chance/presentation/home/widgets/home_nav_bar.dart';
@@ -148,26 +147,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TabLeaveMixin {
     );
 
     ref.listen(homeReservationActionsControllerProvider, (_, next) {
-      next.whenOrNull(
-        error: (e, _) {
-          if (!context.mounted) return;
-          if (e is AppException && !e.isSilentable) {
-            showCustomAlertDialog(
-              context: context,
-              title: e.title,
-              content: e.content,
-              showCancel: false,
-            );
-          } else if (e is! AppException) {
-            showCustomAlertDialog(
-              context: context,
-              title: '오류',
-              content: '잠시 후 다시 시도해 주세요.',
-              showCancel: false,
-            );
-          }
-        },
-      );
+      next.whenOrNull(error: (e, _) => showErrorDialog(context, e));
     });
 
     // 다른 탭을 보는 동안에는 듣지 않는다. 들으면 다른 탭 위에 안내를 띄운다
@@ -239,23 +219,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TabLeaveMixin {
     );
   }
 
-  Future<void> _onOpenDetailModal(
-    Reservation reservation,
-    List<StoreSummary>? availableStores,
-  ) async {
-    if (_isLoadingForModal) return;
-
+  /// 예약 창을 열기 전에 공간 옵션을 받는다 — fetch 중에만 버튼 비활성화, 1초 이상 지연 시
+  /// LoadingOverlay 표시
+  Future<List<SpaceOption>?> _loadSpaceOptionsForModal(String storeId) async {
     setState(() => _isLoadingForModal = true);
     _overlayTimer = Timer(const Duration(seconds: 1), () {
       if (mounted) setState(() => _showLoadingOverlay = true);
     });
 
-    List<SpaceOption>? spaceOptions;
     try {
-      spaceOptions = await ref
+      return await ref
           .read(homeReservationActionsControllerProvider.notifier)
-          .getStoreSpaceOptions(reservation.storeSummary.id);
+          .getStoreSpaceOptions(storeId);
     } finally {
+      // fetch 완료(성공·오류) 즉시 타이머 취소 및 로딩 상태 해제
       _overlayTimer?.cancel();
       _overlayTimer = null;
       if (mounted) {
@@ -265,7 +242,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TabLeaveMixin {
         });
       }
     }
+  }
 
+  Future<void> _onOpenDetailModal(
+    Reservation reservation,
+    List<StoreSummary>? availableStores,
+  ) async {
+    if (_isLoadingForModal) return;
+
+    final spaceOptions = await _loadSpaceOptionsForModal(
+      reservation.storeSummary.id,
+    );
     if (!mounted || !context.isInVisibleTab) return;
     await showReservationDetailModal(
       context,
@@ -341,29 +328,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TabLeaveMixin {
       totalPrice: 0,
     );
 
-    // 공간 옵션 선 조회 — fetch 중에만 버튼 비활성화, 1초 이상 지연 시 LoadingOverlay 표시
-    setState(() => _isLoadingForModal = true);
-    _overlayTimer = Timer(const Duration(seconds: 1), () {
-      if (mounted) setState(() => _showLoadingOverlay = true);
-    });
-
-    List<SpaceOption>? initialSpaceOptions;
-    try {
-      initialSpaceOptions = await ref
-          .read(homeReservationActionsControllerProvider.notifier)
-          .getStoreSpaceOptions(defaultInfo.id);
-    } finally {
-      // fetch 완료(성공·오류) 즉시 타이머 취소 및 로딩 상태 해제
-      _overlayTimer?.cancel();
-      _overlayTimer = null;
-      if (mounted) {
-        setState(() {
-          _isLoadingForModal = false;
-          _showLoadingOverlay = false;
-        });
-      }
-    }
-
+    final initialSpaceOptions = await _loadSpaceOptionsForModal(defaultInfo.id);
     if (!mounted || !context.isInVisibleTab) return;
     await showReservationCreateModal(
       context,
