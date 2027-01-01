@@ -152,19 +152,45 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
         .collection('reservations');
   }
 
+  /// 이용 시간이 [start]~[end]와 겹치는 예약
+  Query<Map<String, dynamic>> _overlappingQuery(
+    String storeId,
+    DateTime start,
+    DateTime end,
+  ) {
+    return _reservationsRef(storeId)
+        .where('endTime', isGreaterThan: Timestamp.fromDate(start))
+        .where('startTime', isLessThan: Timestamp.fromDate(end))
+        // 인덱스에서 훑는 양은 첫 정렬 필드의 조건만 줄인다. startTime을 앞에 두면 계속 쌓이는
+        // 지난 예약을 저장할 때마다 모두 훑는다
+        .orderBy('endTime')
+        .orderBy('startTime');
+  }
+
+  /// 문서가 없으면 null
+  ReservationModel? _toModel(DocumentSnapshot<Map<String, dynamic>> snapshot) {
+    final data = snapshot.data();
+    if (data == null) return null;
+    data['id'] = snapshot.id;
+    return ReservationModel.fromJson(data);
+  }
+
+  List<ReservationModel> _toModels(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) => snapshot.docs.map((doc) => _toModel(doc)!).toList();
+
   /// 고치거나 옮기려는 예약이 있고 [canOverwrite]가 받아들이는지 확인한다
   void _checkOverwritable(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
     bool Function(ReservationModel current) canOverwrite,
   ) {
-    final data = snapshot.data();
-    if (data == null) {
+    final current = _toModel(snapshot);
+    if (current == null) {
       throw ReservationNotFoundException(
         message: '수정할 예약을 찾을 수 없습니다. id: ${snapshot.id}',
       );
     }
-    data['id'] = snapshot.id;
-    if (!canOverwrite(ReservationModel.fromJson(data))) {
+    if (!canOverwrite(current)) {
       throw ReservationUpdateConflictException(
         message: '예약 창을 연 뒤 예약이 바뀌었습니다. id: ${snapshot.id}',
       );
@@ -209,12 +235,7 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
           .doc(reservationId)
           .get();
 
-      if (docSnapshot.exists && docSnapshot.data() != null) {
-        final data = docSnapshot.data()!;
-        data['id'] = docSnapshot.id;
-        return ReservationModel.fromJson(data);
-      }
-      return null;
+      return _toModel(docSnapshot);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
@@ -235,11 +256,7 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
           .get();
 
       return (
-        reservations: querySnapshot.docs.map((doc) {
-          final data = doc.data();
-          data['id'] = doc.id;
-          return ReservationModel.fromJson(data);
-        }).toList(),
+        reservations: _toModels(querySnapshot),
         isFromCache: querySnapshot.metadata.isFromCache,
       );
     } catch (e, stackTrace) {
@@ -254,20 +271,13 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
     DateTime end,
   ) async {
     try {
-      final querySnapshot = await _reservationsRef(storeId)
-          .where('endTime', isGreaterThan: Timestamp.fromDate(start))
-          .where('startTime', isLessThan: Timestamp.fromDate(end))
-          // 인덱스에서 훑는 양은 첫 정렬 필드의 조건만 줄인다. startTime을 앞에 두면 계속 쌓이는
-          // 지난 예약을 저장할 때마다 모두 훑는다
-          .orderBy('endTime')
-          .orderBy('startTime')
-          .get(const GetOptions(source: Source.server));
+      final querySnapshot = await _overlappingQuery(
+        storeId,
+        start,
+        end,
+      ).get(const GetOptions(source: Source.server));
 
-      return querySnapshot.docs.map((doc) {
-        final data = doc.data();
-        data['id'] = doc.id;
-        return ReservationModel.fromJson(data);
-      }).toList();
+      return _toModels(querySnapshot);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
@@ -279,26 +289,16 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
     DateTime start,
     DateTime end,
   ) {
-    return _reservationsRef(storeId)
-        .where('endTime', isGreaterThan: Timestamp.fromDate(start))
-        .where('startTime', isLessThan: Timestamp.fromDate(end))
-        // 정렬 순서의 이유는 getOverlappingReservations와 같다
-        .orderBy('endTime')
-        .orderBy('startTime')
+    return _overlappingQuery(storeId, start, end)
         .snapshots()
         .map(
-          (snapshot) =>
-              snapshot.docs.map((doc) {
-                  final data = doc.data();
-                  data['id'] = doc.id;
-                  return ReservationModel.fromJson(data);
-                }).toList()
-                // 달력은 온종일 이어지는 예약들의 좌우 순서를 이 목록의 순서로 정한다. 종료 시각
-                // 순서로 두면 날마다 좌우가 바뀐다
-                ..sort((a, b) {
-                  final byStart = a.startTime.compareTo(b.startTime);
-                  return byStart != 0 ? byStart : a.id.compareTo(b.id);
-                }),
+          (snapshot) => _toModels(snapshot)
+            // 달력은 온종일 이어지는 예약들의 좌우 순서를 이 목록의 순서로 정한다. 종료 시각
+            // 순서로 두면 날마다 좌우가 바뀐다
+            ..sort((a, b) {
+              final byStart = a.startTime.compareTo(b.startTime);
+              return byStart != 0 ? byStart : a.id.compareTo(b.id);
+            }),
         )
         .handleError((Object e, StackTrace stackTrace) {
           Error.throwWithStackTrace(

@@ -119,22 +119,11 @@ class ReservationRepositoryImpl implements ReservationRepository {
             currentUid,
             storeId,
           );
-          final storeSummary = _buildStoreSummary(
+          return _toEntities(
+            models,
             storeId: storeId,
             storeInfo: cachedStoreInfo,
           );
-
-          final writerById = await _getWritersById(models);
-
-          return models.map((model) {
-            return model.toEntity(
-              storeSummary,
-              _buildWriter(
-                writerUserModel: writerById[model.writerId]!,
-                writerRole: model.writerRole,
-              ),
-            );
-          }).toList();
         });
   }
 
@@ -269,6 +258,15 @@ class ReservationRepositoryImpl implements ReservationRepository {
     // 현재 사용자의 점포 항목 조회 (StoreSummary name/color)
     final storeInfo = await _userDataSource.getStoreInfo(currentUid, storeId);
 
+    return _toEntities(models, storeId: storeId, storeInfo: storeInfo);
+  }
+
+  /// 작성자를 조회해 [models]를 엔티티로 바꾼다. [storeInfo]는 현재 사용자의 점포 항목
+  Future<List<Reservation>> _toEntities(
+    List<ReservationModel> models, {
+    required String storeId,
+    required UserStoreInfoModel? storeInfo,
+  }) async {
     final storeSummary = _buildStoreSummary(
       storeId: storeId,
       storeInfo: storeInfo,

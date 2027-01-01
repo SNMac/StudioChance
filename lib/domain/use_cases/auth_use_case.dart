@@ -11,6 +11,7 @@ import 'package:studio_chance/domain/repository_interfaces/auth_repository.dart'
 import 'package:studio_chance/domain/repository_interfaces/notification_repository.dart';
 import 'package:studio_chance/domain/repository_interfaces/user_repository.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case.dart';
+import 'package:studio_chance/domain/use_cases/use_case_helpers.dart';
 
 /// 로그아웃한 것이 로그인 상태 스트림에 나타나기를 기다리는 최대 시간
 const _signOutEventTimeout = Duration(seconds: 3);
@@ -195,12 +196,14 @@ class AuthUseCaseImpl implements AuthUseCase {
 
   @override
   Future<Either<Exception, List<StoreRef>>> findStoresBlockingDeletion() {
-    return _withCurrentUser(_storesBlockingDeletion).run();
+    return getCurrentUserOrThrow(_userRepository)
+        .flatMap(_storesBlockingDeletion)
+        .run();
   }
 
   @override
   Future<Either<Exception, void>> delete() {
-    return _withCurrentUser((currentUser) {
+    return getCurrentUserOrThrow(_userRepository).flatMap((currentUser) {
       // 막힐 사람에게 재인증 창부터 띄우지 않도록 점포 확인을 먼저 한다 (둘 다 쓰기 없음)
       // 사용자 문서는 점포 정리가 끝난 뒤에 덮어쓴다 — 덮어쓴 뒤로는 다음 로그인이 새 사용자가 된다
       return _ensureNoSharedAdminStores(currentUser)
@@ -227,19 +230,6 @@ class AuthUseCaseImpl implements AuthUseCase {
           )
           .flatMap((_) => TaskEither(() => _authRepository.delete()));
     }).run();
-  }
-
-  /// 로그인된 사용자로 [action]을 한다. 사용자가 없으면 `AuthUserNotFoundException`
-  TaskEither<Exception, T> _withCurrentUser<T>(
-    TaskEither<Exception, T> Function(User currentUser) action,
-  ) {
-    return TaskEither(() => _userRepository.getCurrentUser()).flatMap(
-      (currentUser) => currentUser == null
-          ? TaskEither.left(
-              AuthUserNotFoundException(message: '로그인된 사용자가 없습니다.'),
-            )
-          : action(currentUser),
-    );
   }
 
   /// 다른 멤버가 있는 관리자 점포가 하나라도 있으면 실패한다.
@@ -341,7 +331,8 @@ class AuthUseCaseImpl implements AuthUseCase {
             return TaskEither.left(AuthLastProviderException());
           }
 
-          return _withCurrentUser<void>(
+          return getCurrentUserOrThrow(_userRepository)
+              .flatMap<void>(
                 (user) => user.signUpProvider == provider
                     ? TaskEither.left(AuthSignUpProviderException())
                     : TaskEither.right(null),
