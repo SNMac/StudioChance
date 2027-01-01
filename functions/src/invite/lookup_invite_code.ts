@@ -10,7 +10,18 @@ import {
 } from './invite_code.js';
 import { type AttemptRecord, expiresAtOf, nextAttemptState } from './rate_limit.js';
 
-type FailureReason = 'invalidCode' | 'notFound' | 'expired' | 'rateLimited';
+/**
+ * 조회 실패 사유. 앱의 `inviteLookupFailureOf`(store_data_source.dart)가 해석하는 값과 같아야 한다
+ * (계약 테스트 `contract/shared_constants.test.ts`가 검사한다).
+ */
+export const INVITE_LOOKUP_FAILURE_REASONS = [
+  'invalidCode',
+  'notFound',
+  'expired',
+  'rateLimited',
+] as const;
+
+type FailureReason = (typeof INVITE_LOOKUP_FAILURE_REASONS)[number];
 
 type LookupResult =
   | {

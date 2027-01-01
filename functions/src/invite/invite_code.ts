@@ -8,13 +8,15 @@ export const INVITE_CODE_AVAILABLE_MIN = 15;
 
 /** 발급 문자 집합. 받아 적다 헷갈리기 쉬운 I/O/0/1을 뺀 32자다 */
 const INVITE_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const INVITE_CODE_LENGTH = 6;
+export const INVITE_CODE_LENGTH = 6;
 
 /**
  * 검증은 발급 문자 집합보다 느슨하게 대문자·숫자 6자만 확인한다
  * — 집합을 좁히면 발급 규칙이 바뀔 때 함께 깨진다.
+ * 앱의 초대 코드 입력 검증과 일치해야 한다
+ * (계약 테스트 contract/shared_constants.test.ts가 검사한다)
  */
-const CODE_PATTERN = /^[A-Z0-9]{6}$/;
+export const INVITE_CODE_PATTERN = /^[A-Z0-9]{6}$/;
 
 /**
  * 새 초대 코드. [randomIndex]는 테스트에서 결과를 고정하기 위한 주입점이다.
@@ -31,7 +33,7 @@ export function generateInviteCode(
 }
 
 export function isValidInviteCode(code: unknown): code is string {
-  return typeof code === 'string' && CODE_PATTERN.test(code);
+  return typeof code === 'string' && INVITE_CODE_PATTERN.test(code);
 }
 
 export function isInviteExpired(createdAt: Date, now: Date): boolean {

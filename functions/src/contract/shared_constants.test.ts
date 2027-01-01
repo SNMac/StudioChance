@@ -6,7 +6,12 @@ import { join } from 'node:path';
 import { ANALYTICS_INSTANCE_IDS_FIELD } from '../analytics/delete_analytics_data.js';
 import { BACKFILL_FIRST_YEAR } from '../holidays/backfill_past_holidays.js';
 import { PREDICTED_LAST_YEAR } from '../holidays/sync_holidays.js';
-import { INVITE_CODE_AVAILABLE_MIN } from '../invite/invite_code.js';
+import {
+  INVITE_CODE_AVAILABLE_MIN,
+  INVITE_CODE_LENGTH,
+  INVITE_CODE_PATTERN,
+} from '../invite/invite_code.js';
+import { INVITE_LOOKUP_FAILURE_REASONS } from '../invite/lookup_invite_code.js';
 import { FCM_INSTALLATIONS_COLLECTION } from '../notifications/fcm_installations.js';
 import { JOIN_REQUEST_TYPE } from '../notifications/join_request_payload.js';
 import { ROLE_DISPLAY_NAMES } from '../notifications/member_role.js';
@@ -136,6 +141,52 @@ test('초대 코드 유효 시간이 Functions와 앱에서 같다', () => {
   );
 
   assert.equal(Number(dartMinutes), INVITE_CODE_AVAILABLE_MIN);
+});
+
+test('초대 코드 길이와 문자 규칙이 Functions와 앱에서 같다', () => {
+  const verificationState = read(
+    'lib/presentation/commons/invite_code/controllers/states/invite_code_verification_state.dart',
+  );
+  const dartLength = capture(
+    verificationState,
+    /if \(text\.length != (\d+)\) return false;/,
+    'InviteCodeVerificationState.isValid의 길이',
+  );
+  const dartCharClass = capture(
+    verificationState,
+    /RegExp\(r'\^(\[[^\]]+\])\+\$'\)/,
+    'InviteCodeVerificationState.isValid의 문자 규칙',
+  );
+  const dartInputLimit = capture(
+    read('lib/presentation/commons/invite_code/screens/invite_code_input_screen.dart'),
+    /LengthLimitingTextInputFormatter\((\d+)\)/,
+    '초대 코드 입력 화면의 길이 제한',
+  );
+
+  assert.equal(Number(dartLength), INVITE_CODE_LENGTH);
+  assert.equal(Number(dartInputLimit), INVITE_CODE_LENGTH);
+  assert.equal(`^${dartCharClass}{${dartLength}}$`, INVITE_CODE_PATTERN.source);
+});
+
+test('초대 코드 조회 실패 사유가 Functions와 앱에서 같다', () => {
+  const storeDataSource = read('lib/data/data_sources/store_data_source.dart');
+  const failureBlock = capture(
+    storeDataSource,
+    /inviteLookupFailureOf\(String\? reason\) => switch \(reason\) \{([\s\S]*?)\n\};/,
+    'inviteLookupFailureOf',
+  );
+  const dartReasons = [...failureBlock.matchAll(/^\s*'(\w+)' =>/gm)].map((match) => match[1]);
+  // 코드가 없는 사유는 예외로 옮기지 않고 호출부가 따로 본다
+  const dartNotFoundReason = capture(
+    storeDataSource,
+    /if \(reason != '(\w+)'\)/,
+    'lookupInviteCode의 코드 없음 사유',
+  );
+
+  assert.deepEqual(
+    new Set([...dartReasons, dartNotFoundReason]),
+    new Set(INVITE_LOOKUP_FAILURE_REASONS),
+  );
 });
 
 test('앱의 달력 범위가 공휴일 달력을 채우는 범위와 같다', () => {
