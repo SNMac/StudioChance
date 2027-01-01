@@ -422,10 +422,10 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                               },
                               onCopy: () {
                                 notifier.copySpaceOption(si);
+                                // 복사본은 원본 바로 아래에 들어간다
                                 final newSo = ref
                                     .read(_currentProvider)
-                                    .spaceOptions
-                                    .last;
+                                    .spaceOptions[si + 1];
                                 _spaceNameControllers[newSo.id] =
                                     TextEditingController(text: newSo.name);
                                 setState(() => _expandedSpaceIds.add(newSo.id));
@@ -631,22 +631,21 @@ class _SpaceOptionHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
               ],
-              // 복사 버튼 — 터치 범위 44×44
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: onCopy,
-                  child: Icon(
-                    CupertinoIcons.doc_on_doc,
-                    size: 18,
-                    color: Theme.of(context).colorScheme.primary,
+              // 복사·추가 버튼 — 터치 범위 44×44
+              if (canAdd) ...[
+                SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: onCopy,
+                    child: Icon(
+                      CupertinoIcons.doc_on_doc,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
                 ),
-              ),
-              // 추가 버튼 — 터치 범위 44×44
-              if (canAdd) ...[
                 const SizedBox(width: 4),
                 SizedBox(
                   width: 44,
