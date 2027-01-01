@@ -79,6 +79,8 @@ class _StatsBarChartState extends State<StatsBarChart> {
       fontWeight: FontWeight.w700,
       color: context.label,
     );
+    final axisLabelStyle = Theme.of(context).textTheme.labelSmall
+        ?.copyWith(height: 1.2, color: context.secondaryLabel);
     final axisHeight = MediaQuery.textScalerOf(context).scale(_axisLabelHeight);
 
     return SizedBox(
@@ -126,11 +128,7 @@ class _StatsBarChartState extends State<StatsBarChart> {
                         space: 4,
                         child: Text(
                           _axisLabelOf(value.toInt()),
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                height: 1.2,
-                                color: context.secondaryLabel,
-                              ),
+                          style: axisLabelStyle,
                         ),
                       ),
                     ),
