@@ -1,6 +1,4 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
@@ -13,39 +11,31 @@ import 'package:studio_chance/common/enums/reservation_platform.dart';
 import 'package:studio_chance/common/enums/reservation_status.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
-import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/extensions/phone_formatter.dart';
-import 'package:studio_chance/presentation/commons/extensions/store_color_extensions.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
-import 'package:studio_chance/presentation/commons/extensions/time_formatter.dart';
 import 'package:studio_chance/presentation/commons/store_input/store_edit_launcher.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
-import 'package:studio_chance/presentation/commons/widgets/input_form/memo_text_field.dart';
-import 'package:studio_chance/presentation/commons/widgets/input_form/title_date_time_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_navigation_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_popup_button.dart';
-import 'package:studio_chance/presentation/commons/widgets/input_form/title_switch_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_text_field.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_text_label.dart';
 import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart';
 import 'package:studio_chance/presentation/commons/widgets/modal_grabber.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
 import 'package:studio_chance/presentation/home/widgets/reservation_overlap_dialog.dart';
-import 'package:studio_chance/presentation/home/widgets/screenshot_consent.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/holiday_price_note.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/price_breakdown_sheet.dart';
+import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_form_sections.dart';
+import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_screenshot_input.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_status_icon.dart';
 import 'package:studio_chance/presentation/providers/consent_controller.dart';
 import 'package:studio_chance/presentation/providers/holiday_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_reservation_actions_controller.dart';
-import 'package:studio_chance/common/exceptions/app_exception.dart';
 import 'package:studio_chance/domain/entities/reservation_ocr_result.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
-import 'package:studio_chance/presentation/commons/widgets/input_form/text_action_button.dart';
-import 'package:studio_chance/presentation/commons/widgets/image_preview_page.dart';
-import 'package:studio_chance/presentation/providers/reservation_ocr_controller.dart';
+import 'package:studio_chance/presentation/commons/widgets/store_color_dot.dart';
 
 /// 예약 생성 완료 콜백. 저장에 성공했는지를 돌려준다.
 ///
@@ -87,7 +77,7 @@ class ReservationCreateModal extends ConsumerStatefulWidget {
 }
 
 class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
-    with StoreEditLauncher {
+    with StoreEditLauncher, ReservationScreenshotInput {
   // ── 편집 상태 ─────────────────────────────────────────────────────────────
   late StoreSummary _storeSummary;
   late ReservationStatus _status;
@@ -99,10 +89,6 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
 
   bool _isStartPickerOpen = false;
   bool _isEndPickerOpen = false;
-
-  /// 이미지를 확정한 뒤 분석을 시작하기 전까지 공간 옵션을 조회하는 중인지.
-  /// 분석 상태는 아직 로딩이 아니라서 따로 기억해 자동 입력 버튼을 끈다
-  bool _isPreparingOcr = false;
 
   // ── 텍스트 컨트롤러 ──────────────────────────────────────────────────────
   late final TextEditingController _nameController;
@@ -127,11 +113,16 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
   /// 자동 입력이 읽지 못해 사용자가 직접 확인해야 하는 항목. 공간 목록을 받으면 알린다
   List<String> _pendingOcrUnmatched = const [];
 
+  // ── 입력한 숫자 ───────────────────────────────────────────────────────────
+  int get _headCount => int.tryParse(_headCountController.text) ?? 0;
+
+  int get _adjustment =>
+      int.tryParse(_adjustmentController.text.replaceAll(',', '')) ?? 0;
+
   // ── 유효성 ───────────────────────────────────────────────────────────────
   bool get _isValid {
-    final headCount = int.tryParse(_headCountController.text) ?? 0;
     return _nameController.text.trim().isNotEmpty &&
-        headCount > 0 &&
+        _headCount > 0 &&
         _phoneController.text.trim().isNotEmpty &&
         (_isAllDay || _startTime.isBefore(_endTime)) &&
         // 공간 목록을 받기 전에 저장하면 고르지 않은 공간의 예약이 된다
@@ -139,7 +130,8 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
         _spaceOptions.isNotEmpty;
   }
 
-  List<StoreSummary> get _availableStores =>
+  @override
+  List<StoreSummary> get availableStores =>
       widget.availableStores ?? [widget.initialReservation.storeSummary];
 
   @override
@@ -281,17 +273,12 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
       }
     }
     _recalculatePrice();
-    _showOcrUnmatchedAlert(unmatched);
+    showOcrUnmatchedAlert(unmatched);
   }
 
   /// 선택된 공간의 요금표. 공간 목록이 비어 있으면 null.
-  PriceSetting? get _priceSetting {
-    final spaces = _spaceOptions;
-    if (spaces.isEmpty) return null;
-    return (spaces.where((s) => s.id == _spaceOptionId).firstOrNull ??
-            spaces.first)
-        .priceSetting;
-  }
+  PriceSetting? get _priceSetting =>
+      _spaceOptions.spaceFor(_spaceOptionId)?.priceSetting;
 
   /// 새 예약에는 공휴일 스냅샷이 없으므로 현재 공휴일 달력으로 판정한다.
   /// 모르는 연도는 공휴일이 아닌 것으로 본다 (UseCase와 같은 규칙).
@@ -309,11 +296,10 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
         .ensureYears(
           pricedYearsOf(start: _startTime, end: _endTime, isAllDay: _isAllDay),
         );
-    final headCount = int.tryParse(_headCountController.text) ?? 0;
     final price = priceSetting.calculatePrice(
       start: _startTime,
       end: _endTime,
-      headCount: headCount,
+      headCount: _headCount,
       isAllDay: _isAllDay,
       isHoliday: _isHoliday,
     );
@@ -331,7 +317,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
       breakdown: _priceSetting?.breakdownPrice(
         start: _startTime,
         end: _endTime,
-        headCount: int.tryParse(_headCountController.text) ?? 0,
+        headCount: _headCount,
         isAllDay: _isAllDay,
         isHoliday: _isHoliday,
       ),
@@ -339,8 +325,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
           ? PriceBreakdownUnavailableReason.noSpacePrice
           : PriceBreakdownUnavailableReason.notLoaded,
       calculatedPrice: _calculatedPrice,
-      adjustment:
-          int.tryParse(_adjustmentController.text.replaceAll(',', '')) ?? 0,
+      adjustment: _adjustment,
       holidayNamesOf: ref
           .read(holidayCalendarControllerProvider)
           .calendar
@@ -360,18 +345,8 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
     _reloadSpaceOptions();
   }
 
-  void _showOcrUnmatchedAlert(List<String> unmatched) {
-    if (unmatched.isEmpty || !mounted) return;
-    showCustomAlertDialog(
-      context: context,
-      title: '자동 입력 확인 필요',
-      content: '다음 항목을 직접 확인해 주세요:\n${unmatched.join(', ')}',
-      showCancel: false,
-      waitsForTab: true,
-    );
-  }
-
-  void _applyOcrResult(ReservationOcrResult result) {
+  @override
+  void applyOcrResult(ReservationOcrResult result) {
     final unmatched = <String>[];
     final startTime = result.bookableStartTime;
     final isAllDay = result.isAllDay ?? false;
@@ -439,9 +414,9 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
 
     final ocrStoreName = result.storeName;
     StoreSummary? changedStore;
-    if (ocrStoreName != null && _availableStores.length > 1) {
+    if (ocrStoreName != null && availableStores.length > 1) {
       // 동일 이름 점포가 2개 이상이면 어느 쪽인지 특정할 수 없으므로 모호한 매칭으로 처리
-      final candidates = _availableStores
+      final candidates = availableStores
           .where((s) => s.name == ocrStoreName)
           .toList();
       final matchedStore = candidates.length == 1 ? candidates.first : null;
@@ -479,14 +454,13 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
   Future<void> _onSavePressed() async {
     FocusScope.of(context).unfocus();
     final calculatedPrice = _calculatedPrice;
-    final priceAdjustment =
-        int.tryParse(_adjustmentController.text.replaceAll(',', '')) ?? 0;
+    final priceAdjustment = _adjustment;
 
     final newReservation = widget.initialReservation.copyWith(
       storeSummary: _storeSummary,
       status: _status,
       customerName: _nameController.text.trim(),
-      headCount: int.tryParse(_headCountController.text) ?? 0,
+      headCount: _headCount,
       customerPhone: _phoneController.text.replaceAll('-', '').trim(),
       memo: _memoController.text,
       isAllDay: _isAllDay,
@@ -539,37 +513,11 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
     final isSaving = ref.watch(
       homeReservationActionsControllerProvider.select((s) => s.isLoading),
     );
-    final isReadingScreenshot = _watchIsReadingScreenshot();
+    final isReadingScreenshot = watchIsReadingScreenshot();
     final isSavingConsent = ref.watch(
       consentControllerProvider.select((s) => s.isLoading),
     );
-    ref.listen(reservationOcrControllerProvider, (_, next) {
-      next.whenOrNull(
-        data: (result) {
-          if (result != null && mounted) _applyOcrResult(result);
-        },
-        error: (e, _) {
-          if (!mounted) return;
-          if (e is AppException && !e.isSilentable) {
-            showCustomAlertDialog(
-              context: context,
-              title: e.title,
-              content: e.content,
-              showCancel: false,
-              waitsForTab: true,
-            );
-          } else {
-            showCustomAlertDialog(
-              context: context,
-              title: 'OCR 오류',
-              content: '스크린샷 분석에 실패했습니다.\n잠시 후 다시 시도해 주세요.',
-              showCancel: false,
-              waitsForTab: true,
-            );
-          }
-        },
-      );
-    });
+    listenOcrResult();
     final textTheme = Theme.of(context).textTheme;
 
     return PopScope(
@@ -643,7 +591,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
       child: Column(
         spacing: 20,
         children: [
-          _buildOcrButton(),
+          buildOcrButton(),
           _buildSection1(),
           _buildSection2(),
           _buildSection3(),
@@ -653,152 +601,46 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
     );
   }
 
-  /// 스크린샷 자동 입력을 준비하거나 분석하는 중인지. 저장·삭제하는 도중에 동의 창이나 결과 알림이
-  /// 예약 창 위에 뜨면 예약 창 대신 그 창이 닫히므로, 그동안 저장·삭제를 막는다
-  bool _watchIsReadingScreenshot() =>
-      ref.watch(reservationOcrControllerProvider.select((s) => s.isLoading)) ||
-      _isPreparingOcr;
-
-  Future<void> _handleOcrButtonTap() async {
-    setState(() => _isPreparingOcr = true);
-    try {
-      await _startOcr();
-    } finally {
-      if (mounted) setState(() => _isPreparingOcr = false);
-    }
-  }
-
-  Future<void> _startOcr() async {
-    if (!await ensureScreenshotConsent(context, ref)) return;
-    if (!mounted || !context.isInVisibleTab) return;
-
-    final bytes = await ref
-        .read(reservationOcrControllerProvider.notifier)
-        .pickForPreview();
-    if (bytes == null || !mounted) return;
-    final confirmed = await showImagePreviewPage(context, bytes);
-    if (!confirmed || !mounted) return;
-
-    // 이미지 확정 후 모든 점포의 공간 옵션 병렬 조회
-    final notifier = ref.read(
-      homeReservationActionsControllerProvider.notifier,
-    );
-    final allSpaceOptions = await Future.wait(
-      _availableStores.map((s) => notifier.getStoreSpaceOptions(s.id)),
-    );
-    if (!mounted) return;
-
-    // 점포명이 프롬프트의 매칭 키이므로, 이름이 중복되면 목록 전달 자체를 생략
-    final storeNames = _availableStores.map((s) => s.name).toList();
-    final hasDuplicateStoreNames =
-        storeNames.toSet().length != storeNames.length;
-
-    final storeSpaceMap = <String, List<String>>{};
-    if (!hasDuplicateStoreNames) {
-      for (var i = 0; i < _availableStores.length; i++) {
-        final spaces = allSpaceOptions[i];
-        if (spaces != null && spaces.isNotEmpty) {
-          storeSpaceMap[_availableStores[i].name] = spaces
-              .map((s) => s.name)
-              .toList();
-        }
-      }
-    }
-
-    ref
-        .read(reservationOcrControllerProvider.notifier)
-        .analyzeImage(
-          bytes,
-          storeSpaceMap: storeSpaceMap.isNotEmpty ? storeSpaceMap : null,
-        );
-  }
-
-  Widget _buildOcrButton() {
-    final isLoading = ref.watch(
-      reservationOcrControllerProvider.select((s) => s.isLoading),
-    );
-    return TextActionButton(
-      title: isLoading ? '분석 중...' : '스크린샷으로 자동 입력',
-      fontWeight: FontWeight.normal,
-      onPressed: isLoading
-          ? () => showCustomAlertDialog(
-              context: context,
-              title: '자동 입력 취소',
-              content: '스크린샷 분석을 중단할까요?',
-              confirmText: '중단',
-              cancelText: '계속',
-              onConfirmAfterPop: () =>
-                  ref.read(reservationOcrControllerProvider.notifier).cancel(),
-            )
-          : _isPreparingOcr
-          ? null
-          : _handleOcrButtonTap,
-    );
-  }
-
   // ── 섹션 1: 기본 정보 ────────────────────────────────────────────────────
 
   Widget _buildSection1() {
     return GroupedFormContainer(
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: horizontalPadding,
-          ),
-          child: TitlePopupButton<StoreSummary>(
-            title: '예약 점포',
-            selectedValue: _storeSummary,
-            items: _availableStores,
-            itemLabelBuilder: (s) => s.displayName,
-            itemLeadingBuilder: (s) => Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: Color(s.color.foregroundColorValue),
-                shape: BoxShape.circle,
-              ),
-            ),
-            onSelected: (s) {
-              // 이미 고른 점포를 눌러도 불린다. 고른 공간과 받아 둔 공간 목록을 지우지 않는다
-              if (s.id == _storeSummary.id) return;
-              setState(() {
-                _storeSummary = s;
-                _spaceOptions = const [];
-                _isLoadingSpaceOptions = true;
-                _spaceOptionId = null;
-              });
-              // 이전 점포의 공간 이름이다
-              _pendingSpaceNameFromOcr = null;
-              _loadSpaceOptions(s.id);
-            },
-          ),
+        TitlePopupButton<StoreSummary>(
+          title: '예약 점포',
+          selectedValue: _storeSummary,
+          items: availableStores,
+          itemLabelBuilder: (s) => s.displayName,
+          itemLeadingBuilder: (s) => StoreColorDot(color: s.color),
+          onSelected: (s) {
+            // 이미 고른 점포를 눌러도 불린다. 고른 공간과 받아 둔 공간 목록을 지우지 않는다
+            if (s.id == _storeSummary.id) return;
+            setState(() {
+              _storeSummary = s;
+              _spaceOptions = const [];
+              _isLoadingSpaceOptions = true;
+              _spaceOptionId = null;
+            });
+            // 이전 점포의 공간 이름이다
+            _pendingSpaceNameFromOcr = null;
+            _loadSpaceOptions(s.id);
+          },
         ),
         // 로딩 중에도 행을 항상 렌더링해 레이아웃을 안정적으로 유지.
         // 애니메이션 완료 후 setState가 실행되므로 애니메이션 끊김 없음.
         // 에러로 빈 배열이 되면 다시 불러오는 행으로 바꾼다.
         if (_isLoadingSpaceOptions)
-          // TitleTextLabel은 좌우 여백을 스스로 가지므로 감싸지 않는다 — 감싸면 로딩 중에만
-          // 여백이 두 번 들어가 '예약 공간'이 밀렸다가 돌아온다
           const TitleTextLabel(title: '예약 공간', content: '—')
         else if (_spaceOptions.isNotEmpty)
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: horizontalPadding,
-            ),
-            child: TitlePopupButton<SpaceOption>(
-              title: '예약 공간',
-              selectedValue:
-                  _spaceOptions
-                      .where((s) => s.id == _spaceOptionId)
-                      .firstOrNull ??
-                  _spaceOptions.first,
-              items: _spaceOptions,
-              itemLabelBuilder: (s) => s.name,
-              onSelected: (s) {
-                setState(() => _spaceOptionId = s.id);
-                _recalculatePrice();
-              },
-            ),
+          TitlePopupButton<SpaceOption>(
+            title: '예약 공간',
+            selectedValue: _spaceOptions.spaceFor(_spaceOptionId)!,
+            items: _spaceOptions,
+            itemLabelBuilder: (s) => s.name,
+            onSelected: (s) {
+              setState(() => _spaceOptionId = s.id);
+              _recalculatePrice();
+            },
           )
         else
           TitleNavigationButton(
@@ -808,19 +650,13 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
             showChevron: false,
             onPressed: _reloadSpaceOptions,
           ),
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: horizontalPadding,
-          ),
-          child: TitlePopupButton<ReservationStatus>(
-            title: '예약 상태',
-            selectedValue: _status,
-            items: ReservationStatus.values,
-            itemLabelBuilder: (s) => s.displayName,
-            itemLeadingBuilder: (s) =>
-                ReservationStatusIcon(status: s, size: 16),
-            onSelected: (s) => setState(() => _status = s),
-          ),
+        TitlePopupButton<ReservationStatus>(
+          title: '예약 상태',
+          selectedValue: _status,
+          items: ReservationStatus.values,
+          itemLabelBuilder: (s) => s.displayName,
+          itemLeadingBuilder: (s) => ReservationStatusIcon(status: s, size: 16),
+          onSelected: (s) => setState(() => _status = s),
         ),
       ],
     );
@@ -829,110 +665,59 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
   // ── 섹션 2: 예약자 정보 ──────────────────────────────────────────────────
 
   Widget _buildSection2() {
-    return GroupedFormContainer(
-      children: [
-        TitleTextField(
-          title: '예약자명',
-          controller: _nameController,
-          onChanged: (_) => setState(() {}),
-          keyboardType: TextInputType.name,
-          autocorrect: false,
-        ),
-        TitleTextField(
-          title: '인원',
-          controller: _headCountController,
-          onChanged: (_) {
-            setState(() {});
-            _recalculatePrice();
-          },
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        ),
-        TitleTextField(
-          title: '연락처',
-          controller: _phoneController,
-          onChanged: (_) => setState(() {}),
-          keyboardType: TextInputType.phone,
-          inputFormatters: [PhoneNumberInputFormatter()],
-        ),
-        MemoTextField(
-          placeholder: '메모',
-          controller: _memoController,
-          maxLength: maxMemoCharCount,
-          inputFormatters: [LengthLimitingTextInputFormatter(maxMemoCharCount)],
-        ),
-      ],
+    return ReservationCustomerSection(
+      nameController: _nameController,
+      headCountController: _headCountController,
+      phoneController: _phoneController,
+      memoController: _memoController,
+      onChanged: () => setState(() {}),
+      onHeadCountChanged: () {
+        setState(() {});
+        _recalculatePrice();
+      },
     );
   }
 
   // ── 섹션 3: 일시 정보 ────────────────────────────────────────────────────
 
   Widget _buildSection3() {
-    final displayEndTime = _isAllDay
-        ? _endTime.subtract(const Duration(days: 1))
-        : _endTime;
-
-    return GroupedFormContainer(
-      children: [
-        TitleSwitchButton(
-          title: '하루종일',
-          value: _isAllDay,
-          onChanged: _onAllDayChanged,
-        ),
-        TitleDateTimeButton(
-          title: _isAllDay ? '입실 일' : '입실 일시',
-          content: _startTime.formattedDateTime(dateOnly: _isAllDay),
-          isOpen: _isStartPickerOpen,
-          onPressed: () => setState(() {
-            _isStartPickerOpen = !_isStartPickerOpen;
-            if (_isStartPickerOpen) _isEndPickerOpen = false;
-          }),
-          mode: _isAllDay
-              ? CupertinoDatePickerMode.date
-              : CupertinoDatePickerMode.dateAndTime,
-          initialDateTime: _startTime,
-          minimumDateTime: earliestReservationStart,
-          maximumDateTime: _isAllDay ? calendarLastDay : latestReservationStart,
-          onDateTimeChanged: (dt) {
-            setState(() {
-              _startTime = dt;
-              if (!_endTime.isAfter(dt)) {
-                _endTime = pushedReservationEnd(dt, isAllDay: _isAllDay);
-              }
-            });
-            _recalculatePrice();
-          },
-        ),
-        TitleDateTimeButton(
-          title: _isAllDay ? '퇴실 일' : '퇴실 일시',
-          content: displayEndTime.formattedDateTime(dateOnly: _isAllDay),
-          isOpen: _isEndPickerOpen,
-          onPressed: () => setState(() {
-            _isEndPickerOpen = !_isEndPickerOpen;
-            if (_isEndPickerOpen) _isStartPickerOpen = false;
-          }),
-          mode: _isAllDay
-              ? CupertinoDatePickerMode.date
-              : CupertinoDatePickerMode.dateAndTime,
-          initialDateTime: displayEndTime,
-          minimumDateTime: _isAllDay ? calendarStart : earliestReservationEnd,
-          maximumDateTime: _isAllDay ? calendarLastDay : latestReservationEnd,
-          onDateTimeChanged: (dt) {
-            final newEnd = _isAllDay ? dt.add(const Duration(days: 1)) : dt;
-            setState(() {
-              _endTime = newEnd;
-              // 퇴실이 입실과 같거나 이전이면 입실을 퇴실 1시간/1일 앞으로 밀어냄
-              if (!newEnd.isAfter(_startTime)) {
-                _startTime = pushedReservationStart(
-                  newEnd,
-                  isAllDay: _isAllDay,
-                );
-              }
-            });
-            _recalculatePrice();
-          },
-        ),
-      ],
+    return ReservationPeriodSection(
+      isAllDay: _isAllDay,
+      startTime: _startTime,
+      endTime: _endTime,
+      isStartPickerOpen: _isStartPickerOpen,
+      isEndPickerOpen: _isEndPickerOpen,
+      onAllDayChanged: _onAllDayChanged,
+      onStartPickerToggled: () => setState(() {
+        _isStartPickerOpen = !_isStartPickerOpen;
+        if (_isStartPickerOpen) _isEndPickerOpen = false;
+      }),
+      onEndPickerToggled: () => setState(() {
+        _isEndPickerOpen = !_isEndPickerOpen;
+        if (_isEndPickerOpen) _isStartPickerOpen = false;
+      }),
+      onStartPicked: (dt) {
+        setState(() {
+          _startTime = dt;
+          // 입실이 퇴실과 같거나 이후면 퇴실을 1시간/1일 뒤로 조정
+          if (!_endTime.isAfter(dt)) {
+            _endTime = pushedReservationEnd(dt, isAllDay: _isAllDay);
+          }
+        });
+        _recalculatePrice();
+      },
+      // 종일 이벤트: 사용자가 선택한 날짜에 +1일하여 iCal 관례(exclusive) 유지
+      onEndPicked: (dt) {
+        final newEnd = _isAllDay ? dt.add(const Duration(days: 1)) : dt;
+        setState(() {
+          _endTime = newEnd;
+          // 퇴실이 입실과 같거나 이전이면 입실을 퇴실 1시간/1일 앞으로 밀어냄
+          if (!newEnd.isAfter(_startTime)) {
+            _startTime = pushedReservationStart(newEnd, isAllDay: _isAllDay);
+          }
+        });
+        _recalculatePrice();
+      },
     );
   }
 
@@ -967,29 +752,19 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
         ),
       ),
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: horizontalPadding,
-          ),
-          child: TitlePopupButton<ReservationPlatform>(
-            title: '예약 플랫폼',
-            selectedValue: _platform,
-            items: ReservationPlatform.values,
-            itemLabelBuilder: (p) => p.displayName,
-            onSelected: (p) => setState(() => _platform = p),
-          ),
+        TitlePopupButton<ReservationPlatform>(
+          title: '예약 플랫폼',
+          selectedValue: _platform,
+          items: ReservationPlatform.values,
+          itemLabelBuilder: (p) => p.displayName,
+          onSelected: (p) => setState(() => _platform = p),
         ),
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: horizontalPadding,
-          ),
-          child: TitlePopupButton<PaymentMethod>(
-            title: '결제 방식',
-            selectedValue: _paymentMethod,
-            items: PaymentMethod.values,
-            itemLabelBuilder: (m) => m.displayName,
-            onSelected: (m) => setState(() => _paymentMethod = m),
-          ),
+        TitlePopupButton<PaymentMethod>(
+          title: '결제 방식',
+          selectedValue: _paymentMethod,
+          items: PaymentMethod.values,
+          itemLabelBuilder: (m) => m.displayName,
+          onSelected: (m) => setState(() => _paymentMethod = m),
         ),
         TitleNavigationButton(
           title: '요금',
