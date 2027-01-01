@@ -13,6 +13,7 @@ import {
   uniqueUids,
 } from '../notifications/membership_change.js';
 import { sendToUsers } from '../notifications/send_to_users.js';
+import { removedAtOf } from './store_deletion.js';
 
 /**
  * 사용자가 속하거나 가입 신청한 점포 항목: `users/{uid}/storeInfos/{storeId}` (ADR-0009).
@@ -80,7 +81,7 @@ export const cascadeStoreDelete = onDocumentDeleted(
     logger.info('삭제된 점포의 서브컬렉션·멤버 점포 항목 정리 완료', { storeId });
 
     const storeName = removed.name ?? '점포';
-    for (const change of classifyStoreRemoval(removed, new Date())) {
+    for (const change of classifyStoreRemoval(removed, removedAtOf(event.time, new Date()))) {
       try {
         await sendToUsers({
           uids: change.recipientUids,
