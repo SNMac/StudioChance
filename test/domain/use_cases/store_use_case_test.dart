@@ -402,6 +402,74 @@ void main() {
   });
 
   // =========================================================================
+  // restoreStore
+  // =========================================================================
+
+  group('restoreStore', () {
+    /// 내 점포가 [ago] 전에 삭제 예정이 된 상태. null이면 삭제 예정이 아니다
+    void givenDeletedAgo(Duration? ago) {
+      final user = fakeUser.copyWith(
+        storeInfos: [
+          fakeUser.storeInfos.first.copyWith(
+            deletedAt: ago == null ? null : DateTime.now().subtract(ago),
+          ),
+        ],
+      );
+      when(() => mockUserRepo.getCurrentUser())
+          .thenAnswer((_) async => right(user));
+    }
+
+    setUp(() {
+      when(() => mockStoreRepo.restoreStore(any()))
+          .thenAnswer((_) async => right(null));
+    });
+
+    test('기한이 지났으면 복구하지 않고 기한이 지났다고 알린다', () async {
+      givenDeletedAgo(const Duration(days: storeSoftDeleteDays, minutes: 1));
+
+      final result = await useCase.restoreStore('store-123');
+
+      expect(expectLeft(result), isA<StoreRestoreDeadlinePassedException>());
+      verifyNever(() => mockStoreRepo.restoreStore(any()));
+    });
+
+    test('기한 안이면 복구한다', () async {
+      givenDeletedAgo(const Duration(days: storeSoftDeleteDays - 1));
+
+      expectRight(await useCase.restoreStore('store-123'));
+      verify(() => mockStoreRepo.restoreStore('store-123')).called(1);
+    });
+
+    test('기한은 기기 시계가 아니라 서버 시각으로 판정한다', () async {
+      // 기기 시계로는 하루 남았지만 서버 시각은 이틀 앞서 있다
+      givenDeletedAgo(const Duration(days: storeSoftDeleteDays - 1));
+      when(() => mockServerClockRepo.getServerClockOffset())
+          .thenAnswer((_) async => right(const Duration(days: 2)));
+
+      final result = await useCase.restoreStore('store-123');
+
+      expect(expectLeft(result), isA<StoreRestoreDeadlinePassedException>());
+    });
+
+    test('서버 시각을 구하지 못하면 확인 없이 복구한다', () async {
+      givenDeletedAgo(const Duration(days: storeSoftDeleteDays, minutes: 1));
+      when(() => mockServerClockRepo.getServerClockOffset())
+          .thenAnswer((_) async => left(Exception('오프라인')));
+
+      expectRight(await useCase.restoreStore('store-123'));
+      verify(() => mockStoreRepo.restoreStore('store-123')).called(1);
+    });
+
+    test('점포 항목에 삭제 시각이 없으면 확인 없이 복구한다', () async {
+      givenDeletedAgo(null);
+
+      expectRight(await useCase.restoreStore('store-123'));
+      verify(() => mockStoreRepo.restoreStore('store-123')).called(1);
+      verifyNever(() => mockServerClockRepo.getServerClockOffset());
+    });
+  });
+
+  // =========================================================================
   // softDeleteStore
   // =========================================================================
 
@@ -434,14 +502,6 @@ void main() {
 
       expectRight(await useCase.softDeleteStore('store-123'));
       verify(() => mockStoreRepo.softDeleteStore('store-123')).called(1);
-    });
-
-    test('점포 복구는 Repository.restoreStore를 그대로 위임한다', () async {
-      when(() => mockStoreRepo.restoreStore(any()))
-          .thenAnswer((_) async => right(null));
-
-      expectRight(await useCase.restoreStore('store-123'));
-      verify(() => mockStoreRepo.restoreStore('store-123')).called(1);
     });
 
     test('영구 삭제는 Repository.permanentlyDeleteStore를 그대로 위임한다', () async {

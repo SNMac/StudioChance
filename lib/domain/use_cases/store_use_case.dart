@@ -117,7 +117,8 @@ abstract interface class StoreUseCase {
   /// - 기기 시계가 서버 시각과 너무 다르면 `StoreDeviceClockMismatchException`
   Future<Either<Exception, void>> softDeleteStore(String storeId);
 
-  /// 점포 복구 (관리자용) — 기한이 지나면 Rules가 거부한다
+  /// 점포 복구 (관리자용)
+  /// - 서버 시각으로 기한이 지났으면 `StoreRestoreDeadlinePassedException`
   Future<Either<Exception, void>> restoreStore(String storeId);
 
   /// 영구 삭제 (관리자용) — 점포와 예약을 바로 지운다. 되돌릴 수 없다
@@ -496,9 +497,33 @@ class StoreUseCaseImpl implements StoreUseCase {
     return _storeRepository.softDeleteStore(storeId);
   }
 
+  /// 쓰기 전에 기한이 지났는지 서버 시각으로 확인한다. 기한이 지나도 TTL이 지우기 전까지는
+  /// 점포가 남아 있어, 그대로 쓰면 Rules가 거부해 권한 오류로만 보인다.
+  /// 서버 시각을 구하지 못하면 [softDeleteStore]처럼 확인 없이 시도한다
   @override
   Future<Either<Exception, void>> restoreStore(String storeId) {
-    return _storeRepository.restoreStore(storeId);
+    return getCurrentUserOrThrow(_userRepository).flatMap((currentUser) {
+      final info = currentUser.storeInfoOf(storeId);
+      return TaskEither(() async {
+        if (info != null && info.isScheduledForDeletion) {
+          final offsetResult = await _serverClockRepository
+              .getServerClockOffset();
+          final isDeadlinePassed = offsetResult.fold(
+            (_) => false,
+            (offset) =>
+                info.isDeletionDeadlinePassedAt(DateTime.now().add(offset)),
+          );
+          if (isDeadlinePassed) {
+            return left<Exception, void>(
+              StoreRestoreDeadlinePassedException(
+                message: '복구 기한이 지났습니다: $storeId',
+              ),
+            );
+          }
+        }
+        return _storeRepository.restoreStore(storeId);
+      });
+    }).run();
   }
 
   @override

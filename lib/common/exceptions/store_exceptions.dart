@@ -47,8 +47,9 @@ sealed class StoreException extends AppException {
     // 9. 기기 환경
     StoreDeviceClockMismatchException() => '기기의 날짜와 시간이 맞지 않습니다',
 
-    // 11. 가입 신청을 받을 수 없음
+    // 11. 가입 신청·점포 복구를 할 수 있는 시간이 지남
     StoreJoinRequestDeniedException() => '가입 신청을 보낼 수 없습니다',
+    StoreRestoreDeadlinePassedException() => '점포를 복구할 수 없습니다',
   };
 
   @override
@@ -110,9 +111,11 @@ sealed class StoreException extends AppException {
       '기기 시계가 실제 시각과 하루 넘게 달라 점포를 삭제할 수 없습니다.\n'
           '설정에서 날짜와 시간을 자동으로 맞춘 뒤 다시 시도해 주세요.',
 
-    // 11. 가입 신청을 받을 수 없음
+    // 11. 가입 신청·점포 복구를 할 수 있는 시간이 지남
     StoreJoinRequestDeniedException() =>
       '초대 코드가 만료됐거나 점포가 삭제됐을 수 있습니다.\n점포 관리자에게 새 코드를 요청해 주세요.',
+    StoreRestoreDeadlinePassedException() =>
+      '점포를 삭제한 지 $storeSoftDeleteDays일이 지나 복구 기한이 끝났습니다.',
   };
 
   @override
@@ -138,6 +141,7 @@ sealed class StoreException extends AppException {
     StoreDelegationTargetInvalidException() ||
     StoreDeviceClockMismatchException() ||
     StoreJoinRequestDeniedException() ||
+    StoreRestoreDeadlinePassedException() ||
     StoreUnknownException() => false,
   };
 }
@@ -335,5 +339,14 @@ class StoreDeviceClockMismatchException extends StoreException {
 /// Firebase Code: `permission-denied`
 class StoreJoinRequestDeniedException extends StoreException {
   StoreJoinRequestDeniedException({required String message, String? code})
+    : super(message, code: code);
+}
+
+/// 복구 기한(`storeSoftDeleteDays`)이 지난 삭제 예정 점포를 복구하려 할 때 발생하는 예외
+///
+/// TTL이 지우기 전이라도 Rules가 거부한다. 그대로 쓰면 권한 오류로만 보이므로 UseCase가
+/// 쓰기 전에 확인한다 (ADR-0007)
+class StoreRestoreDeadlinePassedException extends StoreException {
+  StoreRestoreDeadlinePassedException({required String message, String? code})
     : super(message, code: code);
 }
