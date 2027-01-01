@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:studio_chance/my_app.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/consent_sync_controller.dart';
+import 'package:studio_chance/presentation/providers/membership_sync_controller.dart';
 import 'package:studio_chance/presentation/providers/notification_controller.dart';
 import 'package:studio_chance/presentation/providers/usage_data_collection_controller.dart';
 import 'package:studio_chance/presentation/splash/screens/splash_screen.dart';
@@ -29,6 +30,12 @@ class _NoopConsentSyncController extends ConsentSyncController {
   void build() {}
 }
 
+/// Firebase가 필요한 사용자 정보를 읽지 않는다
+class _NoopMembershipSyncController extends MembershipSyncController {
+  @override
+  void build() {}
+}
+
 void main() {
   Future<void> pumpApp(WidgetTester tester, GoRouter router) async {
     addTearDown(router.dispose);
@@ -45,6 +52,9 @@ void main() {
           ),
           consentSyncControllerProvider.overrideWith(
             _NoopConsentSyncController.new,
+          ),
+          membershipSyncControllerProvider.overrideWith(
+            _NoopMembershipSyncController.new,
           ),
         ],
         child: const MyApp(),

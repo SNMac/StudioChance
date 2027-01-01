@@ -48,6 +48,10 @@ abstract interface class UserDataSource {
   /// 닉네임과 점포는 담기지 않는다
   Stream<UserModel?> watchAccount(String uid);
 
+  /// 본인의 점포 항목 전체(점포 ID → 항목)를 지켜본다. 점포의 관리자가 바꾼 것도 온다.
+  /// 서버에서 확인한 것만 오고, 바뀐 것이 없어도 다시 올 수 있다
+  Stream<Map<String, UserStoreInfoModel>> watchStoreInfos(String uid);
+
   /// 점포 정보 업데이트 — 값이 null인 필드는 지운다
   Future<void> updateStoreInfo(
     String uid,
@@ -301,6 +305,32 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
           stackTrace,
         );
       });
+
+  /// 기기에만 있는 것은 거른다. 그것을 보고 다시 읽으면 서버에는 아직 달라진 것이 없을 수 있다
+  ///
+  /// 거른 뒤 서버에서 확인됐다는 사실은 내용이 그대로여서 메타데이터 변경으로만 온다.
+  /// `includeMetadataChanges`를 켜지 않으면 Firestore가 그것을 보내지 않아 거른 변경을 놓친다
+  @override
+  Stream<Map<String, UserStoreInfoModel>> watchStoreInfos(String uid) =>
+      _storeInfosRef(uid)
+          .snapshots(includeMetadataChanges: true)
+          .where(
+            (storeInfos) =>
+                !storeInfos.metadata.isFromCache &&
+                !storeInfos.metadata.hasPendingWrites,
+          )
+          .map(
+            (storeInfos) => {
+              for (final doc in storeInfos.docs)
+                doc.id: UserStoreInfoModel.fromJson(doc.data()),
+            },
+          )
+          .handleError((Object e, StackTrace stackTrace) {
+            Error.throwWithStackTrace(
+              handleFirestoreError(e, stackTrace),
+              stackTrace,
+            );
+          });
 
   @override
   Future<void> updateStoreInfo(

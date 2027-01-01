@@ -14,6 +14,7 @@ import 'package:studio_chance/data/models/user_store_info_model.dart';
 import 'package:studio_chance/domain/entities/account_consent.dart';
 import 'package:studio_chance/domain/entities/auth_info.dart';
 import 'package:studio_chance/domain/entities/user.dart';
+import 'package:studio_chance/domain/entities/user_store_info.dart';
 import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
@@ -166,6 +167,16 @@ class UserRepositoryImpl implements UserRepository {
           analyticsInstanceIds: account.analyticsInstanceIds,
         );
       });
+
+  @override
+  Stream<List<UserStoreInfo>> watchStoreInfos(String uid) => _userDataSource
+      .watchStoreInfos(uid)
+      .map(
+        (storeInfos) => [
+          for (final MapEntry(key: storeId, value: info) in storeInfos.entries)
+            info.toEntity(storeId: storeId),
+        ],
+      );
 
   @override
   Future<Either<Exception, void>> updateStoreInfo({

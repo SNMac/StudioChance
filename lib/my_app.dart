@@ -10,6 +10,7 @@ import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/status_bar_style.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 import 'package:studio_chance/presentation/providers/consent_sync_controller.dart';
+import 'package:studio_chance/presentation/providers/membership_sync_controller.dart';
 import 'package:studio_chance/presentation/providers/notification_controller.dart';
 import 'package:studio_chance/presentation/providers/usage_data_collection_controller.dart';
 import 'package:studio_chance/router/app_router.dart';
@@ -30,6 +31,9 @@ class MyApp extends ConsumerWidget {
 
     // 다른 기기에서 바꾼 동의를 이 기기에도 바로 반영한다.
     ref.watch(consentSyncControllerProvider);
+
+    // 다른 사람이 바꾼 내 점포와 역할을 이 기기에도 바로 반영한다.
+    ref.watch(membershipSyncControllerProvider);
 
     final TextTheme textTheme = TextTheme(
       headlineLarge: TextStyle(

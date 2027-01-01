@@ -3,6 +3,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:studio_chance/domain/entities/account_consent.dart';
 import 'package:studio_chance/domain/entities/auth_info.dart';
 import 'package:studio_chance/domain/entities/user.dart';
+import 'package:studio_chance/domain/entities/user_store_info.dart';
 import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 
@@ -41,6 +42,10 @@ abstract interface class UserRepository {
   /// 계정에 저장된 동의를 지켜본다. 다른 기기에서 바꾼 것도 온다.
   /// 계정이 삭제되면 null이 온다
   Stream<AccountConsent?> watchAccountConsent(String uid);
+
+  /// 내 점포 전체를 지켜본다. 점포의 관리자가 바꾼 것(승인·역할 변경·추방 등)도 온다.
+  /// 바뀐 것이 없어도 다시 올 수 있다
+  Stream<List<UserStoreInfo>> watchStoreInfos(String uid);
 
   /// 사용자의 점포 정보 수정 — 넘긴 값만 바꾼다
   Future<Either<Exception, void>> updateStoreInfo({
