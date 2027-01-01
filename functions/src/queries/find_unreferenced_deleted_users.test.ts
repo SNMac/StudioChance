@@ -1,34 +1,18 @@
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, test } from 'node:test';
+import { test } from 'node:test';
 
-import { type App, deleteApp, initializeApp } from 'firebase-admin/app';
-import { type Firestore, getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
 
-import { projectIdFor } from '../rules/helpers.js';
 import {
   PURGE_GRACE_DAYS,
   findUnreferencedDeletedUsers,
 } from '../users/find_unreferenced_deleted_users.js';
+import { setUpFirestore } from './helpers.js';
 
 // `deletedAt != null`은 필드가 없는 정상 사용자를 빼고, 컬렉션 그룹 조회는 모든 점포의
 // 예약을 본다는 전제를 실제 Firestore 동작으로 확인한다.
 
-let app: App;
-let db: Firestore;
-
-before(() => {
-  app = initializeApp({ projectId: projectIdFor('deleted-users') }, 'deleted-users');
-  db = getFirestore(app);
-});
-
-after(async () => {
-  await deleteApp(app);
-});
-
-beforeEach(async () => {
-  await db.recursiveDelete(db.collection('users'));
-  await db.recursiveDelete(db.collection('stores'));
-});
+const db = setUpFirestore('deleted-users', ['users', 'stores']);
 
 const NOW = new Date('2026-10-26T19:30:00Z');
 const DAY_MS = 24 * 60 * 60 * 1000;

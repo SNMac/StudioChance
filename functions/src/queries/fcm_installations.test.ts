@@ -1,29 +1,12 @@
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, test } from 'node:test';
-
-import { type App, deleteApp, initializeApp } from 'firebase-admin/app';
-import { type Firestore, getFirestore } from 'firebase-admin/firestore';
+import { test } from 'node:test';
 
 import { findFidsOf } from '../notifications/fcm_installations.js';
-import { projectIdFor } from '../rules/helpers.js';
+import { setUpFirestore } from './helpers.js';
 
 // `in` 조건에 넣을 수 있는 값의 개수 제한은 실제 Firestore 동작으로만 확인할 수 있다.
 
-let app: App;
-let db: Firestore;
-
-before(() => {
-  app = initializeApp({ projectId: projectIdFor('fcm-installations') }, 'fcm-installations');
-  db = getFirestore(app);
-});
-
-after(async () => {
-  await deleteApp(app);
-});
-
-beforeEach(async () => {
-  await db.recursiveDelete(db.collection('fcmInstallations'));
-});
+const db = setUpFirestore('fcm-installations', ['fcmInstallations']);
 
 /** 앱이 쓰는 모양(user_data_source.dart)에서 조회에 쓰이는 필드만 담는다 */
 const register = (fid: string, uid: string) => db.doc(`fcmInstallations/${fid}`).set({ uid });

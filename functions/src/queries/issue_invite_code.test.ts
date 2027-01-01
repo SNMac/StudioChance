@@ -1,30 +1,15 @@
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, test } from 'node:test';
+import { test } from 'node:test';
 
-import { type App, deleteApp, initializeApp } from 'firebase-admin/app';
-import { type Firestore, getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
 
 import { INVITE_CODE_AVAILABLE_MIN } from '../invite/invite_code.js';
 import { issueInviteCodeFor } from '../invite/issue_invite_code.js';
-import { projectIdFor } from '../rules/helpers.js';
+import { setUpFirestore } from './helpers.js';
 
 // 트랜잭션 안의 코드 중복 쿼리와 inviteInfo 쓰기를 실제 Firestore 동작으로 확인한다.
 
-let app: App;
-let db: Firestore;
-
-before(() => {
-  app = initializeApp({ projectId: projectIdFor('issue-invite') }, 'issue-invite');
-  db = getFirestore(app);
-});
-
-after(async () => {
-  await deleteApp(app);
-});
-
-beforeEach(async () => {
-  await db.recursiveDelete(db.collection('stores'));
-});
+const db = setUpFirestore('issue-invite', ['stores']);
 
 const NOW = new Date('2026-08-29T00:10:00Z');
 const admin = { memberById: { 'admin-1': { role: 'ADMIN' } } };

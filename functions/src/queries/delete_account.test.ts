@@ -1,36 +1,21 @@
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 
-import { type App, deleteApp, initializeApp } from 'firebase-admin/app';
-import { type Auth, getAuth } from 'firebase-admin/auth';
-import { type Firestore, getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { getAuth } from 'firebase-admin/auth';
+import { Timestamp } from 'firebase-admin/firestore';
 
 import { type Role } from '../notifications/member_role.js';
-import { projectIdFor } from '../rules/helpers.js';
 import {
   deleteAccount,
   planAccountDeletion,
   type StoreDecisions,
 } from '../users/delete_account.js';
+import { setUpFirestore } from './helpers.js';
 
-let app: App;
-let auth: Auth;
-let db: Firestore;
-
-before(() => {
-  app = initializeApp({ projectId: projectIdFor('delete-account') }, 'delete-account');
-  auth = getAuth(app);
-  db = getFirestore(app);
-});
-
-after(async () => {
-  await deleteApp(app);
-});
+const db = setUpFirestore('delete-account', ['users', 'stores', 'fcmInstallations']);
+const auth = getAuth();
 
 beforeEach(async () => {
-  for (const collection of ['users', 'stores', 'fcmInstallations']) {
-    await db.recursiveDelete(db.collection(collection));
-  }
   await auth.deleteUsers((await auth.listUsers()).users.map(({ uid }) => uid));
 
   await seedUser('me', '지수');

@@ -1,32 +1,14 @@
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, test } from 'node:test';
+import { test } from 'node:test';
 
-import { type App, deleteApp, initializeApp } from 'firebase-admin/app';
-import { type Firestore, getFirestore } from 'firebase-admin/firestore';
-
-import { projectIdFor } from '../rules/helpers.js';
 import { clearStoreInfos, deleteStoreSubcollections } from '../stores/cascade_store_delete.js';
+import { setUpFirestore } from './helpers.js';
 
 // 이미 지워진 점포 문서에 recursiveDelete를 해도 서브컬렉션이 지워지는지 실제 Firestore 동작으로 확인한다.
 // TTL은 에뮬레이터가 지원하지 않으므로 TTL 삭제가 트리거를 일으키는지는 dev에서 확인한다
 // (docs/operations.md).
 
-let app: App;
-let db: Firestore;
-
-before(() => {
-  app = initializeApp({ projectId: projectIdFor('cascade-store') }, 'cascade-store');
-  db = getFirestore(app);
-});
-
-after(async () => {
-  await deleteApp(app);
-});
-
-beforeEach(async () => {
-  await db.recursiveDelete(db.collection('stores'));
-  await db.recursiveDelete(db.collection('users'));
-});
+const db = setUpFirestore('cascade-store', ['stores', 'users']);
 
 test('지워진 점포의 예약이 모두 지워진다', async () => {
   await db.doc('stores/s1').set({ name: '점포' });

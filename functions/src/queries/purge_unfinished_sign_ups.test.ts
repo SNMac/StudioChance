@@ -1,29 +1,16 @@
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 
-import { type App, deleteApp, initializeApp } from 'firebase-admin/app';
 import { type Auth, getAuth } from 'firebase-admin/auth';
-import { type Firestore, getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { type Firestore, Timestamp } from 'firebase-admin/firestore';
 
-import { projectIdFor } from '../rules/helpers.js';
 import { purgeUnfinishedSignUps } from '../users/purge_unfinished_sign_ups.js';
+import { setUpFirestore } from './helpers.js';
 
-let app: App;
-let auth: Auth;
-let db: Firestore;
-
-before(() => {
-  app = initializeApp({ projectId: projectIdFor('unfinished') }, 'unfinished');
-  auth = getAuth(app);
-  db = getFirestore(app);
-});
-
-after(async () => {
-  await deleteApp(app);
-});
+const db = setUpFirestore('unfinished', ['users']);
+const auth = getAuth();
 
 beforeEach(async () => {
-  await db.recursiveDelete(db.collection('users'));
   const { users } = await auth.listUsers();
   await auth.deleteUsers(users.map((user) => user.uid));
 });
