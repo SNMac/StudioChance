@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:studio_chance/common/exceptions/app_exception.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/invite_code/controllers/invite_code_verification_controller.dart';
@@ -11,6 +10,7 @@ import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_actio
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_back_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
+import 'package:studio_chance/presentation/commons/widgets/error_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/body_text_field.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart';
@@ -71,25 +71,7 @@ class _InviteCodeInputScreenState extends ConsumerState<InviteCodeInputScreen> {
             );
           }
         },
-        error: (error, _) {
-          if (error is AppException) {
-            showCustomAlertDialog(
-              context: context,
-              title: error.title,
-              content: error.content,
-              showCancel: false,
-              confirmText: '확인',
-            );
-          } else {
-            showCustomAlertDialog(
-              context: context,
-              title: '에러가 발생했습니다',
-              content: '개발자에게 문의해 주세요.\n(${error.toString()})',
-              showCancel: false,
-              confirmText: '확인',
-            );
-          }
-        },
+        error: (error, _) => showErrorDetailDialog(context, error),
       );
     });
 

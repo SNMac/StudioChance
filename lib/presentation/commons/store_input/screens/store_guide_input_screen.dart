@@ -6,9 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_controllerable.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_update_controller.dart';
+import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_providers.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
@@ -41,7 +40,9 @@ class _StoreGuideInputScreenState extends ConsumerState<StoreGuideInputScreen> {
 
     if (!_isInitialized) {
       final storeToEdit = GoRouterState.of(context).extra as Store?;
-      _notesController.text = _readForm(storeToEdit).confirmationNotes;
+      _notesController.text = ref
+          .read(storeFormProviderOf(storeToEdit))
+          .confirmationNotes;
       _isInitialized = true;
     }
   }
@@ -51,10 +52,6 @@ class _StoreGuideInputScreenState extends ConsumerState<StoreGuideInputScreen> {
     _notesController.dispose();
     super.dispose();
   }
-
-  StoreFormState _readForm(Store? storeToEdit) => storeToEdit != null
-      ? ref.read(storeUpdateControllerProvider(storeToEdit))
-      : ref.read(storeCreationControllerProvider);
 
   void _save(StoreFormControllerable notifier) {
     notifier.setConfirmationNotes(_notesController.text);
@@ -81,13 +78,7 @@ class _StoreGuideInputScreenState extends ConsumerState<StoreGuideInputScreen> {
   @override
   Widget build(BuildContext context) {
     final storeToEdit = GoRouterState.of(context).extra as Store?;
-
-    final StoreFormControllerable notifier;
-    if (storeToEdit != null) {
-      notifier = ref.read(storeUpdateControllerProvider(storeToEdit).notifier);
-    } else {
-      notifier = ref.read(storeCreationControllerProvider.notifier);
-    }
+    final notifier = ref.read(storeFormNotifierOf(storeToEdit));
 
     return Scaffold(
       appBar: CustomAppBar(
@@ -121,7 +112,9 @@ class _StoreGuideInputScreenState extends ConsumerState<StoreGuideInputScreen> {
                     title: '확정 안내문',
                     onPressed: () => SCRoute.confirmationNotice.pushChild(
                       context,
-                      extra: _previewStore(_readForm(storeToEdit)),
+                      extra: _previewStore(
+                        ref.read(storeFormProviderOf(storeToEdit)),
+                      ),
                     ),
                   ),
                 ],

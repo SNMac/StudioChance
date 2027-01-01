@@ -6,8 +6,7 @@ import 'package:studio_chance/presentation/commons/extensions/phone_formatter.da
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/reservation_period_formatter.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_update_controller.dart';
+import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_providers.dart';
 import 'package:studio_chance/presentation/home/widgets/notice_scaffold.dart';
 import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
 
@@ -28,9 +27,7 @@ class PaymentInstructionScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (reservation == null) {
-      final formState = previewStoreToEdit != null
-          ? ref.watch(storeUpdateControllerProvider(previewStoreToEdit!))
-          : ref.watch(storeCreationControllerProvider);
+      final formState = ref.watch(storeFormProviderOf(previewStoreToEdit));
       return NoticeScaffold(title: _title, text: _buildPreviewText(formState));
     }
 

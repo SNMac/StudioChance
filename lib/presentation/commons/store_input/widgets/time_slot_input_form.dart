@@ -1,14 +1,12 @@
 import 'dart:math';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/time_slot.dart';
-import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/time_formatter.dart';
+import 'package:studio_chance/presentation/commons/store_input/widgets/price_form_info_header.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/delete_copy_add_button_row.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
@@ -81,35 +79,15 @@ class _TimeSlotInputFormState extends State<TimeSlotInputForm> {
 
   /// 요금 텍스트 변경 시 호출
   void _onPriceChanged() {
-    final priceText = _priceController.text
-        .replaceAll(',', '')
-        .replaceAll('원', '');
-    final int price = int.tryParse(priceText) ?? -1;
+    final int price = int.tryParse(unformatPrice(_priceController.text)) ?? -1;
 
     if (widget.timeSlot.price != price) {
       widget.onChanged(widget.timeSlot.copyWith(price: price));
     }
   }
 
-  /// 포커스 진입: 쉼표·'원' 제거 / 포커스 해제: 쉼표+'원' 추가
-  void _onPriceFocusChanged() {
-    final raw = _priceController.text.replaceAll(',', '').replaceAll('원', '');
-    if (_priceFocusNode.hasFocus) {
-      _priceController.value = TextEditingValue(
-        text: raw,
-        selection: TextSelection.collapsed(offset: raw.length),
-      );
-    } else {
-      final price = int.tryParse(raw);
-      if (price != null && price >= 0) {
-        final formatted = price.formattedPrice;
-        _priceController.value = TextEditingValue(
-          text: formatted,
-          selection: TextSelection.collapsed(offset: formatted.length),
-        );
-      }
-    }
-  }
+  void _onPriceFocusChanged() =>
+      formatPriceOnFocusChange(_priceController, _priceFocusNode);
 
   DateTime _getInitialDate(int minutes) {
     final now = DateTime.now();
@@ -118,8 +96,6 @@ class _TimeSlotInputFormState extends State<TimeSlotInputForm> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     void showDeleteDialog() => showCustomAlertDialog(
       context: context,
       title: '시간별 요금 설정 삭제',
@@ -132,43 +108,9 @@ class _TimeSlotInputFormState extends State<TimeSlotInputForm> {
 
     return GroupedFormContainer(
       header: widget.index == 0
-          ? Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: horizontalPadding,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  CupertinoButton(
-                    alignment: Alignment.centerLeft,
-                    minimumSize: Size.zero,
-                    padding: EdgeInsets.zero,
-                    onPressed: () => showCustomAlertDialog(
-                      context: context,
-                      title: '시간별 요금 설정',
-                      content: '모든 영업시간에 대해 설정해 주세요.\n(최대 23개)',
-                      showCancel: false,
-                    ),
-                    child: Row(
-                      spacing: 4,
-                      children: [
-                        Icon(
-                          CupertinoIcons.info,
-                          size: 12,
-                          color: context.secondaryLabel,
-                        ),
-                        Text(
-                          '시간별 요금 설정',
-                          style: textTheme.labelMedium?.copyWith(
-                            color: context.secondaryLabel,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                ],
-              ),
+          ? const PriceFormInfoHeader(
+              title: '시간별 요금 설정',
+              description: '모든 영업시간에 대해 설정해 주세요.\n(최대 23개)',
             )
           : null,
 

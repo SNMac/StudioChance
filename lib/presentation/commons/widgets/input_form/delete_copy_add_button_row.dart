@@ -1,8 +1,7 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:studio_chance/constants/ui_constants.dart';
-import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/widgets/input_form/text_action_button.dart';
 
 class DeleteCopyAddButtonRow extends StatelessWidget {
   final bool showDelete;
@@ -24,8 +23,6 @@ class DeleteCopyAddButtonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     return SizedBox(
       height: inputFormComponentHeight,
       child: Row(
@@ -33,42 +30,19 @@ class DeleteCopyAddButtonRow extends StatelessWidget {
         children: [
           if (showDelete)
             Expanded(
-              child: CupertinoButton(
-                padding: EdgeInsets.zero,
+              child: TextActionButton(
+                title: '삭제',
+                isDestructive: true,
                 onPressed: onPressedDelete,
-                child: Text(
-                  '삭제',
-                  style: textTheme.titleMedium?.copyWith(
-                    color: context.systemRed,
-                  ),
-                ),
               ),
             ),
           if (showCopy)
             Expanded(
-              child: CupertinoButton(
-                padding: EdgeInsets.zero,
-                onPressed: onPressedCopy,
-                child: Text(
-                  '복사',
-                  style: textTheme.titleMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              ),
+              child: TextActionButton(title: '복사', onPressed: onPressedCopy),
             ),
           if (showAdd)
             Expanded(
-              child: CupertinoButton(
-                padding: EdgeInsets.zero,
-                onPressed: onPressedAdd,
-                child: Text(
-                  '추가',
-                  style: textTheme.titleMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              ),
+              child: TextActionButton(title: '추가', onPressed: onPressedAdd),
             ),
         ],
       ),

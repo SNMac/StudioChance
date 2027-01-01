@@ -6,6 +6,7 @@ import 'package:studio_chance/domain/entities/headcount_rule.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
+import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_caption.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_switch_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_text_field.dart';
@@ -64,33 +65,13 @@ class _HeadcountInputFormState extends State<HeadcountInputForm> {
     super.dispose();
   }
 
-  void _onExtraFocusChanged() {
-    final raw = _extraPriceController.text
-        .replaceAll(',', '')
-        .replaceAll('원', '');
-    if (_extraPriceFocusNode.hasFocus) {
-      _extraPriceController.value = TextEditingValue(
-        text: raw,
-        selection: TextSelection.collapsed(offset: raw.length),
-      );
-    } else {
-      final price = int.tryParse(raw);
-      if (price != null && price >= 0) {
-        final formatted = price.formattedPrice;
-        _extraPriceController.value = TextEditingValue(
-          text: formatted,
-          selection: TextSelection.collapsed(offset: formatted.length),
-        );
-      }
-    }
-  }
+  void _onExtraFocusChanged() =>
+      formatPriceOnFocusChange(_extraPriceController, _extraPriceFocusNode);
 
   /// 상태 변경 시 부모 위젯에 데이터 전달
   void _notifyParent() {
     final baseText = _baseCountController.text;
-    final extraText = _extraPriceController.text
-        .replaceAll(',', '')
-        .replaceAll('원', '');
+    final extraText = unformatPrice(_extraPriceController.text);
 
     final isValid = baseText.isNotEmpty && extraText.isNotEmpty;
 
@@ -123,21 +104,7 @@ class _HeadcountInputFormState extends State<HeadcountInputForm> {
     final textTheme = Theme.of(context).textTheme;
 
     return GroupedFormContainer(
-      header: Padding(
-        padding: const EdgeInsetsDirectional.only(start: horizontalPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '인원별 요금 설정',
-              style: textTheme.labelMedium?.copyWith(
-                color: context.secondaryLabel,
-              ),
-            ),
-            const SizedBox(height: 4),
-          ],
-        ),
-      ),
+      header: const GroupedFormCaption.header('인원별 요금 설정'),
 
       footer: Padding(
         padding: const EdgeInsetsDirectional.only(start: horizontalPadding),

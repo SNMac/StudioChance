@@ -4,10 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_controllerable.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_update_controller.dart';
+import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_providers.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_selection_button.dart';
@@ -33,21 +30,8 @@ class StoreColorSelectionScreen extends ConsumerWidget {
     } else {
       final storeToEdit = GoRouterState.of(context).extra as Store?;
 
-      StoreFormState state;
-      StoreFormControllerable notifier;
-
-      if (storeToEdit != null) {
-        state = ref.watch(storeUpdateControllerProvider(storeToEdit));
-        notifier = ref.read(
-          storeUpdateControllerProvider(storeToEdit).notifier,
-        );
-      } else {
-        state = ref.watch(storeCreationControllerProvider);
-        notifier = ref.read(storeCreationControllerProvider.notifier);
-      }
-
-      selectedColor = state.color;
-      onColorSelected = notifier.setColor;
+      selectedColor = ref.watch(storeFormProviderOf(storeToEdit)).color;
+      onColorSelected = ref.read(storeFormNotifierOf(storeToEdit)).setColor;
     }
 
     return Scaffold(

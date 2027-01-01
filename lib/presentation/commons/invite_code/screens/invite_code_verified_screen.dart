@@ -4,15 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:studio_chance/constants/data_constants.dart';
-import 'package:studio_chance/common/exceptions/app_exception.dart';
 import 'package:studio_chance/presentation/commons/extensions/address_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/invite_code/controllers/invite_code_verification_controller.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_back_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
+import 'package:studio_chance/presentation/commons/widgets/error_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/memo_text_field.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_navigation_button.dart';
@@ -56,22 +57,11 @@ class _InviteCodeVerifiedScreenState
     super.dispose();
   }
 
-  void _showErrorDialog(String title, String content) {
-    showCustomAlertDialog(
-      context: context,
-      title: title,
-      content: content,
-      showCancel: false,
-      confirmText: '확인',
-    );
-  }
-
   /// 신청 완료 후 이동
   /// - 마이페이지 플로우: 마이페이지로 복귀
   /// - 온보딩 플로우: currentUser 무효화로 라우터 redirect가 홈으로 보낸다
   void _onSubmitSucceeded() {
-    final isFromMyPage = GoRouterState.of(context).uri.path
-        .startsWith(SCRoute.myPage.fullPath);
+    final isFromMyPage = context.isInMyPageFlow;
 
     showCustomAlertDialog(
       context: context,
@@ -110,16 +100,7 @@ class _InviteCodeVerifiedScreenState
 
       next.whenOrNull(
         data: (_) => _onSubmitSucceeded(),
-        error: (error, _) {
-          if (error is AppException) {
-            _showErrorDialog(error.title, error.content);
-          } else {
-            _showErrorDialog(
-              '에러가 발생했습니다',
-              '개발자에게 문의해 주세요.\n(${error.toString()})',
-            );
-          }
-        },
+        error: (error, _) => showErrorDetailDialog(context, error),
       );
     });
 

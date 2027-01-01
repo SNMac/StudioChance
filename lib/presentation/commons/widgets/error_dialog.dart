@@ -23,3 +23,17 @@ void showErrorDialog(BuildContext context, Object error) {
     );
   }
 }
+
+/// 점포 생성·가입 신청·닉네임 설정의 실패를 알린다. 예상하지 못한 오류면 문의할 때 전할 수 있게
+/// 원래 메시지를 함께 보여준다
+void showErrorDetailDialog(BuildContext context, Object error) {
+  final (title, content) = error is AppException
+      ? (error.title, error.content)
+      : ('에러가 발생했습니다', '개발자에게 문의해 주세요.\n(${error.toString()})');
+  showCustomAlertDialog(
+    context: context,
+    title: title,
+    content: content,
+    showCancel: false,
+  );
+}

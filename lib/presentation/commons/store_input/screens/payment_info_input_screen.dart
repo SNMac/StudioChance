@@ -5,10 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/store.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_controllerable.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_update_controller.dart';
+import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_providers.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
@@ -50,12 +48,7 @@ class _PaymentInfoInputScreenState
     if (!_isInitialized) {
       final storeToEdit = GoRouterState.of(context).extra as Store?;
 
-      StoreFormState formState;
-      if (storeToEdit != null) {
-        formState = ref.read(storeUpdateControllerProvider(storeToEdit));
-      } else {
-        formState = ref.read(storeCreationControllerProvider);
-      }
+      final formState = ref.read(storeFormProviderOf(storeToEdit));
 
       _bankNameController.text = formState.bankName;
       _bankAccountNumberController.text = formState.bankAccountNumber;
@@ -104,13 +97,7 @@ class _PaymentInfoInputScreenState
   @override
   Widget build(BuildContext context) {
     final storeToEdit = GoRouterState.of(context).extra as Store?;
-
-    final StoreFormControllerable notifier;
-    if (storeToEdit != null) {
-      notifier = ref.read(storeUpdateControllerProvider(storeToEdit).notifier);
-    } else {
-      notifier = ref.read(storeCreationControllerProvider.notifier);
-    }
+    final notifier = ref.read(storeFormNotifierOf(storeToEdit));
 
     return Scaffold(
       appBar: CustomAppBar(

@@ -7,14 +7,12 @@ import 'package:uuid/uuid.dart';
 
 import 'package:studio_chance/domain/entities/day_group.dart';
 import 'package:studio_chance/domain/entities/headcount_rule.dart';
-import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/entities/time_slot.dart';
 import 'package:studio_chance/presentation/commons/extensions/day_group_formatter.dart';
+import 'package:studio_chance/presentation/commons/extensions/scroll_controller_extension.dart';
 import 'package:studio_chance/presentation/commons/extensions/time_formatter.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_controllerable.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_update_controller.dart';
+import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_providers.dart';
 import 'package:studio_chance/presentation/commons/store_input/widgets/headcount_input_form.dart';
 import 'package:studio_chance/presentation/commons/store_input/widgets/time_slot_input_form.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
@@ -62,23 +60,6 @@ class _PriceTimeInputScreenState extends ConsumerState<PriceTimeInputScreen> {
   ({String id, TimeSlot slot}) _withNewId(TimeSlot slot) =>
       (id: const Uuid().v4(), slot: slot);
 
-  void _scrollAfterBuild({bool toBottom = true}) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollController.hasClients) return;
-      final target = toBottom
-          ? _scrollController.position.maxScrollExtent
-          : (_scrollController.offset + 300).clamp(
-              0.0,
-              _scrollController.position.maxScrollExtent,
-            );
-      _scrollController.animateTo(
-        target,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
-    });
-  }
-
   void _togglePicker(int slotIndex, {required bool isStart}) {
     setState(() {
       if (_openPicker?.slotIndex == slotIndex &&
@@ -100,10 +81,10 @@ class _PriceTimeInputScreenState extends ConsumerState<PriceTimeInputScreen> {
     // picker가 열려있었다면 닫힘 애니메이션(300ms) 완료 후 스크롤
     if (pickerWasOpen) {
       Future.delayed(const Duration(milliseconds: 320), () {
-        if (mounted) _scrollAfterBuild();
+        if (mounted) _scrollController.scrollAfterBuild();
       });
     } else {
-      _scrollAfterBuild();
+      _scrollController.scrollAfterBuild();
     }
   }
 
@@ -117,10 +98,10 @@ class _PriceTimeInputScreenState extends ConsumerState<PriceTimeInputScreen> {
     });
     if (pickerWasOpen) {
       Future.delayed(const Duration(milliseconds: 320), () {
-        if (mounted) _scrollAfterBuild(toBottom: false);
+        if (mounted) _scrollController.scrollAfterBuild(toBottom: false);
       });
     } else {
-      _scrollAfterBuild(toBottom: false);
+      _scrollController.scrollAfterBuild(toBottom: false);
     }
   }
 
@@ -165,21 +146,10 @@ class _PriceTimeInputScreenState extends ConsumerState<PriceTimeInputScreen> {
     final int spaceIndex = args['spaceIndex'] as int;
     final int groupIndex = args['groupIndex'] as int;
 
-    final List<SpaceOption> spaceOptions;
-    final StoreFormControllerable notifier;
-
-    if (storeToEdit != null) {
-      spaceOptions = ref.watch(
-        storeUpdateControllerProvider(storeToEdit)
-            .select((s) => s.spaceOptions),
-      );
-      notifier = ref.read(storeUpdateControllerProvider(storeToEdit).notifier);
-    } else {
-      spaceOptions = ref.watch(
-        storeCreationControllerProvider.select((s) => s.spaceOptions),
-      );
-      notifier = ref.read(storeCreationControllerProvider.notifier);
-    }
+    final spaceOptions = ref.watch(
+      storeFormProviderOf(storeToEdit).select((s) => s.spaceOptions),
+    );
+    final notifier = ref.read(storeFormNotifierOf(storeToEdit));
 
     if (spaceIndex >= spaceOptions.length ||
         groupIndex >= spaceOptions[spaceIndex].priceSetting.dayGroups.length) {
