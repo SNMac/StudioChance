@@ -58,21 +58,9 @@ List<GoRoute> _roleSubRoutes() => [
         builder: (context, state) => const StoreFormScreen(),
         routes: _storeFormSubRoutes(),
       ),
-      // 초대 코드 입력 (admin)
-      GoRoute(
-        path: SCRoute.inviteCodeForm.path,
-        builder: (context, state) => const InviteCodeInputScreen(),
-        routes: [
-          GoRoute(
-            path: SCRoute.inviteCodeVerified.path,
-            builder: (context, state) => const InviteCodeVerifiedScreen(),
-            routes: [_inviteCodeColorRoute()],
-          ),
-        ],
-      ),
     ],
   ),
-  // 초대 코드 입력 (staff, viewer)
+  // 초대 코드 입력 (staff, viewer). 가입 신청으로는 관리자가 될 수 없어 admin에는 두지 않는다
   GoRoute(
     path: SCRoute.inviteCodeForm.path,
     builder: (context, state) => const InviteCodeInputScreen(),
