@@ -67,9 +67,6 @@ abstract interface class AuthUseCase {
   ///   규칙을 바꾸면 함께 바꾼다
   Future<Either<Exception, void>> delete();
 
-  /// 재인증
-  Future<Either<Exception, void>> reauthenticate();
-
   /// 현재 계정에 연동된 소셜 계정(로그인 방법)
   List<SocialProvider> getLinkedProviders();
 
@@ -320,11 +317,6 @@ class AuthUseCaseImpl implements AuthUseCase {
         );
       },
     );
-  }
-
-  @override
-  Future<Either<Exception, void>> reauthenticate() {
-    return _authRepository.reauthenticate();
   }
 
   @override

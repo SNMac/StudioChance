@@ -32,9 +32,6 @@ const int storeSoftDeleteDays = 7;
 ///   확인한다 (계약 테스트 `functions/src/contract/shared_constants.test.ts`가 검사한다)
 const int storeDeletionExpiryBufferDays = 1;
 
-/// 공휴일 값 표시용
-const int holidayValue = 8;
-
 /// 비어있는 값 표시용
 const int emptyValue = -1;
 

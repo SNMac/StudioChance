@@ -34,31 +34,6 @@ void main() {
     return container;
   }
 
-  test('선택되지 않은 점포를 선택에 추가한다', () async {
-    final container = buildContainer(storeIds: ['s1', 's2']);
-    await container.read(currentUserProvider.future);
-
-    final notifier = container.read(homeStoreFilterControllerProvider.notifier);
-    notifier.toggle('s1'); // s1 해제
-    expect(container.read(homeStoreFilterControllerProvider), {'s2'});
-
-    notifier.ensureSelected('s1');
-
-    expect(container.read(homeStoreFilterControllerProvider), {'s1', 's2'});
-  });
-
-  test('이미 선택된 점포면 상태가 그대로다', () async {
-    final container = buildContainer(storeIds: ['s1', 's2']);
-    await container.read(currentUserProvider.future);
-
-    final before = container.read(homeStoreFilterControllerProvider);
-    container
-        .read(homeStoreFilterControllerProvider.notifier)
-        .ensureSelected('s1');
-
-    expect(container.read(homeStoreFilterControllerProvider), before);
-  });
-
   test('사용자 정보를 다시 불러오는 동안에도 선택 상태를 유지한다', () async {
     final container = buildContainer(storeIds: ['s1', 's2']);
     final sub = container.listen(homeStoreFilterControllerProvider, (_, _) {});

@@ -17,10 +17,6 @@ abstract class StoreMemberInfoModel with _$StoreMemberInfoModel {
   factory StoreMemberInfoModel.fromJson(Map<String, dynamic> json) =>
       _$StoreMemberInfoModelFromJson(json);
 
-  factory StoreMemberInfoModel.fromEntity(StoreMemberInfo entity) {
-    return StoreMemberInfoModel(role: entity.role);
-  }
-
   StoreMemberInfo toEntity({required User user}) {
     return StoreMemberInfo(user: user, role: role);
   }

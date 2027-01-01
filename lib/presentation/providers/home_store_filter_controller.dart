@@ -57,15 +57,6 @@ class HomeStoreFilterController extends _$HomeStoreFilterController {
     _persistDeselected();
   }
 
-  /// 특정 점포를 표시 상태로 만든다 (푸시 알림 딥링크 등에서 사용).
-  ///
-  /// 이미 선택돼 있으면 아무것도 하지 않으며, 다른 점포의 선택 상태는 유지한다.
-  void ensureSelected(String storeId) {
-    if (state.contains(storeId)) return;
-    state = {...state, storeId};
-    _persistDeselected();
-  }
-
   /// 현재 상태 기준으로 deselected IDs를 계산하여 SharedPreferences에 저장.
   Future<void> _persistDeselected() async {
     final prefs = ref.read(sharedPreferencesProvider).asData?.value;

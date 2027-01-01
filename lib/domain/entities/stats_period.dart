@@ -50,6 +50,4 @@ abstract class StatsPeriod with _$StatsPeriod {
     StatsPeriodUnit.month => DateTime(date.year, date.month),
     StatsPeriodUnit.year => DateTime(date.year),
   };
-
-  bool contains(DateTime date) => !date.isBefore(start) && date.isBefore(end);
 }

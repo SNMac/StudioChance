@@ -26,12 +26,6 @@ abstract interface class ReservationUseCase {
     bool allowOverlap = false,
   });
 
-  /// 예약 단일 조회
-  Future<Either<Exception, Reservation?>> getReservation({
-    required String storeId,
-    required String reservationId,
-  });
-
   /// 이용 시간이 [start]~[end]와 겹치는 예약을 시작 시각 순서로 실시간 구독
   ///
   /// [start] 전에 시작해 아직 끝나지 않은 예약도 넣는다. [start]에 끝나거나 [end]에 시작하는
@@ -157,22 +151,6 @@ class ReservationUseCaseImpl implements ReservationUseCase {
         );
       }).run(),
     );
-  }
-
-  @override
-  Future<Either<Exception, Reservation?>> getReservation({
-    required String storeId,
-    required String reservationId,
-  }) {
-    return getCurrentUserOrThrow(_userRepository).flatMap((currentUser) {
-      return TaskEither(
-        () => _reservationRepository.getReservation(
-          storeId: storeId,
-          reservationId: reservationId,
-          currentUid: currentUser.id,
-        ),
-      );
-    }).run();
   }
 
   @override
