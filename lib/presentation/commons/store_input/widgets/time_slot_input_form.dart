@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -199,8 +201,9 @@ class _TimeSlotInputFormState extends State<TimeSlotInputForm>
             initialDateTime: _getInitialDate(widget.timeSlot.startTime),
             onDateTimeChanged: (newDate) {
               final int newMinutes = newDate.hour * 60 + newDate.minute;
-              if (newMinutes >= widget.timeSlot.endTime) {
-                final newEnd = (newMinutes + 60) % minutesPerDay;
+              if (newMinutes >= widget.timeSlot.effectiveEnd) {
+                // 23시대를 고르면 자정을 넘기지 않고 하루의 끝까지로 한다
+                final newEnd = min(newMinutes + 60, minutesPerDay);
                 widget.onChanged(
                   widget.timeSlot.copyWith(
                     startTime: newMinutes,
