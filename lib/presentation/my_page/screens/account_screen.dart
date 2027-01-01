@@ -58,10 +58,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final linkedProviders = ref.watch(linkedProvidersProvider);
     final canUnlink = linkedProviders.length > 1;
     final unlinkCaption = linkedProviders.contains(signUpProvider)
-        ? '가입할 때 쓴 계정은 해제할 수 없습니다.'
+        ? '가입할 때 사용한 계정은 해제할 수 없습니다'
         : canUnlink
         ? null
-        : '하나만 연결되어 있으면 해제할 수 없습니다.';
+        : '하나만 연결되어 있으면 해제할 수 없습니다';
     final isChangingProvider = ref.watch(
       socialAccountControllerProvider.select((s) => s.isLoading),
     );

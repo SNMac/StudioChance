@@ -49,7 +49,7 @@ sealed class AuthException extends AppException {
       '이미 다른 계정에 연결된 소셜 계정입니다.\n그 계정에서 연결을 해제하거나, 쓰지 않는 계정이면 삭제한 뒤 다시 시도해주세요.',
     AuthProviderAlreadyLinkedException() => '이미 현재 계정에 연결되어 있습니다.',
     AuthLastProviderException() => '로그인 방법이 하나만 남아 있습니다.\n해제하면 다시 로그인할 수 없습니다.',
-    AuthSignUpProviderException() => '가입할 때 쓴 계정은 해제할 수 없습니다.',
+    AuthSignUpProviderException() => '가입할 때 사용한 계정은 해제할 수 없습니다.',
     AuthAccountExistsException() =>
       '가입할 때 쓴 방법으로 로그인해주세요.\n로그인한 뒤 계정 화면에서 다른 로그인 방법을 연결할 수 있습니다.',
 
