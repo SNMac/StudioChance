@@ -62,8 +62,17 @@ class MonthlyCalendarGrid extends ConsumerWidget {
       selectedStartDate.month,
       selectedStartDate.day,
     );
-    final selectedDay2 = selectedDay1.add(const Duration(days: 1));
-    final selectedDay3 = selectedDay1.add(const Duration(days: 2));
+    // 서머타임이 있는 시간대에서도 자정이 되도록 24시간을 더하지 않고 날짜로 만든다
+    final selectedDay2 = DateTime(
+      selectedDay1.year,
+      selectedDay1.month,
+      selectedDay1.day + 1,
+    );
+    final selectedDay3 = DateTime(
+      selectedDay1.year,
+      selectedDay1.month,
+      selectedDay1.day + 2,
+    );
 
     final holidays = ref.watch(
       holidayCalendarControllerProvider.select((s) => s.calendar),

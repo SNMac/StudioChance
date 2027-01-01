@@ -12,6 +12,7 @@ import 'package:studio_chance/presentation/commons/extensions/text_style_extensi
 import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
 import 'package:studio_chance/presentation/home/utils/calendar_day_kind.dart';
 import 'package:studio_chance/presentation/home/utils/calendar_events_utils.dart';
+import 'package:studio_chance/presentation/home/utils/calendar_page_utils.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/all_day_row.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/current_time_indicator.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/time_grid.dart';
@@ -46,20 +47,10 @@ class ThreeDayCalendar extends ConsumerStatefulWidget {
 }
 
 class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
-  // 첫 페이지의 날짜는 calendarStart다
-  static final _pageCount = calendarEnd.difference(calendarStart).inDays;
+  static final _pageCount = calendarPageOf(calendarEnd);
 
   // 오늘의 페이지 인덱스. 앱을 켠 채 자정을 넘길 수 있어 화면을 새로 만들 때마다 구한다
-  final int _initialPage = _todayPageIndex();
-
-  static int _todayPageIndex() {
-    final now = DateTime.now();
-    return DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).difference(calendarStart).inDays;
-  }
+  final int _initialPage = calendarPageOf(DateTime.now());
 
   late final PageController _pageController;
   late final ScrollController _timeColumnScrollController;
@@ -311,10 +302,6 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
     ref.read(scrollToTimeTriggerProvider.notifier).clear();
   }
 
-  DateTime _dateForPage(int page) {
-    return calendarStart.add(Duration(days: page));
-  }
-
   /// 화면에 보이는 3일 각각의 종일 이벤트 수.
   ///
   /// [allDayCountByDate]는 [buildEventsFromReservations]가 미리 만들어 둔 맵이다 —
@@ -322,8 +309,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
   List<int> _visibleAllDayCounts(Map<DateTime, int> allDayCountByDate) {
     return [
       for (int i = 0; i < threeDayVisibleColumnCount; i++)
-        allDayCountByDate[DateUtils.dateOnly(_dateForPage(_visiblePage + i))] ??
-            0,
+        allDayCountByDate[calendarDateOf(_visiblePage + i)] ?? 0,
     ];
   }
 
@@ -453,7 +439,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
       homeCalendarControllerProvider.select((s) => s.selectedStartDate),
       (prev, next) {
         if (prev == next) return;
-        final targetPage = next.difference(calendarStart).inDays;
+        final targetPage = calendarPageOf(next);
         if (!_pageController.hasClients ||
             _pageController.page?.round() == targetPage) {
           return;
@@ -475,7 +461,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
                   // 도착 페이지에서 날짜 동기화
                   ref
                       .read(homeCalendarControllerProvider.notifier)
-                      .selectDateFromSwipe(_dateForPage(targetPage));
+                      .selectDateFromSwipe(calendarDateOf(targetPage));
                   // 애니메이션 중 예약된 scrollToCurrentTime 실행
                   if (_scrollToCurrentTimePending) {
                     _scrollToCurrentTimePending = false;
@@ -637,13 +623,13 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
                     if (_isPageAnimating) return;
                     ref
                         .read(homeCalendarControllerProvider.notifier)
-                        .selectDateFromSwipe(_dateForPage(index));
+                        .selectDateFromSwipe(calendarDateOf(index));
                   },
                   itemBuilder: (context, index) {
                     // itemCount로 끝을 정하면 열 너비가 나누어떨어지지 않는 화면에서
                     // 2만 페이지 가까이 쌓인 소수점 오차가 Flutter의 assert에 걸린다
                     if (index >= _pageCount) return null;
-                    final date = _dateForPage(index);
+                    final date = calendarDateOf(index);
                     // Stack + Positioned(right border) → 헤더 행 아래부터만 right border 표시
                     return Stack(
                       children: [

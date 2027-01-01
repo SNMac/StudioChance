@@ -112,7 +112,8 @@ List<ReservationDisplayData> eventsForDate(
   required bool allDay,
 }) {
   final dateStart = DateTime(date.year, date.month, date.day);
-  final dateMidnight = dateStart.add(const Duration(days: 1));
+  // 서머타임이 있는 시간대에서도 자정이 되도록 24시간을 더하지 않고 날짜로 만든다
+  final dateMidnight = DateTime(date.year, date.month, date.day + 1);
   final result = <ReservationDisplayData>[];
 
   for (final e in allEvents) {
