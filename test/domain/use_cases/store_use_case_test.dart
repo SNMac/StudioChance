@@ -2,11 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
+import 'package:studio_chance/domain/entities/day_group.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
+import 'package:studio_chance/common/enums/weekday.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case.dart';
 
@@ -213,6 +215,38 @@ void main() {
       );
 
       expect(expectLeft(result), isA<SpaceNameDuplicateException>());
+      verifyNever(
+        () => mockStoreRepo.createStore(
+          store: any(named: 'store'),
+          color: any(named: 'color'),
+          memo: any(named: 'memo'),
+        ),
+      );
+    });
+
+    test('요일만 고르고 요금을 입력하지 않았으면 left(StorePriceSettingInvalidException)를 반환하고 Repository를 호출하지 않는다', () async {
+      when(() => mockUserRepo.getCurrentUser())
+          .thenAnswer((_) async => right(fakeUser));
+
+      final result = await useCase.createStore(
+        store: fakeStore.copyWith(
+          spaceOptions: [
+            SpaceOption.empty(),
+            SpaceOption.empty().copyWith(
+              name: '공간B',
+              priceSetting: PriceSetting(
+                dayGroups: [
+                  DayGroup.empty().copyWith(days: [Weekday.monday]),
+                ],
+              ),
+            ),
+          ],
+        ),
+        color: StoreColor.blue,
+        memo: '',
+      );
+
+      expect(expectLeft(result), isA<StorePriceSettingInvalidException>());
       verifyNever(
         () => mockStoreRepo.createStore(
           store: any(named: 'store'),

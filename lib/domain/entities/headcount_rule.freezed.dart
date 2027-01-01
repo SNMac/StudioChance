@@ -214,8 +214,8 @@ return $default(_that.headcountBase,_that.headcountExtraPrice,_that.isHeadcountH
 /// @nodoc
 
 
-class _HeadcountRule implements HeadcountRule {
-  const _HeadcountRule({required this.headcountBase, required this.headcountExtraPrice, required this.isHeadcountHourly, required this.isHeadcountPerPerson});
+class _HeadcountRule extends HeadcountRule {
+  const _HeadcountRule({required this.headcountBase, required this.headcountExtraPrice, required this.isHeadcountHourly, required this.isHeadcountPerPerson}): super._();
   
 
 @override final  int headcountBase;

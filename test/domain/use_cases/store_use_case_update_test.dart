@@ -2,11 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
+import 'package:studio_chance/domain/entities/day_group.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/domain/entities/user_store_info.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
+import 'package:studio_chance/common/enums/weekday.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case.dart';
 
 import '../../helpers/fake_entities.dart';
@@ -187,6 +189,35 @@ void main() {
       );
 
       expect(expectLeft(result), isA<SpaceNameDuplicateException>());
+    });
+
+    // 요금표 규칙은 price_setting_test.dart에서 검증한다. 여기서는 updateStore에서도 걸리는지만 본다
+    test('요금을 입력하지 않은 요일이 있으면 left(StorePriceSettingInvalidException)를 반환하고 Repository를 호출하지 않는다', () async {
+      when(() => mockUserRepo.getCurrentUser())
+          .thenAnswer((_) async => right(fakeUser));
+
+      final result = await useCase.updateStore(
+        original: fakeStore,
+        store: fakeStore.copyWith(
+          spaceOptions: [
+            SpaceOption.empty().copyWith(
+              priceSetting: PriceSetting(
+                dayGroups: [
+                  DayGroup.empty().copyWith(days: [Weekday.monday]),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+      expect(expectLeft(result), isA<StorePriceSettingInvalidException>());
+      verifyNever(
+        () => mockStoreRepo.updateStore(
+          original: any(named: 'original'),
+          store: any(named: 'store'),
+        ),
+      );
     });
   });
 

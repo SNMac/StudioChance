@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/day_group.dart';
 import 'package:studio_chance/domain/entities/headcount_rule.dart';
+import 'package:studio_chance/domain/entities/price_breakdown.dart';
 import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/domain/entities/time_slot.dart';
 import 'package:studio_chance/common/enums/weekday.dart';
@@ -388,6 +390,111 @@ void main() {
         headCount: 3,
       );
       expect(result, 10000); // 추가 요금 없음
+    });
+  });
+
+  // 이미 저장된 요금표에 입력하지 않은 값(emptyValue)이 남아 있어도 음수 요금이 나오지 않아야 한다
+  group('breakdownPrice — 입력하지 않은 요금', () {
+    final monday = DateTime(2026, 1, 5);
+
+    test('요금이 없는 시간대는 요금 설정이 없는 시간대로 남기고 인원 추가 요금도 받지 않는다', () {
+      final breakdown =
+          _makeWeekdaySetting(
+            price: emptyValue,
+            headcountBase: 1,
+            headcountExtraPrice: 1000,
+          ).breakdownPrice(
+            start: monday.add(const Duration(hours: 10)),
+            end: monday.add(const Duration(hours: 12)),
+            headCount: 3,
+          );
+
+      expect(breakdown.total, 0);
+      expect(breakdown.days.single.items, [
+        const PriceItem.unpriced(startMinute: 600, endMinute: 720),
+      ]);
+    });
+
+    test('하루종일 예약도 음수 요금이 되지 않는다', () {
+      final price = _makeWeekdaySetting(price: emptyValue).calculatePrice(
+        start: monday,
+        end: monday.add(const Duration(days: 1)),
+        headCount: 3,
+        isAllDay: true,
+      );
+
+      expect(price, 0);
+    });
+
+    for (final (:base, :extraPrice) in [
+      (base: emptyValue, extraPrice: 1000),
+      (base: 1, extraPrice: emptyValue),
+      (base: emptyValue, extraPrice: emptyValue),
+    ]) {
+      test('기준 인원 $base, 추가 인원 요금 $extraPrice이면 시간대 요금만 받는다', () {
+        final price =
+            _makeWeekdaySetting(
+              price: 10000,
+              headcountBase: base,
+              headcountExtraPrice: extraPrice,
+            ).calculatePrice(
+              start: monday.add(const Duration(hours: 10)),
+              end: monday.add(const Duration(hours: 12)),
+              headCount: 3,
+            );
+
+        expect(price, 20000);
+      });
+    }
+  });
+
+  group('isValid', () {
+    test('인원별 요금과 시간대 요금을 모두 입력했으면 통과한다 (0원 포함)', () {
+      expect(_makeWeekdaySetting(price: 0).isValid, isTrue);
+    });
+
+    test('시간대 요금, 기준 인원, 추가 인원 요금 중 하나라도 입력하지 않았으면 걸린다', () {
+      expect(_makeWeekdaySetting(price: emptyValue).isValid, isFalse);
+      expect(
+        _makeWeekdaySetting(price: 0, headcountBase: emptyValue).isValid,
+        isFalse,
+      );
+      expect(
+        _makeWeekdaySetting(price: 0, headcountExtraPrice: emptyValue).isValid,
+        isFalse,
+      );
+    });
+
+    test('시작이 끝과 같거나 늦은 시간대가 있으면 걸린다', () {
+      PriceSetting setting(int start, int end, {bool isAllDay = false}) =>
+          _makeWeekdaySetting(
+            price: 0,
+            startTime: start,
+            endTime: end,
+            isAllDay: isAllDay,
+          );
+
+      expect(setting(1410, 30).isValid, isFalse);
+      expect(setting(600, 600).isValid, isFalse);
+      // 저장된 끝 시간 0은 하루의 끝이다
+      expect(setting(1380, 0).isValid, isTrue);
+      // 하루종일이면 시작·끝 시간을 쓰지 않는다
+      expect(setting(1410, 30, isAllDay: true).isValid, isTrue);
+    });
+
+    test('요일을 고르지 않은 그룹은 검사하지 않는다', () {
+      expect(PriceSetting.empty().isValid, isTrue);
+    });
+
+    test('여러 그룹 중 하나라도 어기면 걸린다', () {
+      final setting = PriceSetting(
+        dayGroups: [
+          ..._makeWeekdaySetting(price: 10000).dayGroups,
+          DayGroup.empty().copyWith(days: [Weekday.sunday]),
+        ],
+      );
+
+      expect(setting.isValid, isFalse);
     });
   });
 

@@ -32,6 +32,9 @@ sealed class StoreException extends AppException {
     StoreAliasTooLongException() => '점포 별명이 너무 깁니다',
     SpaceNameDuplicateException() => '중복된 공간명이 있습니다',
 
+    // 10. 요금표 검증
+    StorePriceSettingInvalidException() => '요금 설정을 확인해 주세요',
+
     // 6. 유효성 검사 / 알 수 없는 에러
     StoreInviteCodeExpiredException() => '만료된 초대 코드입니다',
     StoreValidationException() || StoreUnknownException() => '에러가 발생했습니다',
@@ -79,6 +82,11 @@ sealed class StoreException extends AppException {
     SpaceNameDuplicateException() =>
       '같은 점포 안에서는 공간명을 중복해서 사용할 수 없습니다.\n공간명을 다르게 입력해 주세요.',
 
+    // 10. 요금표 검증
+    StorePriceSettingInvalidException() =>
+      '요금이 입력되지 않았거나 시간이 잘못된 요일이 있습니다.\n'
+          '기준 시간에서 요금과 시간을 확인해 주세요.',
+
     // 6. 유효성 검사 / 알 수 없는 에러
     StoreInviteCodeExpiredException() =>
       '초대 코드의 유효 시간이 지났습니다.\n점포 관리자에게 새 코드를 요청해 주세요.',
@@ -117,6 +125,7 @@ sealed class StoreException extends AppException {
     StoreAliasDuplicateException() ||
     StoreAliasTooLongException() ||
     SpaceNameDuplicateException() ||
+    StorePriceSettingInvalidException() ||
     StoreAdminRoleChangeException() ||
     StoreAdminHandoverRequiredException() ||
     StoreDelegationTargetInvalidException() ||
@@ -254,6 +263,14 @@ class StoreAliasTooLongException extends StoreException {
 /// 같은 점포 내에서 공간명이 중복될 때 발생하는 예외
 class SpaceNameDuplicateException extends StoreException {
   SpaceNameDuplicateException({required String message, String? code})
+    : super(message, code: code);
+}
+
+/// 점포의 요금표에 입력하지 않은 요금이나 잘못된 시간대가 있을 때 발생하는 예외
+///
+/// 그대로 저장하면 그 요일의 예약 요금을 계산할 수 없다 (규칙은 `DayGroup.isValid`).
+class StorePriceSettingInvalidException extends StoreException {
+  StorePriceSettingInvalidException({required String message, String? code})
     : super(message, code: code);
 }
 

@@ -174,6 +174,12 @@ class StoreUseCaseImpl implements StoreUseCase {
     return null;
   }
 
+  /// 공간마다 요금표를 요금 계산에 쓸 수 있는지 검증한다.
+  StoreException? _findPriceSettingError(Store store) =>
+      store.spaceOptions.every((space) => space.priceSetting.isValid)
+      ? null
+      : StorePriceSettingInvalidException(message: '요금표에 빈 요금이나 잘못된 시간대가 있음');
+
   @override
   Future<Either<Exception, Store>> createStore({
     required Store store,
@@ -181,12 +187,11 @@ class StoreUseCaseImpl implements StoreUseCase {
     required String memo,
   }) {
     return getCurrentUserOrThrow(_userRepository).flatMap((currentUser) {
-      final duplicateError = _findDuplicateNameError(
-        store: store,
-        currentUser: currentUser,
-      );
-      if (duplicateError != null) {
-        return TaskEither<Exception, Store>.left(duplicateError);
+      final validationError =
+          _findDuplicateNameError(store: store, currentUser: currentUser) ??
+          _findPriceSettingError(store);
+      if (validationError != null) {
+        return TaskEither<Exception, Store>.left(validationError);
       }
 
       final adminMemberInfo = StoreMemberInfo(
@@ -448,12 +453,11 @@ class StoreUseCaseImpl implements StoreUseCase {
     required Store store,
   }) {
     return getCurrentUserOrThrow(_userRepository).flatMap((currentUser) {
-      final duplicateError = _findDuplicateNameError(
-        store: store,
-        currentUser: currentUser,
-      );
-      if (duplicateError != null) {
-        return TaskEither<Exception, void>.left(duplicateError);
+      final validationError =
+          _findDuplicateNameError(store: store, currentUser: currentUser) ??
+          _findPriceSettingError(store);
+      if (validationError != null) {
+        return TaskEither<Exception, void>.left(validationError);
       }
 
       return TaskEither(
