@@ -479,6 +479,39 @@ void main() {
       expect(moved['createdAt'], originalCreatedAt);
     });
 
+    // Rules는 작성자를 바꾸는 저장을 거부한다. 권한 오류 대신 먼저 바뀐 것을 알린다
+    test('다른 멤버가 먼저 옮긴 예약이면 덮어쓰지 않고 알린다', () async {
+      final created = await dataSource.createReservation(
+        _testReservation(storeId: storeId),
+      );
+      await dataSource.moveReservation(
+        storeId,
+        created.copyWith(
+          storeId: toStoreId,
+          writerId: 'user-first',
+          memo: '먼저 옮긴 메모',
+        ),
+        canOverwrite: (_) => true,
+      );
+
+      await expectLater(
+        dataSource.moveReservation(
+          storeId,
+          created.copyWith(
+            storeId: toStoreId,
+            writerId: 'user-second',
+            memo: '나중에 옮긴 메모',
+          ),
+          canOverwrite: (_) => true,
+        ),
+        throwsA(isA<ReservationUpdateConflictException>()),
+      );
+
+      final kept = await dataSource.getReservation(toStoreId, created.id);
+      expect(kept?.writerId, 'user-first');
+      expect(kept?.memo, '먼저 옮긴 메모');
+    });
+
     test('덮어쓰면 안 되는 예약이면 옮기지 않고 알린다', () async {
       final created = await dataSource.createReservation(
         _testReservation(storeId: storeId),

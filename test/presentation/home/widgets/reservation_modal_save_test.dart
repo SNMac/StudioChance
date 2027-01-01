@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/enums/weekday.dart';
 import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
 import 'package:studio_chance/domain/entities/day_group.dart';
@@ -16,8 +17,10 @@ import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/reservation_ocr_result.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
+import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/domain/entities/store_summary.dart';
 import 'package:studio_chance/domain/entities/time_slot.dart';
+import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/domain/use_cases/holiday_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/reservation_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
@@ -740,6 +743,69 @@ void main() {
               ),
             ).captured.single
             as Reservation;
+
+    group('작성자', () {
+      Reservation writtenBy(User user) => fakeReservation.copyWith(
+        writer: StoreMemberInfo(user: user, role: UserRole.staff),
+      );
+
+      testWidgets('예약 정보에 작성자의 닉네임을 보여준다', (tester) async {
+        await openWithSpaces(
+          tester,
+          reservation: writtenBy(fakeUser.copyWith(nickname: '지수')),
+          initialSpaceOptions: fakeStore.spaceOptions,
+        );
+
+        expect(find.text('작성자'), findsOneWidget);
+        expect(find.text('지수'), findsOneWidget);
+      });
+
+      testWidgets('계정을 삭제한 사람이 작성했으면 닉네임 뒤에 삭제된 계정이라고 알린다', (tester) async {
+        await openWithSpaces(
+          tester,
+          reservation: writtenBy(
+            fakeUser.copyWith(nickname: '지수', isDeleted: true),
+          ),
+          initialSpaceOptions: fakeStore.spaceOptions,
+        );
+
+        expect(find.text('지수 (삭제된 계정)'), findsOneWidget);
+      });
+
+      testWidgets('작성자의 닉네임이 남아 있지 않으면 삭제된 계정이라고만 보여준다', (tester) async {
+        await openWithSpaces(
+          tester,
+          reservation: writtenBy(
+            fakeUser.copyWith(name: '', nickname: null, isDeleted: true),
+          ),
+          initialSpaceOptions: fakeStore.spaceOptions,
+        );
+
+        expect(find.text('삭제된 계정'), findsOneWidget);
+      });
+
+      // 다른 점포로 옮기면 옮긴 사람이 작성자가 된다
+      testWidgets('저장하면서 작성자가 바뀌면 바뀐 작성자를 보여준다', (tester) async {
+        savedAs = (sent) => sent.copyWith(
+          writer: StoreMemberInfo(
+            user: fakeUser.copyWith(nickname: '민수'),
+            role: UserRole.staff,
+          ),
+        );
+        await openWithSpaces(
+          tester,
+          reservation: writtenBy(fakeUser.copyWith(nickname: '지수')),
+          initialSpaceOptions: fakeStore.spaceOptions,
+        );
+        await edit(tester);
+        result.complete(true);
+        await tester.tap(find.text('완료'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('민수'), findsOneWidget);
+        expect(find.text('지수'), findsNothing);
+      });
+    });
 
     group('요금', () {
       /// 금요일 요금이 시간당 [price]원인 공간. fakeReservation은 금요일 2시간, 할인 5,000원이다

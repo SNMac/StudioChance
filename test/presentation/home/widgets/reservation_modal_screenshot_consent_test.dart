@@ -84,7 +84,7 @@ void main() {
   late MockConsentUseCase consentUseCase;
   late MockStoreUseCase storeUseCase;
 
-  setUpAll(() => registerFallbackValue(ConsentType.screenshot));
+  setUpAll(() => registerFallbackValue(<ConsentType, bool>{}));
 
   setUp(() {
     _FakeOcrController.pickCount = 0;
@@ -99,10 +99,9 @@ void main() {
 
   void stubSave(Either<Exception, void> result) =>
       when(
-        () => consentUseCase.saveConsent(
+        () => consentUseCase.saveConsents(
           uid: user.id,
-          type: ConsentType.screenshot,
-          isAgreed: true,
+          agreements: {ConsentType.screenshot: true},
         ),
       ).thenAnswer((_) async {
         result.fold((_) {}, (_) => currentUser = agreedUser);

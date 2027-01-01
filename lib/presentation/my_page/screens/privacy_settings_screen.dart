@@ -2,14 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:studio_chance/common/enums/consent_type.dart';
+import 'package:studio_chance/presentation/commons/consent_notice/consent_notice.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_caption.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
+import 'package:studio_chance/presentation/commons/widgets/input_form/title_navigation_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_switch_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/consent_controller.dart';
+import 'package:studio_chance/router/router_path.dart';
 
 /// 개인정보 설정 — 스크린샷 전송과 사용 데이터 수집에 동의하거나 철회한다 (ADR-0010)
 ///
@@ -31,9 +34,9 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
     if (ref.read(consentControllerProvider).isLoading) return;
 
     setState(() => _changed[type] = isAgreed);
-    final isSaved = await ref
-        .read(consentControllerProvider.notifier)
-        .save(type, isAgreed: isAgreed);
+    final isSaved = await ref.read(consentControllerProvider.notifier).save({
+      type: isAgreed,
+    });
     if (!isSaved && mounted) setState(() => _changed[type] = !isAgreed);
   }
 
@@ -49,6 +52,11 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
       onChanged: (value) => _change(type, value),
     );
   }
+
+  Widget _buildNoticeButton(SCRoute notice) => TitleNavigationButton(
+    title: '자세히 보기',
+    onPressed: () => notice.pushChild(context),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -70,20 +78,17 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
             spacing: 24,
             children: [
               GroupedFormContainer(
-                footer: const GroupedFormCaption.footer(
-                  "'스크린샷으로 자동 입력'을 쓰면 스크린샷(예약자 이름·연락처 포함)과 "
-                  '내 점포·공간 이름을 Google의 AI(Gemini)로 보내 예약 정보를 입력합니다.',
-                ),
+                footer: GroupedFormCaption.footer(screenshotNotice.summary),
                 children: [
                   _buildSwitch(ConsentType.screenshot, title: 'AI 스크린샷 자동 입력'),
+                  _buildNoticeButton(SCRoute.screenshotNotice),
                 ],
               ),
               GroupedFormContainer(
-                footer: const GroupedFormCaption.footer(
-                  '앱을 개선하기 위해 사용 데이터를 Google(Firebase)로 보냅니다.',
-                ),
+                footer: GroupedFormCaption.footer(usageDataNotice.summary),
                 children: [
                   _buildSwitch(ConsentType.usageData, title: '사용 데이터 수집'),
+                  _buildNoticeButton(SCRoute.usageDataNotice),
                 ],
               ),
             ],

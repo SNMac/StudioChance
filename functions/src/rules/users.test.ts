@@ -179,7 +179,7 @@ test('계정 정보에 정해지지 않은 필드나 잘못된 값을 넣지 못
 });
 
 // 동의 기록은 안내문 버전과 동의 시각이다. 철회하면 필드를 지운다 (ADR-0010)
-for (const field of ['screenshotConsent', 'usageDataConsent']) {
+for (const field of ['termsConsent', 'screenshotConsent', 'usageDataConsent']) {
   test(`본인은 ${field}를 남기고 철회할 수 있다`, async () => {
     const ref = doc(dbOf('staff1'), 'users/staff1/private/account');
     await assertSucceeds(

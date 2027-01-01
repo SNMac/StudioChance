@@ -1,0 +1,234 @@
+/* 강조색은 앱과 같다 (lib/presentation/colors.dart) */
+:root {
+  color-scheme: light dark;
+  --text: #1c1c1e;
+  --muted: #5f6368;
+  --line: #e2e4e8;
+  --surface: #f5f6f8;
+  --background: #fff;
+  --accent: #017eb3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f2f2f7;
+    --muted: #a7abb3;
+    --line: #38383c;
+    --surface: #1c1c1e;
+    --background: #000;
+    --accent: #27b8fe;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0 auto;
+  padding: 0 20px 64px;
+  max-width: 760px;
+  color: var(--text);
+  background: var(--background);
+  font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font-size: 1rem;
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+a:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.site {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+
+.site a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.site a:hover,
+.site a[aria-current] {
+  color: var(--text);
+}
+
+.site .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (max-width: 479px) {
+  .site .brand {
+    flex-basis: 100%;
+  }
+}
+
+.brand img {
+  display: block;
+  border-radius: 6px;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+h1 {
+  margin: 40px 0 8px;
+  font-size: 1.75rem;
+}
+
+h2 {
+  margin: 56px 0 12px;
+  font-size: 1.25rem;
+}
+
+h3 {
+  margin: 32px 0 8px;
+  font-size: 1.0625rem;
+}
+
+h2,
+h3 {
+  scroll-margin-top: 16px;
+}
+
+p,
+ul,
+ol {
+  margin: 0 0 12px;
+}
+
+ul,
+ol {
+  padding-left: 1.3em;
+}
+
+li {
+  margin-bottom: 4px;
+}
+
+.effective {
+  margin-bottom: 32px;
+  color: var(--muted);
+}
+
+/* 그대로 옮겨 쓸 수 있는 예시 문구 */
+.example {
+  margin: 8px 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.contents ol,
+.contents ul {
+  margin-top: 8px;
+}
+
+.contents ol {
+  padding-left: 1.8em;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* 항목 이름과 내용의 짝. 좁은 화면에서는 위아래로 쌓인다 */
+dl {
+  margin: 0 0 16px;
+  border-top: 1px solid var(--line);
+}
+
+dl > div {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+dd {
+  margin: 0;
+}
+
+dd ul {
+  margin: 0;
+}
+
+@media (min-width: 560px) {
+  dl > div {
+    display: grid;
+    grid-template-columns: 8.5em 1fr;
+    gap: 16px;
+  }
+
+  dt {
+    padding-top: 2px;
+  }
+}
+
+address {
+  font-style: normal;
+}
+
+.operator {
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.links {
+  padding: 0;
+  list-style: none;
+}
+
+.links li {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.links a {
+  display: block;
+  padding: 16px 0;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media print {
+  .site,
+  .contents {
+    display: none;
+  }
+}

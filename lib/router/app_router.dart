@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/presentation/commons/admin_store_registration/screens/admin_store_registration_screen.dart';
+import 'package:studio_chance/presentation/commons/consent_notice/consent_notice.dart';
+import 'package:studio_chance/presentation/commons/consent_notice/consent_notice_screen.dart';
 import 'package:studio_chance/presentation/commons/invite_code/controllers/invite_code_verification_controller.dart';
 import 'package:studio_chance/presentation/commons/invite_code/screens/invite_code_input_screen.dart';
 import 'package:studio_chance/presentation/commons/invite_code/screens/invite_code_verified_screen.dart';
@@ -140,6 +142,13 @@ GoRoute _inviteCodeColorRoute() => GoRoute(
   ),
 );
 
+/// 사용 데이터 수집 안내문 (가입 동의 화면, 개인정보 설정 공유)
+GoRoute _usageDataNoticeRoute() => GoRoute(
+  path: SCRoute.usageDataNotice.path,
+  builder: (context, state) =>
+      const ConsentNoticeScreen(notice: usageDataNotice),
+);
+
 /// 하단 탭바의 탭들. 한 번 연 탭은 다른 탭으로 옮겨도 버리지 않는다. 로그아웃하면 탭 밖의
 /// 화면으로 나가므로 모두 버린다. 위젯 테스트도 이 라우트로 실제 탭 이동을 확인한다
 StatefulShellRoute tabsRoute(List<GoRoute> tabs) => StatefulShellRoute(
@@ -223,6 +232,14 @@ GoRoute myPageRoute() => GoRoute(
     GoRoute(
       path: SCRoute.privacySettings.path,
       builder: (context, state) => const PrivacySettingsScreen(),
+      routes: [
+        _usageDataNoticeRoute(),
+        GoRoute(
+          path: SCRoute.screenshotNotice.path,
+          builder: (context, state) =>
+              const ConsentNoticeScreen(notice: screenshotNotice),
+        ),
+      ],
     ),
     // 점포 상세 — 위치는 storeDetailLocation(storeId)
     GoRoute(
@@ -354,12 +371,13 @@ GoRouter goRouter(Ref ref) {
           return null;
         },
         routes: [
-          // 사용 데이터 수집 동의 — 온보딩 시작점
+          // 이용약관·사용 데이터 수집 동의 — 온보딩 시작점. 가입한 뒤 다시 동의받을 때도 연다
           GoRoute(
             path: SCRoute.onboardingConsent.path,
             name: SCRoute.onboardingConsent.name,
             pageBuilder: (context, state) =>
                 _fadePage(state: state, child: const OnboardingConsentScreen()),
+            routes: [_usageDataNoticeRoute()],
           ),
           // 닉네임 설정
           GoRoute(
@@ -382,7 +400,9 @@ GoRouter goRouter(Ref ref) {
       final authState = ref.read(appAuthControllerProvider);
 
       // 2. [Case 1] 로딩 중이거나 에러가 났을 때
-      if (authState.isLoading || authState.hasError) {
+      // 동의를 다시 받는 중이면 사용자 정보를 다시 읽는 동안에도 아래 Case 4로 계속 막는다
+      if ((authState.isLoading || authState.hasError) &&
+          authState.value != AppStatus.consentRequired) {
         return null; // 현재 위치(Splash) 유지
       }
 
@@ -410,7 +430,19 @@ GoRouter goRouter(Ref ref) {
         return isOnboarding ? null : SCRoute.onboardingConsent.fullPath;
       }
 
-      // [Case 4] 인증 완료 (로그인 O, 닉네임 O)
+      // [Case 4] 바뀐 이용약관이나 안내문에 다시 답해야 함 (ADR-0011)
+      if (status == AppStatus.consentRequired) {
+        // 약관에 동의하지 않는 사람이 로그아웃하거나 계정을 삭제할 수 있게 마이페이지는 열어 둔다.
+        // 점포의 관리자는 먼저 마이페이지에서 위임하거나 점포를 삭제해야 계정을 삭제할 수 있다
+        final isAllowed = [
+          SCRoute.onboardingConsent.fullPath,
+          SCRoute.myPage.fullPath,
+          SCRoute.storeEdit.fullPath,
+        ].any(state.matchedLocation.startsWith);
+        return isAllowed ? null : SCRoute.onboardingConsent.fullPath;
+      }
+
+      // [Case 5] 인증 완료 (로그인 O, 닉네임 O)
       if (status == AppStatus.authenticated) {
         // 로그인/스플래시/온보딩 화면에 있었다면 홈으로 이동
         if (isSplash || isLoggingIn || isOnboarding) {

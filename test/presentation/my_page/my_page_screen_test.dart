@@ -19,12 +19,13 @@ import 'package:studio_chance/presentation/providers/consent_controller.dart';
 import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
 
 import '../../helpers/fake_entities.dart';
+import '../../helpers/url_launcher_stub.dart';
 import 'my_page_test_harness.dart';
 
 void main() {
   setUpAll(() {
     registerFallbackValue(UserRole.staff);
-    registerFallbackValue(ConsentType.screenshot);
+    registerFallbackValue(<ConsentType, bool>{});
   });
 
   testWidgets('점포 행을 탭하면 그 점포의 상세 화면을 연다', (tester) async {
@@ -409,17 +410,16 @@ void main() {
       await tester.tap(find.text('홈'));
       await tester.pumpAndSettle();
       when(
-        () => harness.consentUseCase.saveConsent(
+        () => harness.consentUseCase.saveConsents(
           uid: any(named: 'uid'),
-          type: any(named: 'type'),
-          isAgreed: any(named: 'isAgreed'),
+          agreements: any(named: 'agreements'),
         ),
       ).thenAnswer((_) async => left(Exception('네트워크 오류')));
 
       // 예약 모달이 저장하고 실패도 스스로 알린다
       final isSaved = await container
           .read(consentControllerProvider.notifier)
-          .save(ConsentType.screenshot, isAgreed: true);
+          .save({ConsentType.screenshot: true});
       await tester.pumpAndSettle();
 
       expect(isSaved, isFalse);
@@ -438,21 +438,6 @@ void main() {
   });
 
   group('하단 메뉴', () {
-    const urlLauncher = MethodChannel('plugins.flutter.io/url_launcher');
-
-    /// 메일 앱이 열리는지([opens])를 정하고, 열려고 한 주소를 모은다
-    List<String> mockUrlLauncher(WidgetTester tester, {required bool opens}) {
-      final launched = <String>[];
-      final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(urlLauncher, (call) async {
-        if (call.method != 'launch') return null;
-        launched.add((call.arguments as Map)['url'] as String);
-        return opens;
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(urlLauncher, null));
-      return launched;
-    }
-
     Future<void> tapRow(WidgetTester tester, String title) async {
       await tester.pumpWidget(MyPageHarness(user: fakeUser).build());
       await tester.pumpAndSettle();
@@ -461,7 +446,7 @@ void main() {
     }
 
     testWidgets('문의하기는 지원 주소로 메일 앱을 연다', (tester) async {
-      final launched = mockUrlLauncher(tester, opens: true);
+      final launched = stubUrlLauncher(tester);
 
       await tapRow(tester, '문의하기');
       await tester.pumpAndSettle();
@@ -471,7 +456,7 @@ void main() {
     });
 
     testWidgets('메일 앱을 열 수 없으면 알리고 주소를 복사할 수 있다', (tester) async {
-      mockUrlLauncher(tester, opens: false);
+      stubUrlLauncher(tester, opens: false);
       String? copied;
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -491,6 +476,30 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(copied, supportEmail);
+    });
+
+    for (final (title, url) in [
+      ('개인정보 처리방침', privacyPolicyUrl),
+      ('이용약관', termsUrl),
+    ]) {
+      testWidgets('$title을 앱 안에서 연다', (tester) async {
+        final launched = stubUrlLauncher(tester);
+
+        await tapRow(tester, title);
+        await tester.pumpAndSettle();
+
+        expect(launched, [url]);
+      });
+    }
+
+    testWidgets('문서를 열 수 없으면 알리고 주소를 보여준다', (tester) async {
+      stubUrlLauncher(tester, opens: false);
+
+      await tapRow(tester, '이용약관');
+      await tester.pumpAndSettle();
+
+      expect(find.text('페이지를 열 수 없습니다'), findsOneWidget);
+      expect(find.textContaining(termsUrl), findsOneWidget);
     });
 
     testWidgets('리뷰 및 별점 주기는 출시 전이라 준비 중이라고 알린다', (tester) async {

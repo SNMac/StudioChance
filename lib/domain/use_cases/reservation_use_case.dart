@@ -41,7 +41,7 @@ abstract interface class ReservationUseCase {
   ///
   /// 따라서 호출부는 인증 상태가 확정된 이후에만 구독을 시작해야 한다.
   /// (`home_reservations_provider.dart`의 `homeReservations`는
-  /// `currentUserProvider.future`를 먼저 await한 뒤 구독을 시작하여
+  /// 사용자 정보(`watchLatestUser`)를 먼저 await한 뒤 구독을 시작하여
   /// 이 경쟁 조건을 회피한다.)
   ///
   /// 에러는 스트림 에러로 전파된다.

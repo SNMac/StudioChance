@@ -20,11 +20,10 @@ abstract interface class UserRepository {
     String? nickname,
   });
 
-  /// 동의를 저장하거나([isAgreed]가 true) 철회한다. 오프라인이면 실패한다 (ADR-0010)
-  Future<Either<Exception, void>> saveConsent({
+  /// 값이 true인 동의는 저장하고 false인 동의는 철회한다. 오프라인이면 실패한다 (ADR-0010)
+  Future<Either<Exception, void>> saveConsents({
     required String uid,
-    required ConsentType type,
-    required bool isAgreed,
+    required Map<ConsentType, bool> agreements,
   });
 
   /// 사용 데이터를 모으는 이 기기의 앱 설치 ID를 계정에 남긴다. 동의를 철회하거나 계정을
@@ -54,8 +53,9 @@ abstract interface class UserRepository {
   });
 
   /// 계정 삭제: 사용자 문서에 [nickname]만 남기고 나머지 정보와 기기 등록을 지운다 (ADR-0005)
+  /// - 닉네임을 정하지 않은 사용자면 null이다. 소셜 계정 이름을 대신 넘기지 않는다
   Future<Either<Exception, void>> markAccountDeleted(
     String uid, {
-    required String nickname,
+    required String? nickname,
   });
 }

@@ -108,15 +108,14 @@ void main() {
     final newUser = fakeUser.copyWith(nickname: null);
     await startApp(user: () async => newUser, wasCollecting: false);
     when(
-      () => userRepository.saveConsent(
+      () => userRepository.saveConsents(
         uid: newUser.id,
-        type: type,
-        isAgreed: true,
+        agreements: {type: true},
       ),
     ).thenAnswer((_) async => right(null));
     await container
         .read(consentUseCaseProvider)
-        .saveConsent(uid: newUser.id, type: type, isAgreed: true);
+        .saveConsents(uid: newUser.id, agreements: {type: true});
     expect(analytics.isCollecting, isTrue);
 
     await changeUser(() async => null);

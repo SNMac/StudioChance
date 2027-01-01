@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,8 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:studio_chance/common/utils/exception_utils.dart';
 import 'package:studio_chance/constants/app_constants.dart';
-import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
-import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
+import 'package:studio_chance/presentation/commons/open_link.dart';
 import 'package:studio_chance/presentation/providers/app_info_provider.dart';
 
 /// 문의 메일을 쓰도록 메일 앱을 연다. 열 수 없으면 알리고 주소를 복사하게 한다
@@ -34,16 +32,9 @@ Future<void> openSupportEmail(
   if (isOpened || !context.mounted) return;
 
   // 메일 앱이 없거나 계정을 설정하지 않은 기기
-  await showCustomAlertDialog(
-    context: context,
-    title: '메일 앱을 열 수 없습니다',
-    content: '아래 주소로 문의해 주세요.\n$supportEmail',
-    cancelText: '닫기',
-    confirmText: '주소 복사',
-    onConfirmAfterPop: () {
-      Clipboard.setData(const ClipboardData(text: supportEmail));
-      showAppToast(context, '복사했습니다');
-    },
+  await showLinkFailureDialog(
+    context,
+    Uri(scheme: 'mailto', path: supportEmail),
   );
 }
 

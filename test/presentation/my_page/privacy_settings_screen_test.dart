@@ -18,7 +18,7 @@ void main() {
     ConsentType.usageData: '사용 데이터 수집',
   };
 
-  setUpAll(() => registerFallbackValue(ConsentType.screenshot));
+  setUpAll(() => registerFallbackValue(<ConsentType, bool>{}));
 
   User userAgreedTo(Set<ConsentType> types) => fakeUser.copyWith(
     agreedNoticeVersions: {for (final type in types) type: type.noticeVersion},
@@ -50,7 +50,7 @@ void main() {
     expect(isOn(tester, ConsentType.usageData), isFalse);
   });
 
-  for (final type in ConsentType.values) {
+  for (final type in titles.keys) {
     for (final isAgreed in [true, false]) {
       testWidgets('${titles[type]}: ${isAgreed ? '켜면 동의' : '끄면 철회'}를 저장한다', (
         tester,
@@ -60,10 +60,9 @@ void main() {
           userAgreedTo(isAgreed ? {} : {type}),
         );
         when(
-          () => harness.consentUseCase.saveConsent(
+          () => harness.consentUseCase.saveConsents(
             uid: fakeUser.id,
-            type: type,
-            isAgreed: isAgreed,
+            agreements: {type: isAgreed},
           ),
         ).thenAnswer((_) async {
           harness.user = userAgreedTo(isAgreed ? {type} : {});
@@ -75,24 +74,37 @@ void main() {
 
         expect(isOn(tester, type), isAgreed);
         verify(
-          () => harness.consentUseCase.saveConsent(
+          () => harness.consentUseCase.saveConsents(
             uid: fakeUser.id,
-            type: type,
-            isAgreed: isAgreed,
+            agreements: {type: isAgreed},
           ),
         ).called(1);
       });
     }
   }
 
+  testWidgets('동의마다 자세한 안내를 연다', (tester) async {
+    await openSettings(tester, userAgreedTo({}));
+
+    for (final (index, title) in ['보내는 항목', '수집하는 항목'].indexed) {
+      await tester.tap(find.text('자세히 보기').at(index));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+    }
+
+    expect(isOn(tester, ConsentType.screenshot), isFalse);
+    expect(isOn(tester, ConsentType.usageData), isFalse);
+  });
+
   testWidgets('이 화면에서 바꾼 뒤에도 다른 기기에서 바꾼 동의를 보여준다', (tester) async {
     const type = ConsentType.usageData;
     final harness = await openSettings(tester, userAgreedTo({}));
     when(
-      () => harness.consentUseCase.saveConsent(
+      () => harness.consentUseCase.saveConsents(
         uid: any(named: 'uid'),
-        type: any(named: 'type'),
-        isAgreed: any(named: 'isAgreed'),
+        agreements: any(named: 'agreements'),
       ),
     ).thenAnswer((_) async {
       harness.user = userAgreedTo({type});
@@ -118,10 +130,9 @@ void main() {
     );
     final error = UserNetworkException(message: '오프라인');
     when(
-      () => harness.consentUseCase.saveConsent(
+      () => harness.consentUseCase.saveConsents(
         uid: any(named: 'uid'),
-        type: any(named: 'type'),
-        isAgreed: any(named: 'isAgreed'),
+        agreements: any(named: 'agreements'),
       ),
     ).thenAnswer((_) async => left(error));
 

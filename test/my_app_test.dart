@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:studio_chance/my_app.dart';
+import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/consent_sync_controller.dart';
 import 'package:studio_chance/presentation/providers/notification_controller.dart';
 import 'package:studio_chance/presentation/providers/usage_data_collection_controller.dart';
@@ -35,6 +36,7 @@ void main() {
       ProviderScope(
         overrides: [
           goRouterProvider.overrideWithValue(router),
+          currentUserProvider.overrideWith((ref) async => null),
           notificationControllerProvider.overrideWith(
             _NoopNotificationController.new,
           ),

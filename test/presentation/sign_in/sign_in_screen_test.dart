@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -16,22 +15,14 @@ import 'package:studio_chance/presentation/providers/app_info_provider.dart';
 import 'package:studio_chance/presentation/sign_in/screens/sign_in_screen.dart';
 
 import '../../helpers/mocks.dart';
+import '../../helpers/url_launcher_stub.dart';
 
 /// 로그인하지 못한 사용자는 마이페이지의 '문의하기'를 쓸 수 없고, 로그인 실패는
 /// Crashlytics에도 남지 않는다. 안내 창에서 바로 문의할 수 있어야 한다.
 void main() {
   /// Google 로그인이 [error]로 실패한 화면을 만들고, 열려고 한 메일 주소를 돌려준다
   Future<List<String>> failSignIn(WidgetTester tester, Exception error) async {
-    final launched = <String>[];
-    const urlLauncher = MethodChannel('plugins.flutter.io/url_launcher');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(urlLauncher, (call) async {
-      if (call.method != 'launch') return null;
-      launched.add((call.arguments as Map)['url'] as String);
-      return true;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(urlLauncher, null));
-
+    final launched = stubUrlLauncher(tester);
     final authUseCase = MockAuthUseCase();
     when(() => authUseCase.signInWithGoogle())
         .thenAnswer((_) async => left(error));
@@ -132,5 +123,17 @@ void main() {
 
     expect(find.text(error.title), findsNothing);
     expect(find.text('문의하기'), findsNothing);
+  });
+
+  testWidgets('로그인하기 전에 개인정보 처리방침과 이용약관을 열어 볼 수 있다', (tester) async {
+    final opened = stubUrlLauncher(tester);
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: SignInScreen())),
+    );
+
+    await tester.tap(find.text('개인정보 처리방침'));
+    await tester.tap(find.text('이용약관'));
+
+    expect(opened, [privacyPolicyUrl, termsUrl]);
   });
 }

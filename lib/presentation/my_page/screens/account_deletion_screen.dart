@@ -22,7 +22,7 @@ const _accountDeletionWarnings = [
   '관리자로 혼자 사용하던 점포와 삭제 예정 점포는 예약과 함께 바로 삭제됩니다.',
   '관리자가 아닌 나머지 점포에서는 모두 나가집니다.',
   '승인 대기 중인 가입 신청은 취소됩니다.',
-  '작성한 예약이 남아 있는 동안에는 닉네임이 다른 멤버에게 보입니다.',
+  '작성한 예약이 남아 있는 동안에는 누가 예약을 받았는지 알 수 있도록 닉네임과 삭제한 시각이 남습니다.',
   '삭제한 계정은 되돌릴 수 없습니다.',
 ];
 
@@ -65,7 +65,7 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
 
     // roleIn·storeInfoOf를 쓰므로 사용자 전체를 본다. 점포 몇 개짜리 안내 화면이라
     // 다시 그리는 비용이 작다
-    final user = ref.watch(currentUserProvider).asData?.value;
+    final user = ref.watch(currentUserProvider).value;
     final isDeletingAccount = ref.watch(
       accountDeletionControllerProvider.select((s) => s.isLoading),
     );

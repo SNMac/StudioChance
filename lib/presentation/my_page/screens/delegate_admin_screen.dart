@@ -40,7 +40,7 @@ class _DelegateAdminScreenState extends ConsumerState<DelegateAdminScreen> {
   @override
   Widget build(BuildContext context) {
     final myUid = ref.watch(
-      currentUserProvider.select((user) => user.asData?.value?.id),
+      currentUserProvider.select((user) => user.value?.id),
     );
     final store = ref.watch(storeDetailProvider(widget.storeId)).asData?.value;
     final isWorking = ref.watch(

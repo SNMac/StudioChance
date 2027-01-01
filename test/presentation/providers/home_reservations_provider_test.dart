@@ -7,6 +7,7 @@ import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/user_store_info.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/domain/use_cases/reservation_use_case_provider.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/home_reservations_provider.dart';
@@ -28,6 +29,7 @@ class _FixedStoreFilter extends HomeStoreFilterController {
 
 void main() {
   late MockReservationUseCase mockUseCase;
+  Exception? userError;
   final month = DateTime(2026, 5, 1);
 
   setUpAll(() {
@@ -36,6 +38,7 @@ void main() {
 
   setUp(() {
     mockUseCase = MockReservationUseCase();
+    userError = null;
   });
 
   ProviderContainer createContainer({
@@ -45,7 +48,10 @@ void main() {
   }) {
     return ProviderContainer(
       overrides: [
-        currentUserProvider.overrideWith((ref) async => user),
+        currentUserProvider.overrideWith((ref) async {
+          if (userError case final error?) throw error;
+          return user;
+        }),
         reservationUseCaseProvider.overrideWith((ref) => useCase),
         if (selectedStoreIds != null)
           homeStoreFilterControllerProvider.overrideWith(
@@ -274,5 +280,38 @@ void main() {
     final recovered = container.read(homeReservationsProvider(month)).value;
     expect(recovered?.failedStoreIds, isEmpty);
     expect(recovered?.reservations, [fakeReservation]);
+  });
+
+  test('사용자 정보를 다시 읽지 못해도 예약의 변경을 계속 받는다', () async {
+    // 구독할 때마다 새 스트림을 준다. 다시 구독하면 마지막 것만 살아 있다
+    final streams = <StreamController<List<Reservation>>>[];
+    when(
+      () => mockUseCase.watchReservationsByDateRange(
+        storeId: any(named: 'storeId'),
+        start: any(named: 'start'),
+        end: any(named: 'end'),
+      ),
+    ).thenAnswer((_) {
+      final controller = StreamController<List<Reservation>>()..add([]);
+      addTearDown(controller.close);
+      streams.add(controller);
+      return controller.stream;
+    });
+    final container = createContainer(useCase: mockUseCase, user: fakeUser);
+    addTearDown(container.dispose);
+    await readFuture(container);
+
+    userError = UserNetworkException(message: '오프라인');
+    container.invalidate(currentUserProvider);
+    await pumpEventQueue();
+    expect(container.read(currentUserProvider).hasError, isTrue);
+    expect(streams.last.hasListener, isTrue);
+    streams.last.add([fakeReservation]);
+    await pumpEventQueue();
+
+    expect(
+      container.read(homeReservationsProvider(month)).value?.reservations,
+      [fakeReservation],
+    );
   });
 }

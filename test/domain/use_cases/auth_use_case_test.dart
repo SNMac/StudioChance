@@ -540,29 +540,15 @@ void main() {
       verifyNever(() => mockAuthRepo.delete());
     });
 
-    test('닉네임이 없으면 소셜 계정 이름을 남긴다', () async {
+    // 가입을 마치지 않은 사용자다. 작성한 예약이 없어 이름을 남길 이유가 없다 (ADR-0005)
+    test('닉네임이 없으면 소셜 계정 이름을 남기지 않는다', () async {
       when(() => mockUserRepo.getCurrentUser())
           .thenAnswer((_) async => right(fakeUser.copyWith(nickname: null)));
 
       await useCase.delete();
 
-      verify(
-        () => mockUserRepo.markAccountDeleted('user-123', nickname: '테스트 유저'),
-      ).called(1);
-    });
-
-    test('남기는 소셜 계정 이름은 닉네임 최대 길이까지만이다', () async {
-      when(() => mockUserRepo.getCurrentUser()).thenAnswer(
-        (_) async =>
-            right(fakeUser.copyWith(nickname: null, name: ' 가나다라마바사아자차카타 ')),
-      );
-
-      await useCase.delete();
-
-      verify(
-        () =>
-            mockUserRepo.markAccountDeleted('user-123', nickname: '가나다라마바사아자차'),
-      ).called(1);
+      verify(() => mockUserRepo.markAccountDeleted('user-123', nickname: null))
+          .called(1);
     });
 
     test('현재 유저가 null이면 AuthUserNotFoundException을 반환한다', () async {

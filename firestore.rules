@@ -67,13 +67,14 @@ service cloud.firestore {
         function isValidAccount(data) {
           return data.keys().hasOnly(
                   ['email', 'name', 'authProviders', 'signUpProvider',
-                   'createdAt', 'updatedAt', 'lastLoginAt', 'screenshotConsent',
-                   'usageDataConsent', 'analyticsInstanceIds'])
+                   'createdAt', 'updatedAt', 'lastLoginAt', 'termsConsent',
+                   'screenshotConsent', 'usageDataConsent', 'analyticsInstanceIds'])
               && isText(data.email, 1000)
               && isText(data.name, 1000)
               && data.authProviders is list
               && data.authProviders.size() <= 20
               && (!('signUpProvider' in data) || isText(data.signUpProvider, 100))
+              && isValidConsent(data, 'termsConsent')
               && isValidConsent(data, 'screenshotConsent')
               && isValidConsent(data, 'usageDataConsent')
               && isValidInstanceIds(data);
@@ -343,6 +344,7 @@ service cloud.firestore {
       //
       // 읽기: 해당 점포의 멤버(ADMIN, STAFF, VIEWER)만 허용
       // 쓰기: ADMIN 또는 STAFF만 허용 (VIEWER는 읽기 전용). 삭제 예정 점포에서는 막는다 (ADR-0007)
+      // 작성자: 등록할 때는 본인이어야 하고, 고칠 때는 바꿀 수 없다. 예약 상세에 작성자가 보인다
       //
       // NOTE: get()으로 상위 stores 문서를 읽으므로 읽기 1회 추가 과금
       // (같은 요청 안의 같은 문서 get()은 한 번만 과금된다)
@@ -369,8 +371,16 @@ service cloud.firestore {
               && memberRole() in ['ADMIN', 'STAFF'];
         }
 
-        allow read:  if isStoreMember();
-        allow write: if isStaffOrAbove() && storeData().get('deletedAt', null) == null;
+        function canWrite() {
+          return isStaffOrAbove() && storeData().get('deletedAt', null) == null;
+        }
+
+        allow read:   if isStoreMember();
+        allow create: if canWrite()
+            && request.resource.data.writerId == request.auth.uid;
+        allow update: if canWrite()
+            && request.resource.data.writerId == resource.data.writerId;
+        allow delete: if canWrite();
       }
     }
 

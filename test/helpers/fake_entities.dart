@@ -6,6 +6,7 @@ import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/domain/entities/store_summary.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/domain/entities/user_store_info.dart';
+import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/payment_method.dart';
 import 'package:studio_chance/common/enums/reservation_platform.dart';
 import 'package:studio_chance/common/enums/reservation_status.dart';
@@ -34,6 +35,7 @@ final fakeUser = User(
       memo: '기존 메모',
     ),
   ],
+  agreedNoticeVersions: {ConsentType.terms: ConsentType.terms.noticeVersion},
 );
 
 final fakeStore = Store(

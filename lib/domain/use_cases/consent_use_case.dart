@@ -6,12 +6,11 @@ import 'package:studio_chance/domain/repository_interfaces/analytics_repository.
 import 'package:studio_chance/domain/repository_interfaces/user_repository.dart';
 
 abstract interface class ConsentUseCase {
-  /// 동의를 저장하거나([isAgreed]가 true) 철회한다. 오프라인이면 실패한다 (ADR-0010)
+  /// 값이 true인 동의는 저장하고 false인 동의는 철회한다. 오프라인이면 실패한다 (ADR-0010)
   /// - 사용 데이터 수집 동의는 저장한 뒤 이 기기의 수집에 바로 적용한다
-  Future<Either<Exception, void>> saveConsent({
+  Future<Either<Exception, void>> saveConsents({
     required String uid,
-    required ConsentType type,
-    required bool isAgreed,
+    required Map<ConsentType, bool> agreements,
   });
 
   /// 이 기기의 사용 데이터 수집을 켠다. 동의한 계정([uid])에만 쓴다
@@ -51,21 +50,20 @@ class ConsentUseCaseImpl implements ConsentUseCase {
   });
 
   @override
-  Future<Either<Exception, void>> saveConsent({
+  Future<Either<Exception, void>> saveConsents({
     required String uid,
-    required ConsentType type,
-    required bool isAgreed,
+    required Map<ConsentType, bool> agreements,
   }) {
     return TaskEither(
-      () =>
-          _userRepository.saveConsent(uid: uid, type: type, isAgreed: isAgreed),
+      () => _userRepository.saveConsents(uid: uid, agreements: agreements),
     ).flatMap((_) {
-      if (type != ConsentType.usageData) return TaskEither.right(null);
+      final isUsageDataAgreed = agreements[ConsentType.usageData];
+      if (isUsageDataAgreed == null) return TaskEither.right(null);
 
       // 동의는 이미 저장했으므로 수집을 바꾸지 못해도 실패로 알리지 않는다.
       // 다음에 사용자 정보를 읽을 때 저장된 동의에 맞춰 다시 적용한다
       return TaskEither(
-        () => isAgreed
+        () => isUsageDataAgreed
             ? startUsageDataCollection(uid)
             : stopUsageDataCollection(),
       ).orElse((_) => TaskEither.right(null));

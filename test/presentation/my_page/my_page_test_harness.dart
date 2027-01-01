@@ -46,6 +46,9 @@ class MyPageHarness {
   /// 다음에 currentUserProvider를 다시 읽을 때 돌려줄 사용자 (위임·나가기 뒤 상태)
   set user(User user) => _user = user;
 
+  /// 정하면 currentUserProvider를 다시 읽을 때 이 오류로 실패한다
+  Exception? userError;
+
   late final router = GoRouter(
     initialLocation: _initialLocation,
     routes: [
@@ -72,7 +75,10 @@ class MyPageHarness {
     return ProviderScope(
       overrides: [
         ...overrides,
-        currentUserProvider.overrideWith((ref) async => _user),
+        currentUserProvider.overrideWith((ref) async {
+          if (userError case final error?) throw error;
+          return _user;
+        }),
         storeUseCaseProvider.overrideWith((ref) => storeUseCase),
         userUseCaseProvider.overrideWith((ref) => userUseCase),
         authUseCaseProvider.overrideWith((ref) => authUseCase),

@@ -116,9 +116,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with TabLeaveMixin {
     );
     final calendarHeight = monthlyCalendarHeightForMonth(displayedMonth);
     final storeInfos = ref.watch(
-      currentUserProvider.select(
-        (u) => u.asData?.value?.memberStoreInfos ?? [],
-      ),
+      currentUserProvider.select((u) => u.value?.memberStoreInfos ?? []),
     );
     final selectedStartDate = ref.watch(
       homeCalendarControllerProvider.select((s) => s.selectedStartDate),

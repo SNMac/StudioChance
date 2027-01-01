@@ -91,9 +91,7 @@ class _StoreFilterModalState extends ConsumerState<StoreFilterModal>
   @override
   Widget build(BuildContext context) {
     final storeInfos = ref.watch(
-      currentUserProvider.select(
-        (u) => u.asData?.value?.memberStoreInfos ?? [],
-      ),
+      currentUserProvider.select((u) => u.value?.memberStoreInfos ?? []),
     );
     final selectedIds = ref.watch(widget.selectedIds);
     final isAllSelected = selectedIds.length == storeInfos.length;

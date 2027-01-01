@@ -135,7 +135,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 작업을 시작하기 전에 해당 문서를 읽는다.
 - 예약의 저장 위치·점포 이동·점포 색상: `docs/reservation.md`
 - 마이페이지·점포 상세·하단 탭바: `docs/my-page.md`
-- 여러 줄 문구의 줄바꿈, 고정 폭 숫자, 토스트, 바텀시트, 화면을 열기 전 데이터 로딩: `docs/ui-patterns.md`
+- 여러 줄 문구의 줄바꿈, 고정 폭 숫자, 토스트, 바텀시트, 화면을 열기 전 데이터 로딩, 불러오지 못했을 때의 안내: `docs/ui-patterns.md`
 
 ## 중요 사항
 - 정식 출시 전이라 prod에 실데이터가 없다 — Firestore 스키마 변경 시 기존 데이터 마이그레이션은 고려하지 않아도 됨
@@ -184,7 +184,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 ## Firestore 에뮬레이터 테스트
 
 - Rules: `functions/src/rules/*.test.ts` + `@firebase/rules-unit-testing`.
-- Functions 쿼리: `functions/src/queries/*.test.ts` + Admin SDK. 실제 Firestore와 결과가 갈릴 수 있는 쿼리와 `recursiveDelete` 동작을 검증한다
+- Functions 쿼리: `functions/src/queries/*.test.ts` + Admin SDK. 실제 Firestore와 결과가 갈릴 수 있는 쿼리와 `recursiveDelete` 동작, Auth 계정 삭제를 검증한다
   - 대상 파일 옆이 아니라 `queries/`에 둔다. `test:unit`이 `invite/` 등의 테스트를 에뮬레이터 없이 통째로 돌리기 때문이다
 - 실행: `cd functions && npm run test:emulator` (에뮬레이터 필요) / `npm run test:unit` (불필요) / `npm test` (둘 다).
   - 에뮬레이터는 JDK 25 이상이 필요하다 (firebase-tools 16)
@@ -211,6 +211,8 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
   - `inviteLookupAttempts.expiresAt`: 시도 창이 끝나는 시각(`expiresAtOf`)
 - **`cascadeStoreDelete`** (`functions/src/stores/`): 점포 문서가 지워지면(TTL·영구 삭제·계정 삭제) `recursiveDelete`로 예약 등 서브컬렉션을 지우고, 멤버·승인 대기자의 점포 항목(`users/{uid}/storeInfos/{storeId}`)을 지운다. TTL은 서브컬렉션을 지우지 않고, 점포 삭제는 점포 항목을 남긴다
 - **`purgeDeletedUsers`** (`functions/src/users/`): 매주 월요일 04:30 KST. 삭제한 지 7일(`PURGE_GRACE_DAYS`)이 지났고 작성한 예약이 하나도 남지 않은 삭제된 계정의 문서와 남은 기기 등록을 지운다 (ADR-0005)
+  - 만든 지 30일이 지나도록 닉네임을 정하지 않은 계정도 로그인 정보(Auth)까지 지운다 (ADR-0011). 계정을 삭제한 뒤에 남은 로그인 정보나 다시 만들어진 문서도 지운다 (ADR-0005)
+- 메일로 받은 계정 삭제 요청은 `npm run delete-account`(`functions/src/scripts/delete_account.ts`)로 처리한다. 점포 정리 규칙은 앱의 `AuthUseCase.delete`와 같아야 하므로 한쪽을 바꾸면 다른 쪽도 바꾼다. 본인 확인을 포함한 절차: `docs/operations.md`
 - 지워지기 전까지 기한이 지난 점포가 남아 있으므로 `currentUserProvider`가 서버 시각으로 판정해 그 점포를 점포 목록에서 뺀다 (`User.withoutExpiredStores`). `getStore`는 삭제 예정 점포도 돌려주니 쓰는 쪽이 `Store.isScheduledForDeletion`을 본다
 - dev 동작 확인 절차: `docs/operations.md`
 

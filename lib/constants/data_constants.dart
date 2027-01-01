@@ -5,7 +5,6 @@ const int maxMemoCharCount = 500;
 const int maxStoreNameCharCount = 15;
 
 /// 닉네임 최대 글자 수
-/// - 계정 삭제 때 닉네임 대신 남기는 소셜 계정 이름도 이 길이로 자른다
 const int maxNicknameCharCount = 10;
 
 /// 입금 안내문과 확정 안내문에 점포가 직접 써넣는 내용의 최대 글자 수 (안내문마다)

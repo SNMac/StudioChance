@@ -17,6 +17,9 @@ export const ROLE_DISPLAY_NAMES: Record<Role, string> = {
   VIEWER: '뷰어',
 };
 
+/** 모든 역할. 계약 테스트가 검사하는 [ROLE_DISPLAY_NAMES]에서 만들어 따로 어긋나지 않는다 */
+export const ROLES = Object.keys(ROLE_DISPLAY_NAMES) as Role[];
+
 export function isAdmin(info: MemberInfo | undefined): boolean {
   return info?.role === 'ADMIN';
 }

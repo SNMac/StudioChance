@@ -50,18 +50,18 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   @override
   Widget build(BuildContext context) {
     final nickname = ref.watch(
-      currentUserProvider.select((user) => user.asData?.value?.nickname),
+      currentUserProvider.select((user) => user.value?.nickname),
     );
     final signUpProvider = ref.watch(
-      currentUserProvider.select((user) => user.asData?.value?.signUpProvider),
+      currentUserProvider.select((user) => user.value?.signUpProvider),
     );
     final linkedProviders = ref.watch(linkedProvidersProvider);
     final canUnlink = linkedProviders.length > 1;
     final unlinkCaption = linkedProviders.contains(signUpProvider)
-        ? '가입할 때 쓴 계정은 해제할 수 없습니다.'
+        ? '가입할 때 사용한 계정은 해제할 수 없습니다'
         : canUnlink
         ? null
-        : '하나만 연결되어 있으면 해제할 수 없습니다.';
+        : '하나만 연결되어 있으면 해제할 수 없습니다';
     final isChangingProvider = ref.watch(
       socialAccountControllerProvider.select((s) => s.isLoading),
     );

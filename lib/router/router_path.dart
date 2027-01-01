@@ -47,7 +47,9 @@ enum SCRoute {
   storePaymentInfo,
   paymentInstruction,
   storeGuide,
-  confirmationNotice;
+  confirmationNotice,
+  usageDataNotice,
+  screenshotNotice;
 
   /// [정의용] GoRoute path (상대 경로)
   String get path {
@@ -116,6 +118,10 @@ enum SCRoute {
         return 'guide';
       case SCRoute.confirmationNotice:
         return 'confirmation-notice';
+      case SCRoute.usageDataNotice:
+        return 'usage-data-notice';
+      case SCRoute.screenshotNotice:
+        return 'screenshot-notice';
     }
   }
 

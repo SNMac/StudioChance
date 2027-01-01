@@ -31,7 +31,7 @@ import 'package:studio_chance/presentation/commons/extensions/time_formatter.dar
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar.dart';
 import 'package:studio_chance/presentation/home/widgets/reservation_overlap_dialog.dart';
-import 'package:studio_chance/presentation/home/widgets/screenshot_consent_dialog.dart';
+import 'package:studio_chance/presentation/home/widgets/screenshot_consent.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/holiday_price_note.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/price_breakdown_sheet.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_status_icon.dart';
@@ -199,9 +199,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     final storeId = _saved.storeSummary.id;
     return ref.watch(
       currentUserProvider.select(
-        (u) =>
-            u.asData?.value?.storeInfoOf(storeId)?.canWriteReservations ??
-            false,
+        (u) => u.value?.storeInfoOf(storeId)?.canWriteReservations ?? false,
       ),
     );
   }
@@ -211,7 +209,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     final storeId = _saved.storeSummary.id;
     return ref.watch(
       currentUserProvider.select(
-        (u) => u.asData?.value?.storeInfoOf(storeId)?.deletionDeadline,
+        (u) => u.value?.storeInfoOf(storeId)?.deletionDeadline,
       ),
     );
   }
@@ -1230,6 +1228,8 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
             color: context.label,
           ),
         ),
+        // 다른 점포로 옮기면 옮긴 사람으로 바뀌므로 마지막 저장값을 보여준다
+        TitleTextLabel(title: '작성자', content: _saved.writer.user.displayName),
       ],
     );
   }
@@ -1674,7 +1674,7 @@ const double _kModalMaxSize = 1.0;
 /// [onSaved]는 편집 완료 탭 시 수정된 [Reservation]을 전달받는 콜백.
 ///
 /// 두 개의 snap 위치:
-/// - 소(초기): 메모 섹션이 보이는 높이 + 하루종일 row peek
+/// - 소(초기): 예약자 정보와 메모 앞부분까지 보이는 높이
 /// - 대: 전체 높이 (편집 모드 진입 시 자동 확장)
 Future<void> showReservationDetailModal(
   BuildContext context,

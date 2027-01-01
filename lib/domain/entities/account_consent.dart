@@ -18,5 +18,5 @@ abstract class AccountConsent with _$AccountConsent {
   }) = _AccountConsent;
 
   bool hasAgreedTo(ConsentType type) =>
-      agreedNoticeVersions[type] == type.noticeVersion;
+      type.isCurrentAgreement(agreedNoticeVersions[type]);
 }

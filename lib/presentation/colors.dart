@@ -14,7 +14,7 @@ const Color accentContainerDarkColor = Color(0x2627B8FE);
 
 /// 앱 아이콘과 스플래시의 배경색.
 /// Android `colors.xml`의 `app_icon_background`, iOS `LaunchScreen.storyboard`와
-/// `AppIcon*.icon`, 로그인 화면의 `app_icon.svg`에도 같은 값이 있다
+/// `AppIcon*.icon`, 로그인 화면의 `app_icon.svg`와 웹 문서의 `public/icon.svg`에도 같은 값이 있다
 const Color appIconBackgroundColor = Color(0xFF2B3139);
 
 // ── 예약 플랫폼 ──────────────────────────────────────────────────────────────

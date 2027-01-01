@@ -43,7 +43,7 @@ final class NotificationControllerProvider
 }
 
 String _$notificationControllerHash() =>
-    r'cb887daf5e93a2c76096545bd8b8099683ece07d';
+    r'bc08e2b11ad47dede346ed4ab54b69d128618777';
 
 /// 알림 권한 요청, 기기 등록, 수신 메시지 표시·딥링크를 담당한다.
 ///
