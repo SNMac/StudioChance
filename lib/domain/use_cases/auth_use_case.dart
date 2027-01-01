@@ -2,7 +2,6 @@ import 'package:fpdart/fpdart.dart';
 import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/exceptions/auth_exceptions.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
-import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/auth_info.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/domain/entities/user_store_info.dart';
@@ -145,7 +144,7 @@ class AuthUseCaseImpl implements AuthUseCase {
             (_) => TaskEither(
               () => _userRepository.markAccountDeleted(
                 currentUser.id,
-                nickname: _nicknameKeptAfterDeletion(currentUser),
+                nickname: currentUser.nickname,
               ),
             ),
           )
@@ -240,17 +239,6 @@ class AuthUseCaseImpl implements AuthUseCase {
           ),
         );
       },
-    );
-  }
-
-  /// 계정 삭제 후 사용자 문서에 남길 닉네임 (ADR-0005)
-  /// - 닉네임이 없으면 소셜 계정 이름을 닉네임 최대 길이까지만 남긴다
-  String _nicknameKeptAfterDeletion(User user) {
-    final nickname = user.nickname;
-    if (nickname != null) return nickname;
-    // 코드 유닛이 아니라 코드 포인트로 잘라야 이모지 같은 글자가 반으로 깨지지 않는다
-    return String.fromCharCodes(
-      user.name.trim().runes.take(maxNicknameCharCount),
     );
   }
 

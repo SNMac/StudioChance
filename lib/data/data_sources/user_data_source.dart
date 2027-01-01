@@ -65,7 +65,7 @@ abstract interface class UserDataSource {
   /// 계정 삭제: 사용자 문서를 `{nickname, deletedAt}`만 남도록 덮어쓰고 본인 전용 정보·점포 항목과
   /// 모든 기기 등록을 지운다
   /// - 문서를 지우지 않는 이유: 남은 예약의 작성자와 멤버 변동 알림 문구가 닉네임을 읽는다 (ADR-0005)
-  Future<void> markAccountDeleted(String uid, {required String nickname});
+  Future<void> markAccountDeleted(String uid, {required String? nickname});
 }
 
 /// 사용 데이터를 모으는 기기들의 앱 설치 ID 목록. Functions가 이 목록에서 사라진 ID의 데이터를
@@ -340,7 +340,7 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
   @override
   Future<void> markAccountDeleted(
     String uid, {
-    required String nickname,
+    required String? nickname,
   }) async {
     try {
       final installations = await _fcmInstallations

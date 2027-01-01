@@ -53,8 +53,9 @@ abstract interface class UserRepository {
   });
 
   /// 계정 삭제: 사용자 문서에 [nickname]만 남기고 나머지 정보와 기기 등록을 지운다 (ADR-0005)
+  /// - 닉네임을 정하지 않은 사용자면 null이다. 소셜 계정 이름을 대신 넘기지 않는다
   Future<Either<Exception, void>> markAccountDeleted(
     String uid, {
-    required String nickname,
+    required String? nickname,
   });
 }

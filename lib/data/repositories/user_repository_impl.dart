@@ -215,7 +215,7 @@ class UserRepositoryImpl implements UserRepository {
   @override
   Future<Either<Exception, void>> markAccountDeleted(
     String uid, {
-    required String nickname,
+    required String? nickname,
   }) async {
     try {
       await _userDataSource.markAccountDeleted(uid, nickname: nickname);
