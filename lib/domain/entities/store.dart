@@ -1,7 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'package:studio_chance/domain/entities/invite_info.dart';
-import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 
@@ -41,9 +40,4 @@ abstract class Store with _$Store {
       if (byRole != 0) return byRole;
       return a.user.displayName.compareTo(b.user.displayName);
     });
-
-  /// spaceOptionId에 해당하는 PriceSetting 반환.
-  /// null이거나 찾지 못하면 첫 번째 공간의 PriceSetting 반환.
-  PriceSetting? priceSettingForSpace(String? spaceOptionId) =>
-      spaceOptions.spaceFor(spaceOptionId)?.priceSetting;
 }

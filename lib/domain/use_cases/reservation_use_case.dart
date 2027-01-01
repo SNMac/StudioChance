@@ -360,11 +360,11 @@ class ReservationUseCaseImpl implements ReservationUseCase {
     Reservation reservation,
     HolidayCalendar calendar,
   ) async {
-    final storeResult = await _storeRepository.getStore(
+    final spacesResult = await _storeRepository.getSpaceOptions(
       reservation.storeSummary.id,
     );
 
-    return storeResult.fold(
+    return spacesResult.fold(
       (error) {
         _logger.w(
           '가격 계산을 위한 Store 조회 실패 — storeId: ${reservation.storeSummary.id}',
@@ -372,15 +372,15 @@ class ReservationUseCaseImpl implements ReservationUseCase {
         );
         return left(error);
       },
-      (store) {
-        if (store == null) {
+      (spaces) {
+        if (spaces == null) {
           _logger.w('점포가 없어 예약에 저장된 가격을 유지한다');
           return right(reservation);
         }
 
-        final priceSetting = store.priceSettingForSpace(
-          reservation.spaceOptionId,
-        );
+        final priceSetting = spaces
+            .spaceFor(reservation.spaceOptionId)
+            ?.priceSetting;
         if (priceSetting == null) {
           _logger.w(
             '공간의 요금표가 없어 예약에 저장된 가격을 유지한다 — spaceOptionId: ${reservation.spaceOptionId}',
