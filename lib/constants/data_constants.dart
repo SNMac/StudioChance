@@ -39,8 +39,17 @@ const int emptyValue = -1;
 const int minutesPerDay = 24 * 60;
 
 /// 캘린더에서 볼 수 있는 첫 해와 마지막 해. 전체 기간 통계도 이 범위의 예약을 집계한다
-const int calendarMinYear = 2001;
-const int calendarMaxYear = 2100;
+/// - 공휴일 달력이 있는 범위와 같다. 특일 정보 API가 2004년부터 제공한다
+///   (계약 테스트 `functions/src/contract/shared_constants.test.ts`가 검사한다)
+const int calendarMinYear = 2004;
+const int calendarMaxYear = 2050;
+
+/// 캘린더에서 볼 수 있는 기간의 시작(포함)과 끝(제외)
+final DateTime calendarStart = DateTime(calendarMinYear);
+final DateTime calendarEnd = DateTime(calendarMaxYear + 1);
+
+/// 캘린더에서 볼 수 있는 마지막 날
+final DateTime calendarLastDay = DateTime(calendarMaxYear, 12, 31);
 
 /// 사용자가 속하거나 가입 신청한 점포 항목: `users/{uid}/storeInfos/{storeId}` (ADR-0009)
 /// - Functions의 `USER_STORE_INFOS_COLLECTION`·firestore.rules와 같아야 한다

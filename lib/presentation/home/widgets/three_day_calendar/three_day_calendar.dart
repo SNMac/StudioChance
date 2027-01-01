@@ -43,10 +43,10 @@ class ThreeDayCalendar extends ConsumerStatefulWidget {
 }
 
 class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
-  // 캘린더 지원 범위의 시작일 (2001.01.01 ~ 2100.12.31)
-  static final _referenceDate = DateTime(calendarMinYear);
+  // 첫 페이지의 날짜는 calendarStart다
+  static final _pageCount = calendarEnd.difference(calendarStart).inDays;
 
-  // 기준일(2001.01.01) 기준 오늘의 페이지 인덱스
+  // 오늘의 페이지 인덱스
   static final _initialPage = _todayPageIndex();
 
   static int _todayPageIndex() {
@@ -55,7 +55,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
       now.year,
       now.month,
       now.day,
-    ).difference(_referenceDate).inDays;
+    ).difference(calendarStart).inDays;
   }
 
   late final PageController _pageController;
@@ -294,7 +294,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
   }
 
   DateTime _dateForPage(int page) {
-    return _referenceDate.add(Duration(days: page));
+    return calendarStart.add(Duration(days: page));
   }
 
   /// 화면에 보이는 3일 각각의 종일 이벤트 수.
@@ -411,7 +411,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
       homeCalendarControllerProvider.select((s) => s.selectedStartDate),
       (prev, next) {
         if (prev == next) return;
-        final targetPage = next.difference(_referenceDate).inDays;
+        final targetPage = next.difference(calendarStart).inDays;
         if (!_pageController.hasClients ||
             _pageController.page?.round() == targetPage) {
           return;
@@ -602,6 +602,9 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
                         .selectDateFromSwipe(_dateForPage(index));
                   },
                   itemBuilder: (context, index) {
+                    // itemCount로 끝을 정하면 열 너비가 나누어떨어지지 않는 화면에서
+                    // 2만 페이지 가까이 쌓인 소수점 오차가 Flutter의 assert에 걸린다
+                    if (index >= _pageCount) return null;
                     final date = _dateForPage(index);
                     // Stack + Positioned(right border) → 헤더 행 아래부터만 right border 표시
                     return Stack(

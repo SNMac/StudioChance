@@ -178,8 +178,8 @@ Future<void> _showDatePickerModal({
     final picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
-      firstDate: DateTime(calendarMinYear),
-      lastDate: DateTime(calendarMaxYear, 12, 31),
+      firstDate: calendarStart,
+      lastDate: calendarLastDay,
     );
     if (context.mounted && picked != null) {
       notifier.selectDateFromPicker(picked);
@@ -214,8 +214,8 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
       child: CupertinoDatePicker(
         mode: CupertinoDatePickerMode.date,
         initialDateTime: _selectedDate,
-        minimumDate: DateTime(calendarMinYear),
-        maximumDate: DateTime(calendarMaxYear, 12, 31),
+        minimumDate: calendarStart,
+        maximumDate: calendarLastDay,
         onDateTimeChanged: (date) => _selectedDate = date,
       ),
     );

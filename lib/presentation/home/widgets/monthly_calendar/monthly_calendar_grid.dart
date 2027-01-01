@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
@@ -89,6 +90,10 @@ class MonthlyCalendarGrid extends ConsumerWidget {
               }
 
               final cellDate = DateTime(cellYear, cellMonth, day);
+              // 첫 달과 마지막 달에는 캘린더 범위 밖의 날짜도 보인다
+              final isInCalendar =
+                  !cellDate.isBefore(calendarStart) &&
+                  cellDate.isBefore(calendarEnd);
 
               // 오늘 날짜 판별 (today는 루프 밖에서 한 번만 계산)
               final bool isToday =
@@ -180,11 +185,11 @@ class MonthlyCalendarGrid extends ConsumerWidget {
                 child: CupertinoButton(
                   minimumSize: Size.zero,
                   padding: EdgeInsets.zero,
-                  onPressed: () {
-                    ref
-                        .read(homeCalendarControllerProvider.notifier)
-                        .selectDateFromMonthly(cellDate);
-                  },
+                  onPressed: isInCalendar
+                      ? () => ref
+                            .read(homeCalendarControllerProvider.notifier)
+                            .selectDateFromMonthly(cellDate)
+                      : null,
                   child: Center(
                     child: Container(
                       width: 40,

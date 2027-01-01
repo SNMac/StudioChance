@@ -21,7 +21,9 @@ import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 import 'package:studio_chance/presentation/home/screens/payment_instruction_screen.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
+import 'package:studio_chance/presentation/home/widgets/monthly_calendar/monthly_calendar.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_create_modal.dart';
+import 'package:studio_chance/presentation/home/widgets/three_day_calendar/three_day_calendar.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_reservation_actions_controller.dart';
@@ -165,6 +167,93 @@ void main() {
     final state = container.read(homeCalendarControllerProvider);
     expect(state.selectedStartDate, day);
     expect(state.isMonthlyCalendarVisible, isTrue);
+  });
+
+  group('달력이 다루는 범위의 끝에서', () {
+    // 끝에서 iOS는 튕기고 Android는 멈춘다
+    final scrollPlatforms = TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    });
+
+    Future<void> showDay(WidgetTester tester, DateTime day) async {
+      await pumpHome(tester);
+      container.read(homeCalendarControllerProvider.notifier)
+        ..selectDateFromPicker(day)
+        ..toggleMonthlyCalendar();
+      await tester.pumpAndSettle();
+    }
+
+    HomeCalendarState calendar() =>
+        container.read(homeCalendarControllerProvider);
+
+    Finder dayIn(Type type, String day) =>
+        find.descendant(of: find.byType(type), matching: find.text(day));
+
+    testWidgets('월간 캘린더가 더 넘어가지 않는다', (tester) async {
+      await showDay(tester, DateTime(2050, 12, 15));
+      await tester.fling(
+        find.byType(MonthlyCalendar),
+        const Offset(-300, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(calendar().displayedMonth, DateTime(2050, 12));
+
+      container
+          .read(homeCalendarControllerProvider.notifier)
+          .selectDateFromPicker(DateTime(2004, 1, 15));
+      await tester.pumpAndSettle();
+      await tester.fling(
+        find.byType(MonthlyCalendar),
+        const Offset(300, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(calendar().displayedMonth, DateTime(2004));
+    }, variant: scrollPlatforms);
+
+    testWidgets('3일 캘린더가 더 넘어가지 않는다', (tester) async {
+      await showDay(tester, DateTime(2050, 12, 29));
+      await tester.fling(
+        find.byType(ThreeDayCalendar),
+        const Offset(-300, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(calendar().selectedStartDate, DateTime(2050, 12, 29));
+
+      container
+          .read(homeCalendarControllerProvider.notifier)
+          .selectDateFromPicker(DateTime(2004));
+      await tester.pumpAndSettle();
+      await tester.fling(
+        find.byType(ThreeDayCalendar),
+        const Offset(300, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(calendar().selectedStartDate, DateTime(2004));
+    }, variant: scrollPlatforms);
+
+    testWidgets('마지막 날을 누르면 그날까지 보이는 사흘로 간다', (tester) async {
+      await showDay(tester, DateTime(2050, 12, 15));
+      await tester.tap(dayIn(MonthlyCalendar, '31'));
+      await tester.pumpAndSettle();
+
+      expect(calendar().selectedStartDate, DateTime(2050, 12, 29));
+      expect(dayIn(ThreeDayCalendar, '31'), findsOneWidget);
+    });
+
+    testWidgets('범위 밖의 날짜는 눌러도 움직이지 않는다', (tester) async {
+      await showDay(tester, DateTime(2050, 12, 15));
+      // 2050년 12월 달력의 마지막 칸은 2051년 1월 7일이다
+      await tester.tap(dayIn(MonthlyCalendar, '7').last);
+      await tester.pumpAndSettle();
+
+      expect(calendar().selectedStartDate, DateTime(2050, 12, 15));
+      expect(calendar().displayedMonth, DateTime(2050, 12));
+    });
   });
 
   testWidgets('예약 창을 준비하는 동안 탭을 옮기면 열지 않는다', (tester) async {
