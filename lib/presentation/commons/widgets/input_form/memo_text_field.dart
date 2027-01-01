@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
 
 class MemoTextField extends StatefulWidget {
   final String placeholder;
@@ -99,10 +100,11 @@ class _MemoTextFieldState extends State<MemoTextField> {
             bottom: 12,
             right: horizontalPadding,
             child: Text(
-              '${widget.controller.text.length}/${widget.maxLength}',
-              style: textTheme.labelLarge?.copyWith(
-                color: context.secondaryLabel,
-              ),
+              // 입력 제한(LengthLimitingTextInputFormatter)과 같이 글자 단위로 센다
+              '${widget.controller.text.characters.length}/${widget.maxLength}',
+              style: textTheme.labelLarge
+                  ?.copyWith(color: context.secondaryLabel)
+                  .tabularFigures,
             ),
           ),
       ],
