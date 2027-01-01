@@ -39,7 +39,7 @@ abstract interface class AuthUseCase {
   ///   화면을 연 뒤에 멤버가 늘었을 수 있어 [findStoresBlockingDeletion]과 별개로 다시 확인한다
   /// - 재인증하고, Apple이 연동되어 있으면 Apple 토큰을 revoke한다
   /// - 멤버인 점포는 모두 나가고, 승인 대기 중인 신청은 모두 취소한다
-  /// - 혼자 쓰는 관리자 점포는 Soft Delete한다
+  /// - 혼자 쓰는 관리자 점포와 관리자로 있는 삭제 예정 점포는 영구 삭제한다
   /// - 사용자 문서에는 닉네임만 남기고, 마지막으로 Auth 계정을 지운다
   /// - 중간에 실패하면 실패한 단계에 따라 남는 상태가 다르다 (되돌리지 않는다)
   ///   - 재인증·Apple revoke 전: 아무것도 바뀌지 않는다
@@ -47,6 +47,8 @@ abstract interface class AuthUseCase {
   ///     일부 점포만 정리되었을 수 있고, Apple 토큰은 이미 revoke되었다
   ///     (다음 Apple 로그인에서 동의 화면이 다시 뜰 뿐 같은 계정으로 들어온다)
   ///   - 사용자 문서를 덮어쓴 뒤: 다음 로그인에서 새 사용자로 시작한다
+  /// - 메일로 받은 요청은 `functions/src/users/delete_account.ts`가 같은 규칙으로 지운다.
+  ///   규칙을 바꾸면 함께 바꾼다
   Future<Either<Exception, void>> delete();
 
   /// 재인증
