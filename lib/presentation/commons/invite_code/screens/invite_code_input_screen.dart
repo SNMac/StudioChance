@@ -166,10 +166,11 @@ class _InviteCodeInputScreenState extends ConsumerState<InviteCodeInputScreen> {
                           notifier.onCodeChanged(upper);
                         },
                         inputFormatters: [
-                          LengthLimitingTextInputFormatter(6),
+                          // 공백이나 '-'가 섞인 코드를 붙여넣어도 잘리지 않게 먼저 거른다
                           FilteringTextInputFormatter.allow(
                             RegExp(r'[a-zA-Z0-9]'),
                           ),
+                          LengthLimitingTextInputFormatter(6),
                         ],
                       ),
                     ],
