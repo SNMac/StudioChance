@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_date_time_button.dart';
 
@@ -39,7 +40,7 @@ void main() {
     });
 
     for (final width in maxTextScaleTestScreenWidths) {
-      testWidgets('큰 글자 배율이어도 ${width.toInt()}pt에서 일시가 행 안에 들어간다', (
+      testWidgets('큰 글자 배율이어도 ${width.toInt()}pt에서 일시가 한 줄로 행 안에 들어간다', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -58,6 +59,18 @@ void main() {
         );
 
         expect(tester.takeException(), isNull);
+        // 줄 수 제한이 없어 폭이 모자라면 말줄임 대신 줄바꿈된다. 글이 놓인 줄의 위치가 하나인지 본다
+        final lineTops = tester
+            .renderObject<RenderParagraph>(find.text(_dateTime))
+            .getBoxesForSelection(
+              const TextSelection(
+                baseOffset: 0,
+                extentOffset: _dateTime.length,
+              ),
+            )
+            .map((box) => box.top)
+            .toSet();
+        expect(lineTops, hasLength(1));
         expect(
           tester.getRect(find.text(_dateTime)).right,
           lessThanOrEqualTo(

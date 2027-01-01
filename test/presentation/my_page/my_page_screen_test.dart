@@ -146,14 +146,13 @@ void main() {
       await tester.pump();
     }
 
-    // 본문은 showCustomAlertDialog가 글자 사이에 ZWJ를 넣어 정확히 매칭되지 않으므로
-    // title만 검증한다.
     testWidgets('화면에 남아 있으면 한 번만 알리고 닫지 않는다', (tester) async {
       await openAndSave(tester);
       saving.complete(left(Exception('네트워크 오류')));
       await tester.pumpAndSettle();
 
       expect(find.text('오류'), findsOneWidget);
+      expect(find.text('잠시 후 다시 시도해 주세요.'), findsOneWidget);
       await tester.tap(find.text('확인'));
       await tester.pumpAndSettle();
       expect(find.text('오류'), findsNothing);
@@ -170,6 +169,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('오류'), findsOneWidget);
+      expect(find.text('잠시 후 다시 시도해 주세요.'), findsOneWidget);
     });
   });
 

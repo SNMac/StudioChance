@@ -10,6 +10,7 @@ import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
+import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/text_action_button.dart';
@@ -43,11 +44,12 @@ void main() {
     ],
   );
 
-  /// 이관리(관리자) + 나(스태프)
+  /// 이관리(관리자) + 나(스태프) + 김스태프
   final staffStore = fakeStore.copyWith(
     memberInfos: [
       StoreMemberInfo(user: _admin, role: UserRole.admin),
       StoreMemberInfo(user: fakeUser, role: UserRole.staff),
+      StoreMemberInfo(user: _staff, role: UserRole.staff),
     ],
   );
 
@@ -55,18 +57,32 @@ void main() {
     WidgetTester tester, {
     required UserRole myRole,
     DateTime? deletedAt,
+    Store? store,
   }) async {
     final harness = MyPageHarness(
       user: _userWithRole(myRole, deletedAt: deletedAt),
       initialLocation: _location,
     );
     when(() => harness.storeUseCase.getStore(any())).thenAnswer(
-      (_) async => right(myRole == UserRole.admin ? adminStore : staffStore),
+      (_) async =>
+          right(store ?? (myRole == UserRole.admin ? adminStore : staffStore)),
     );
 
     await tester.pumpWidget(harness.build());
     await tester.pumpAndSettle();
     return harness;
+  }
+
+  /// 멤버 행을 탭해도 멤버 화면이 열리지 않는다.
+  ///
+  /// 멤버 화면은 관리할 수 없는 멤버면 '추방' 대신 볼 수 없다고 알리므로 '추방'만 보면 열렸는지 알 수 없다
+  Future<void> expectMemberRowInactive(WidgetTester tester, String name) async {
+    await tester.tap(find.text(name));
+    await tester.pumpAndSettle();
+
+    expect(find.text('이 멤버를 볼 수 없습니다'), findsNothing);
+    expect(find.text('추방'), findsNothing);
+    expect(find.text('내 설정'), findsOneWidget);
   }
 
   // 이전 값을 버리면 추방된 것처럼 보인다
@@ -125,10 +141,7 @@ void main() {
       expect(find.text('점포 정보 수정'), findsNothing);
       expect(find.text('점포 삭제'), findsNothing);
 
-      await tester.tap(find.text('이관리'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('추방'), findsNothing);
+      await expectMemberRowInactive(tester, '김스태프');
     });
   });
 
@@ -251,12 +264,11 @@ void main() {
     });
 
     testWidgets('내 행은 탭할 수 없다', (tester) async {
-      await pumpDetail(tester, myRole: UserRole.admin);
+      // 점포 정보와 내 정보는 따로 읽어, 위임 직후에는 점포 정보에서만 먼저 스태프가 될 수 있다.
+      // 내 역할이 관리자이면 관리자 행이라서 막힌 것과 구분되지 않는다
+      await pumpDetail(tester, myRole: UserRole.admin, store: staffStore);
 
-      await tester.tap(find.text('닉네임 (나)'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('추방'), findsNothing);
+      await expectMemberRowInactive(tester, '닉네임 (나)');
     });
 
     testWidgets('이미 점포를 나간 멤버의 화면은 볼 수 없다고 알린다', (tester) async {
@@ -411,10 +423,7 @@ void main() {
         deletedAt: DateTime.now(),
       );
 
-      await tester.tap(find.text('김스태프'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('추방'), findsNothing);
+      await expectMemberRowInactive(tester, '김스태프');
     });
 
     testWidgets('스태프는 점포 나가기를 계속 할 수 있다', (tester) async {

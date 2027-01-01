@@ -96,16 +96,25 @@ void main() {
             .thenAnswer((_) async => right(null));
       });
 
-      test('status가 AsyncData(null)이 된다', () async {
+      // 처음 상태도 AsyncData(null)이라 조회하는 동안의 상태까지 함께 본다
+      test('status가 로딩을 거쳐 AsyncData(null)이 된다', () async {
+        final statuses = <AsyncValue<InviteStorePreview?>>[];
+        container.listen(
+          inviteCodeVerificationControllerProvider.select((s) => s.status),
+          (_, status) => statuses.add(status),
+        );
         final notifier = container.read(
           inviteCodeVerificationControllerProvider.notifier,
         );
         notifier.onCodeChanged('ABC123');
         await notifier.verifyInviteCode();
 
-        final state = container.read(inviteCodeVerificationControllerProvider);
-        expect(state.status, isA<AsyncData<InviteStorePreview?>>());
-        expect(state.status.value, isNull);
+        expect(statuses, [
+          isA<AsyncLoading<InviteStorePreview?>>(),
+          isA<AsyncData<InviteStorePreview?>>(),
+        ]);
+        expect(statuses.last.value, isNull);
+        verify(() => mockStoreUseCase.getStoreByInviteCode('ABC123')).called(1);
       });
     });
 
@@ -244,14 +253,29 @@ void main() {
       ).called(1);
     });
 
-    test('성공 시 submitStatus가 AsyncData가 된다', () async {
+    // 처음 상태도 AsyncData라 제출하는 동안의 상태까지 함께 본다
+    test('성공 시 submitStatus가 로딩을 거쳐 AsyncData가 된다', () async {
       final notifier = await arrangeVerified();
       arrangeJoinResult(right(null));
+      final statuses = <AsyncValue<void>>[];
+      container.listen(
+        inviteCodeVerificationControllerProvider.select((s) => s.submitStatus),
+        (_, status) => statuses.add(status),
+      );
 
       await notifier.submitJoinRequest();
 
-      final state = container.read(inviteCodeVerificationControllerProvider);
-      expect(state.submitStatus, isA<AsyncData<void>>());
+      expect(statuses, [isA<AsyncLoading<void>>(), isA<AsyncData<void>>()]);
+      verify(
+        () => mockStoreUseCase.joinStore(
+          storeId: any(named: 'storeId'),
+          storeName: any(named: 'storeName'),
+          alias: any(named: 'alias'),
+          role: any(named: 'role'),
+          color: any(named: 'color'),
+          memo: any(named: 'memo'),
+        ),
+      ).called(1);
     });
 
     test('실패 시 submitStatus가 원본 예외를 담은 AsyncError가 된다', () async {

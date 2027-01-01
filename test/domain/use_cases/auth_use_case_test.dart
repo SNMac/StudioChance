@@ -50,7 +50,6 @@ void main() {
 
       final result = await useCase.fetchOrCreateUser(fakeAuthInfo);
 
-      expectRight(result);
       expect(expectRight(result), fakeUser);
       verify(() => mockUserRepo.fetchOrCreateUser(fakeAuthInfo)).called(1);
       // 모든 로그인과 신규 가입이 느려지지 않도록 삭제된 계정일 때만 확인한다
@@ -173,7 +172,6 @@ void main() {
 
       final result = await useCase.signInWithGoogle();
 
-      expectRight(result);
       expect(expectRight(result), fakeUser);
       verify(() => mockUserRepo.fetchOrCreateUser(fakeAuthInfo)).called(1);
     });
@@ -213,7 +211,6 @@ void main() {
 
       final result = await useCase.signInWithApple();
 
-      expectRight(result);
       expect(expectRight(result), fakeUser);
       verify(() => mockUserRepo.fetchOrCreateUser(fakeAuthInfo)).called(1);
     });

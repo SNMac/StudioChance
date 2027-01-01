@@ -471,7 +471,11 @@ void main() {
           ((await storeDoc(seed.storeId))['expiresAt'] as Timestamp).toDate();
       expect(
         expiresAt.isBefore(
-          before.add(const Duration(days: storeSoftDeleteDays)),
+          before.add(
+            const Duration(
+              days: storeSoftDeleteDays + storeDeletionExpiryBufferDays,
+            ),
+          ),
         ),
         isFalse,
       );
@@ -496,10 +500,16 @@ void main() {
 
     test('삭제 예정이 아닌 점포를 복구해도 아무것도 바뀌지 않는다', () async {
       final seed = await seedStoreWithMembers();
+      Future<List<Object?>> savedDocs() async => [
+        await storeDoc(seed.storeId),
+        await fakeFirestore.readStoreInfo(seed.memberUid, seed.storeId),
+        await fakeFirestore.readStoreInfo(seed.waitingUid, seed.storeId),
+      ];
+      final before = await savedDocs();
 
       await dataSource.restoreStore(seed.storeId);
 
-      expect((await storeDoc(seed.storeId))['waitingMemberById'], isNotEmpty);
+      expect(await savedDocs(), before);
     });
 
     test('영구 삭제는 점포 문서와 멤버의 점포 항목을 함께 지운다', () async {

@@ -231,14 +231,19 @@ void main() {
       expect(expectRight(result), fakeStore);
     });
 
-    test('삭제됐거나 없는 점포면 StoreNotFoundException으로 실패한다', () async {
-      when(() => mockStoreRepo.getStore(fakeStore.id))
-          .thenAnswer((_) async => right(null));
+    for (final (name, store) in [
+      ('없는 점포', null),
+      ('삭제 예정 점포', fakeStore.copyWith(deletedAt: DateTime(2026, 5, 1))),
+    ]) {
+      test('$name면 StoreNotFoundException으로 실패한다', () async {
+        when(() => mockStoreRepo.getStore(fakeStore.id))
+            .thenAnswer((_) async => right(store));
 
-      final result = await useCase.getStoreForEdit(fakeStore.id);
+        final result = await useCase.getStoreForEdit(fakeStore.id);
 
-      expect(expectLeft(result), isA<StoreNotFoundException>());
-    });
+        expect(expectLeft(result), isA<StoreNotFoundException>());
+      });
+    }
 
     test('조회에 실패하면 그 예외를 그대로 돌려준다', () async {
       final error = StoreNetworkException(message: '네트워크');
