@@ -167,6 +167,7 @@ class _HeadcountInputFormState extends State<HeadcountInputForm> {
           title: '추가 인원 요금',
           controller: _extraPriceController,
           focusNode: _extraPriceFocusNode,
+          useTabularFigures: true,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           placeholder: '예: 2,000',

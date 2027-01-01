@@ -250,6 +250,7 @@ class _TimeSlotInputFormState extends State<TimeSlotInputForm>
           title: '요금',
           controller: _priceController,
           focusNode: _priceFocusNode,
+          useTabularFigures: true,
           placeholder: '예: 7,000',
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
