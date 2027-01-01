@@ -49,7 +49,8 @@ export function parseRestDeInfo(json: unknown): HolidayDays {
     );
   }
 
-  const rawItem = typeof response?.body?.items === 'object' ? response.body.items.item : undefined;
+  const bodyItems = response?.body?.items;
+  const rawItem = bodyItems && typeof bodyItems === 'object' ? bodyItems.item : undefined;
   const items = rawItem === undefined ? [] : Array.isArray(rawItem) ? rawItem : [rawItem];
 
   const days: HolidayDays = {};
@@ -63,7 +64,7 @@ export function parseRestDeInfo(json: unknown): HolidayDays {
 
 interface RestDeInfoResponse {
   header?: { resultCode?: string; resultMsg?: string };
-  body?: { items: { item?: RestDeInfoItem | RestDeInfoItem[] } | '' };
+  body?: { items: { item?: RestDeInfoItem | RestDeInfoItem[] } | '' | null };
 }
 
 /** 20260501 → '2026-05-01' */
