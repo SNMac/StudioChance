@@ -153,6 +153,8 @@ TTL과 `cascadeStoreDelete`는 에뮬레이터에서 돌릴 수 없어 dev에서
 4. 24시간 안에 점포·예약 2건·시도 문서와 `users/ttl-user/storeInfos/ttl-test`가 모두 사라졌는지 본다. 점포만 사라지고 예약이나 점포 항목이 남으면 `cascadeStoreDelete` 로그를 본다
 5. `purgeDeletedUsers`는 Cloud Scheduler 콘솔에서 "강제 실행"(또는 `gcloud scheduler jobs run firebase-schedule-purgeDeletedUsers-asia-northeast3 --location asia-northeast3 --project studio-chance`)해 확인한다. `users/purge-test`에 `{nickname, deletedAt}`만 넣되 `deletedAt`을 8일 이상 전으로 두고 실행하면 지워지고,
    `writerId: 'purge-test'`인 예약이 어느 점포에든 있으면 남아야 한다
+   - 가입을 마치지 않은 계정도 함께 지운다. 만든 지 30일이 지난 계정만 대상이라 바로 확인하려면 로그의 `가입을 마치지 않았거나 삭제 뒤에 남은 계정 정리 완료`와 지운 수를 본다.
+     `auth/insufficient-permission`으로 실패하면 함수를 실행하는 서비스 계정에 Firebase Authentication 관리자 권한이 없는 것이다
 
 ## App Check 디버그 토큰 등록 (dev 기기)
 

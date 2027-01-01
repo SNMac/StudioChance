@@ -5,7 +5,7 @@ import { type App, deleteApp, initializeApp } from 'firebase-admin/app';
 import { type Firestore, getFirestore } from 'firebase-admin/firestore';
 
 import { projectIdFor } from '../rules/helpers.js';
-import { purgeUser } from '../users/purge_deleted_users.js';
+import { purgeUser } from '../users/purge_user.js';
 
 let app: App;
 let db: Firestore;
