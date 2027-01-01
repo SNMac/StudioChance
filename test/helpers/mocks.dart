@@ -1,4 +1,5 @@
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/data/data_sources/auth_data_source.dart';
@@ -54,6 +55,9 @@ class MockStoreDataSource extends Mock implements StoreDataSource {}
 class MockUserDataSource extends Mock implements UserDataSource {}
 
 class MockFirebaseFunctions extends Mock implements FirebaseFunctions {}
+
+class MockFlutterLocalNotificationsPlugin extends Mock
+    implements FlutterLocalNotificationsPlugin {}
 
 class MockHttpsCallable extends Mock implements HttpsCallable {}
 

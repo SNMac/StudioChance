@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -10,7 +12,8 @@ part 'local_notification_data_source.g.dart';
 abstract interface class LocalNotificationDataSource {
   /// 플러그인 초기화 및 Android 알림 채널 생성
   ///
-  /// [onTap]에는 알림 탭 시 payload 문자열이 전달된다.
+  /// [onTap]에는 알림 탭 시 payload 문자열이 전달된다. 종료된 앱이 알림 탭으로 켜졌으면
+  /// 그 알림의 payload도 처음 한 번 전달된다.
   Future<void> initialize({required void Function(String? payload) onTap});
 
   /// 즉시 알림 표시 (포그라운드 수신 시 사용)
@@ -27,7 +30,13 @@ class FlutterLocalNotificationDataSource
   final FlutterLocalNotificationsPlugin _plugin;
 
   /// 알림마다 다른 ID를 부여해 이전 알림을 덮어쓰지 않도록 한다.
-  int _nextNotificationId = 0;
+  ///
+  /// 0에서 시작하면 앱을 다시 켰을 때 알림창에 남은 이전 실행의 알림을 덮어쓴다.
+  /// Android의 알림 ID는 32비트 정수라 시작 값을 그 절반 아래로 잡는다
+  int _nextNotificationId = Random().nextInt(1 << 30);
+
+  /// 로그인할 때마다 [initialize]가 다시 불려도 앱을 켠 알림은 한 번만 전달한다
+  bool _isLaunchNotificationHandled = false;
 
   FlutterLocalNotificationDataSource(this._plugin);
 
@@ -72,6 +81,26 @@ class FlutterLocalNotificationDataSource
       _logger.e('로컬 알림 초기화 실패', error: e);
       throw NotificationConfigException(message: e.toString());
     }
+
+    await _deliverLaunchNotification(onTap);
+  }
+
+  /// 종료된 앱을 알림 탭으로 켜면 플러그인이 탭 콜백을 부르지 않으므로 직접 확인해 전달한다
+  Future<void> _deliverLaunchNotification(
+    void Function(String? payload) onTap,
+  ) async {
+    if (_isLaunchNotificationHandled) return;
+    _isLaunchNotificationHandled = true;
+
+    final NotificationAppLaunchDetails? details;
+    try {
+      details = await _plugin.getNotificationAppLaunchDetails();
+    } catch (e, stackTrace) {
+      _logger.w('앱을 켠 알림 확인 실패 (무시)', error: e, stackTrace: stackTrace);
+      return;
+    }
+    if (details == null || !details.didNotificationLaunchApp) return;
+    onTap(details.notificationResponse?.payload);
   }
 
   @override
