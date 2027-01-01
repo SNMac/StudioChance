@@ -55,4 +55,4 @@ final class ReservationStatsProvider
   }
 }
 
-String _$reservationStatsHash() => r'0c99abf4aefe424e51f4eba2614e72d2fd0fdadf';
+String _$reservationStatsHash() => r'08c4ea67d9dd65f462807efd6f6ed42de367aa41';

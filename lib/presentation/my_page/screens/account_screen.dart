@@ -50,10 +50,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   @override
   Widget build(BuildContext context) {
     final nickname = ref.watch(
-      currentUserProvider.select((user) => user.asData?.value?.nickname),
+      currentUserProvider.select((user) => user.value?.nickname),
     );
     final signUpProvider = ref.watch(
-      currentUserProvider.select((user) => user.asData?.value?.signUpProvider),
+      currentUserProvider.select((user) => user.value?.signUpProvider),
     );
     final linkedProviders = ref.watch(linkedProvidersProvider);
     final canUnlink = linkedProviders.length > 1;

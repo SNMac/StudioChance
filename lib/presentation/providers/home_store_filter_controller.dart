@@ -16,7 +16,7 @@ const _kDeselectedStoreIdsKey = 'home_store_filter_deselected_ids';
 class HomeStoreFilterController extends _$HomeStoreFilterController {
   @override
   Set<String> build() {
-    final user = ref.watch(currentUserProvider).asData?.value;
+    final user = ref.watch(currentUserProvider).value;
     if (user == null) return {};
 
     final allIds = user.memberStoreInfos.map((info) => info.id).toSet();
@@ -46,7 +46,7 @@ class HomeStoreFilterController extends _$HomeStoreFilterController {
 
   /// 전체 선택 상태이면 전체 해제, 아니면 전체 선택.
   void toggleAll() {
-    final user = ref.read(currentUserProvider).asData?.value;
+    final user = ref.read(currentUserProvider).value;
     if (user == null) return;
     final allIds = user.memberStoreInfos.map((info) => info.id).toSet();
     final isAllSelected =
@@ -69,7 +69,7 @@ class HomeStoreFilterController extends _$HomeStoreFilterController {
     final prefs = ref.read(sharedPreferencesProvider).asData?.value;
     if (prefs == null) return;
 
-    final user = ref.read(currentUserProvider).asData?.value;
+    final user = ref.read(currentUserProvider).value;
     if (user == null) return;
 
     final allIds = user.memberStoreInfos.map((info) => info.id).toSet();
@@ -82,10 +82,6 @@ class HomeStoreFilterController extends _$HomeStoreFilterController {
 @riverpod
 bool isHomeStoreFiltered(Ref ref) {
   final selectedIds = ref.watch(homeStoreFilterControllerProvider);
-  final storeInfos = ref
-      .watch(currentUserProvider)
-      .asData
-      ?.value
-      ?.memberStoreInfos;
+  final storeInfos = ref.watch(currentUserProvider).value?.memberStoreInfos;
   return storeInfos?.any((info) => !selectedIds.contains(info.id)) ?? false;
 }

@@ -47,7 +47,7 @@ class MyPageScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(currentUserProvider).asData?.value;
+    final user = ref.watch(currentUserProvider).value;
     final isWorking = ref.watch(
       storeMembershipControllerProvider.select((s) => s.isLoading),
     );
@@ -309,7 +309,7 @@ class MyPageNicknameScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(currentUserProvider).asData?.value;
+    final user = ref.watch(currentUserProvider).value;
 
     return NicknameSaveScreen(
       initialNickname: user?.nickname,

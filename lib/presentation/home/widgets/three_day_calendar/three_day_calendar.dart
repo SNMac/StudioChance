@@ -381,9 +381,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
       isExpanded: _isAllDayExpanded,
     );
     final storeInfos = ref.watch(
-      currentUserProvider.select(
-        (async) => async.asData?.value?.memberStoreInfos,
-      ),
+      currentUserProvider.select((async) => async.value?.memberStoreInfos),
     );
     final filtered = storeInfos
         // 예약을 옮겨 갈 수 있는 점포. 삭제 예정 점포로는 옮길 수 없다

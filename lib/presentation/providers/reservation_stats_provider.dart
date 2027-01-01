@@ -33,7 +33,7 @@ Future<LoadedReservationStats> reservationStats(Ref ref) async {
   final useCase = ref.watch(reservationStatsUseCaseProvider);
   final period = ref.watch(statsPeriodControllerProvider);
   final selectedIds = ref.watch(statsSelectedStoreIdsProvider);
-  final user = await ref.watch(currentUserProvider.future);
+  final user = await watchLatestUser(ref);
 
   final result = await useCase.getStats(
     period: period,

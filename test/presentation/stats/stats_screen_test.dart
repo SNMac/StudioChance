@@ -13,6 +13,7 @@ import 'package:studio_chance/common/enums/reservation_status.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/stats_reservation.dart';
 import 'package:studio_chance/domain/entities/user.dart';
@@ -30,11 +31,15 @@ import '../../helpers/fake_reservation_stats_repository.dart';
 void main() {
   late FakeReservationStatsRepository repository;
   late User user;
+  Exception? userError;
 
   /// 이번 달 오늘 0시. 화면이 올해·이번 달·오늘로 시작하므로 어느 단위에서도 보인다
   final today = DateUtils.dateOnly(DateTime.now());
 
-  setUp(() => repository = FakeReservationStatsRepository());
+  setUp(() {
+    repository = FakeReservationStatsRepository();
+    userError = null;
+  });
 
   void addReservation({
     String storeId = 's1',
@@ -82,7 +87,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          currentUserProvider.overrideWith((ref) async => user),
+          currentUserProvider.overrideWith((ref) async {
+            if (userError case final error?) throw error;
+            return user;
+          }),
           reservationStatsUseCaseProvider.overrideWithValue(
             ReservationStatsUseCaseImpl(repository),
           ),
@@ -586,6 +594,23 @@ void main() {
       await openTab(tester, '예약 통계');
       await tester.pumpAndSettle();
       expect(repository.reservationsQueryCount, 2);
+    });
+
+    testWidgets('사용자 정보를 다시 읽지 못해도 기다리지 않고 통계를 불러온다', (tester) async {
+      addReservation();
+      await pumpStats(tester, initialLocation: '/home');
+      await tester.pumpAndSettle();
+      final container = keepUserListened(tester);
+      await tester.pumpAndSettle();
+      userError = UserNetworkException(message: '오프라인');
+      container.invalidate(currentUserProvider);
+      await pumpTransition(tester);
+
+      await openTab(tester, '예약 통계');
+      await pumpTransition(tester);
+
+      expect(indicator, findsNothing);
+      expect(find.textContaining('원'), findsWidgets);
     });
 
     testWidgets('여전히 오프라인이면 토스트로 다시 알린다', (tester) async {

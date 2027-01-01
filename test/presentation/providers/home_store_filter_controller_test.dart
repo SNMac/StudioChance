@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/home_store_filter_controller.dart';
 import 'package:studio_chance/presentation/providers/hour_height_preference_provider.dart';
@@ -9,7 +10,10 @@ import 'package:studio_chance/presentation/providers/hour_height_preference_prov
 import '../../helpers/fake_entities.dart';
 
 void main() {
+  Exception? userError;
+
   setUp(() {
+    userError = null;
     SharedPreferences.setMockInitialValues({});
   });
 
@@ -17,7 +21,9 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         currentUserProvider.overrideWith(
-          (ref) async => fakeUserWithStores(storeIds),
+          (ref) async => userError == null
+              ? fakeUserWithStores(storeIds)
+              : throw userError!,
         ),
       ],
     );
@@ -62,6 +68,29 @@ void main() {
 
     // 로딩 중 빈 선택이 되면 홈 캘린더가 빈 예약 목록을 내보낸다
     expect(container.read(homeStoreFilterControllerProvider), {'s1', 's2'});
+  });
+
+  // 선택이 비면 홈 캘린더에서 예약이 모두 사라진다
+  test('사용자 정보를 다시 읽지 못해도 선택 상태를 유지한다', () async {
+    final container = buildContainer(storeIds: ['s1', 's2']);
+    final selected = container.listen(
+      homeStoreFilterControllerProvider,
+      (_, _) {},
+    );
+    final isFiltered = container.listen(isHomeStoreFilteredProvider, (_, _) {});
+    addTearDown(selected.close);
+    addTearDown(isFiltered.close);
+    await container.read(currentUserProvider.future);
+    await container.read(sharedPreferencesProvider.future);
+    container.read(homeStoreFilterControllerProvider.notifier).toggle('s1');
+
+    userError = UserNetworkException(message: '오프라인');
+    container.invalidate(currentUserProvider);
+    await pumpEventQueue();
+
+    expect(container.read(currentUserProvider).hasError, isTrue);
+    expect(selected.read(), {'s2'});
+    expect(isFiltered.read(), isTrue);
   });
 
   test('뺀 점포가 있을 때만 필터 중이고 사용자 정보가 없으면 아니다', () async {

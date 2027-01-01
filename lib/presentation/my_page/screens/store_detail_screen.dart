@@ -59,8 +59,8 @@ class _StoreDetailScreenState extends ConsumerState<StoreDetailScreen>
   Widget build(BuildContext context) {
     // 이 점포의 내 정보만 본다 (다른 점포 정보가 바뀌어도 다시 그리지 않는다)
     final (myUid, myInfo) = ref.watch(
-      currentUserProvider.select((value) {
-        final user = value.asData?.value;
+      currentUserProvider.select((async) {
+        final user = async.value;
         return (user?.id, user?.storeInfoOf(_storeId));
       }),
     );

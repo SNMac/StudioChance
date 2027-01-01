@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:studio_chance/common/utils/crash_context.dart';
@@ -26,6 +27,10 @@ enum AppStatus {
   error,
 }
 
+/// 로그인한 사용자의 정보. 로그인하지 않았으면 null이다
+///
+/// 화면에서는 `asData`가 아니라 `value`로 읽는다. 다시 읽지 못하면 오류가 되어 `asData`는 null이지만
+/// `value`에는 마지막으로 읽은 정보가 남는다. Provider에서 기다릴 때는 [watchLatestUser]를 쓴다
 @Riverpod(keepAlive: true)
 Future<User?> currentUser(Ref ref) async {
   final authInfo = await ref.watch(authStateChangesProvider.future);
@@ -50,6 +55,21 @@ Future<User?> currentUser(Ref ref) async {
         },
       );
   return user.withoutExpiredStores(DateTime.now().add(offset));
+}
+
+/// 사용자 정보를 읽은 적이 있으면 마지막으로 읽은 것을, 없으면 처음 읽을 때까지 기다려 돌려준다.
+/// 사용자 정보가 바뀌면 [ref]의 Provider를 다시 실행한다
+///
+/// `currentUserProvider.future`는 다시 읽다 실패하면 자동 재시도가 끝날 때까지 수십 초 동안
+/// 완료되지 않아, 그것을 기다리는 화면도 함께 멈춘다
+Future<User?> watchLatestUser(Ref ref) {
+  // 읽은 적이 있는지는 watch하지 않는다. 처음 읽었을 때 Provider가 두 번 실행된다
+  if (!ref.read(currentUserProvider).hasValue) {
+    return ref.watch(currentUserProvider.future);
+  }
+  return Future.value(
+    ref.watch(currentUserProvider.select((user) => user.value)),
+  );
 }
 
 @Riverpod(keepAlive: true)

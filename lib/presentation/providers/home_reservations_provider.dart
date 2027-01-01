@@ -35,7 +35,7 @@ Stream<LoadedHomeReservations> homeReservations(
   Ref ref,
   DateTime month,
 ) async* {
-  final user = await ref.watch(currentUserProvider.future);
+  final user = await watchLatestUser(ref);
 
   if (user == null || user.memberStoreInfos.isEmpty) {
     yield (reservations: [], failedStoreIds: {});

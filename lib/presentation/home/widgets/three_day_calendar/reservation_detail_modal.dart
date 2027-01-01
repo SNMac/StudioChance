@@ -199,9 +199,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     final storeId = _saved.storeSummary.id;
     return ref.watch(
       currentUserProvider.select(
-        (u) =>
-            u.asData?.value?.storeInfoOf(storeId)?.canWriteReservations ??
-            false,
+        (u) => u.value?.storeInfoOf(storeId)?.canWriteReservations ?? false,
       ),
     );
   }
@@ -211,7 +209,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     final storeId = _saved.storeSummary.id;
     return ref.watch(
       currentUserProvider.select(
-        (u) => u.asData?.value?.storeInfoOf(storeId)?.deletionDeadline,
+        (u) => u.value?.storeInfoOf(storeId)?.deletionDeadline,
       ),
     );
   }

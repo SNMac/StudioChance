@@ -65,7 +65,7 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
 
     // roleIn·storeInfoOf를 쓰므로 사용자 전체를 본다. 점포 몇 개짜리 안내 화면이라
     // 다시 그리는 비용이 작다
-    final user = ref.watch(currentUserProvider).asData?.value;
+    final user = ref.watch(currentUserProvider).value;
     final isDeletingAccount = ref.watch(
       accountDeletionControllerProvider.select((s) => s.isLoading),
     );

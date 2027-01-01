@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
@@ -8,9 +9,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/text_action_button.dart';
+import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 
 import '../../helpers/fake_entities.dart';
 import 'my_page_test_harness.dart';
@@ -65,6 +68,25 @@ void main() {
     await tester.pumpAndSettle();
     return harness;
   }
+
+  // 이전 값을 버리면 추방된 것처럼 보인다
+  testWidgets('사용자 정보를 다시 읽지 못해도 점포 상세와 마이페이지를 그대로 보여준다', (tester) async {
+    final harness = await pumpDetail(tester, myRole: UserRole.admin);
+
+    harness.userError = UserNetworkException(message: '오프라인');
+    ProviderScope.containerOf(tester.element(find.text('점포 삭제')))
+        .invalidate(currentUserProvider);
+    // 자동 재시도가 모두 끝난 뒤까지 본다
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('점포 삭제'), findsOneWidget);
+    }
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text(fakeUser.nickname!), findsOneWidget);
+    expect(find.text(fakeUser.storeInfos.first.displayName), findsOneWidget);
+  });
 
   group('역할별 구성', () {
     testWidgets('관리자는 점포 관리 항목과 관리자 위임·점포 삭제를 보고, 나가기는 없다', (tester) async {
