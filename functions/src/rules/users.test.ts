@@ -11,7 +11,6 @@ import {
   deleteDoc,
   deleteField,
   doc,
-  type Firestore,
   getDoc,
   getDocs,
   query,
@@ -43,9 +42,9 @@ const storeInfo = (role: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-const dbOf = (uid: string) => env.authenticatedContext(uid).firestore() as unknown as Firestore;
+const dbOf = (uid: string) => env.authenticatedContext(uid).firestore();
 
-const infoRef = (db: Firestore, uid: string, storeId = 's1') =>
+const infoRef = (db: ReturnType<typeof dbOf>, uid: string, storeId = 's1') =>
   doc(db, `users/${uid}/storeInfos/${storeId}`);
 
 before(async () => {
@@ -59,7 +58,7 @@ after(async () => {
 beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
-    const db = ctx.firestore() as unknown as Firestore;
+    const db = ctx.firestore();
     for (const uid of ['admin1', 'staff1', 'waiting1', 'outsider']) {
       await setDoc(doc(db, `users/${uid}`), { nickname: `${uid} 닉네임` });
       await setDoc(doc(db, `users/${uid}/private/account`), account);
@@ -299,10 +298,10 @@ test('관리자가 아니면 다른 사용자의 점포 항목을 읽거나 쓰�
   for (const uid of ['staff1', 'outsider']) {
     const db = dbOf(uid);
     await assertFails(getDoc(infoRef(db, 'waiting1')));
-    await assertFails(updateDoc(infoRef(db, 'waiting1'), { role: 'VIEWER' }));
+    await assertFails(updateDoc(infoRef(db, 'waiting1'), { name: '새 이름' }));
     await assertFails(deleteDoc(infoRef(db, 'waiting1')));
   }
-  const anonymous = env.unauthenticatedContext().firestore() as unknown as Firestore;
+  const anonymous = env.unauthenticatedContext().firestore();
   await assertFails(getDoc(infoRef(anonymous, 'staff1')));
 });
 
@@ -333,7 +332,7 @@ test('관리자는 자기 점포와 관계없는 사용자의 점포 항목을 �
 test('관리자는 다른 사용자의 점포 목록에 점포를 넣지 못한다', async () => {
   // 관계없는 사용자는 물론, 멤버라도 문서를 새로 만들 수는 없다
   await env.withSecurityRulesDisabled(async (ctx) => {
-    await deleteDoc(infoRef(ctx.firestore() as unknown as Firestore, 'staff1'));
+    await deleteDoc(infoRef(ctx.firestore(), 'staff1'));
   });
   const db = dbOf('admin1');
   await assertFails(setDoc(infoRef(db, 'outsider', 's1'), storeInfo('STAFF')));
@@ -342,7 +341,7 @@ test('관리자는 다른 사용자의 점포 목록에 점포를 넣지 못한�
 
 test('관리자는 점포 항목이 없는 멤버도 있는지 확인하고 내보낼 수 있다', async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
-    await deleteDoc(infoRef(ctx.firestore() as unknown as Firestore, 'staff1'));
+    await deleteDoc(infoRef(ctx.firestore(), 'staff1'));
   });
   const db = dbOf('admin1');
   await assertSucceeds(getDoc(infoRef(db, 'staff1')));
@@ -494,13 +493,13 @@ test('관리자 위임: 물러나는 관리자가 두 사람의 역할을 함께
   );
 
   // 물러난 뒤에는 더 이상 다른 멤버의 점포 항목을 다루지 못한다
-  await assertFails(updateDoc(infoRef(db, 'staff1'), { role: 'VIEWER' }));
+  await assertFails(updateDoc(infoRef(db, 'staff1'), { name: '새 이름' }));
 });
 
 test('멤버가 많은 점포도 이름 변경·삭제·복구·영구 삭제가 규칙의 문서 조회 한도에 걸리지 않는다', async () => {
   const uids = ['admin1', ...MANY_STAFF];
   await env.withSecurityRulesDisabled(async (ctx) => {
-    const db = ctx.firestore() as unknown as Firestore;
+    const db = ctx.firestore();
     await setDoc(doc(db, 'stores/big'), {
       name: '큰 점포',
       memberById: Object.fromEntries(
