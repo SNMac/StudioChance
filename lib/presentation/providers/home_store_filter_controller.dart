@@ -5,7 +5,9 @@ import 'package:studio_chance/presentation/providers/hour_height_preference_prov
 
 part 'home_store_filter_controller.g.dart';
 
-const _kDeselectedStoreIdsKey = 'home_store_filter_deselected_ids';
+/// 한 기기에서 여러 계정을 쓸 수 있어 계정마다 따로 저장한다
+String _deselectedStoreIdsKey(String uid) =>
+    'home_store_filter_deselected_ids_$uid';
 
 /// 홈 캘린더에서 표시할 점포 ID 집합.
 ///
@@ -25,7 +27,7 @@ class HomeStoreFilterController extends _$HomeStoreFilterController {
     // prefs 로드 전이거나 저장값 없으면 전체 선택
     if (prefs == null) return Set<String>.of(allIds);
 
-    final saved = prefs.getStringList(_kDeselectedStoreIdsKey);
+    final saved = prefs.getStringList(_deselectedStoreIdsKey(user.id));
     if (saved == null) return Set<String>.of(allIds);
 
     final deselectedIds = saved.toSet();
@@ -74,7 +76,7 @@ class HomeStoreFilterController extends _$HomeStoreFilterController {
 
     final allIds = user.memberStoreInfos.map((info) => info.id).toSet();
     final deselectedIds = allIds.difference(state).toList();
-    await prefs.setStringList(_kDeselectedStoreIdsKey, deselectedIds);
+    await prefs.setStringList(_deselectedStoreIdsKey(user.id), deselectedIds);
   }
 }
 
