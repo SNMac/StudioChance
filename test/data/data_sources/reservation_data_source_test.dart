@@ -178,23 +178,10 @@ void main() {
   // 기간으로 예약 조회
   // =========================================================================
 
-  // 홈은 구독하고 통계는 한 번 조회하지만 같은 기간 조건을 쓴다
-  final rangeQueries =
-      <
-        String,
-        Future<List<ReservationModel>> Function(DateTime start, DateTime end)
-      >{
-        'watchReservationsByDateRange': (start, end) =>
-            dataSource.watchReservationsByDateRange(storeId, start, end).first,
-        'getReservationsWithSource': (start, end) async =>
-            (await dataSource.getReservationsWithSource(
-              storeId,
-              start,
-              end,
-            )).reservations,
-      };
-  for (final MapEntry(key: name, value: query) in rangeQueries.entries) {
-    test('$name: start 이상 end 미만에 시작하는 예약만 시작 시각 순서로 준다', () async {
+  // 통계는 시작 시각으로 집계한다. 홈 달력의 구독과 달리 걸친 예약은 넣지 않는다
+  test(
+    'getReservationsWithSource: start 이상 end 미만에 시작하는 예약만 시작 시각 순서로 준다',
+    () async {
       for (final startTime in [
         DateTime(2026, 7),
         DateTime(2026, 6, 30, 23, 59),
@@ -210,14 +197,18 @@ void main() {
         );
       }
 
-      final result = await query(DateTime(2026, 6), DateTime(2026, 7));
+      final result = await dataSource.getReservationsWithSource(
+        storeId,
+        DateTime(2026, 6),
+        DateTime(2026, 7),
+      );
 
-      expect(result.map((r) => r.startTime), [
+      expect(result.reservations.map((r) => r.startTime), [
         DateTime(2026, 6),
         DateTime(2026, 6, 30, 23, 59),
       ]);
-    });
-  }
+    },
+  );
 
   // =========================================================================
   // getOverlappingReservations
@@ -269,6 +260,47 @@ void main() {
   // =========================================================================
 
   group('watchReservationsByDateRange', () {
+    Future<List<String>> namesInJune() async => [
+      for (final r
+          in await dataSource
+              .watchReservationsByDateRange(
+                storeId,
+                DateTime(2026, 6),
+                DateTime(2026, 7),
+              )
+              .first)
+        r.customerName,
+    ];
+
+    Future<void> seed(String name, DateTime start, DateTime end) =>
+        dataSource.createReservation(
+          _testReservation(
+            id: name,
+            storeId: storeId,
+            customerName: name,
+            startTime: start,
+            endTime: end,
+          ),
+        );
+
+    test('그 기간에 걸친 예약을 모두 시작 시각 순서로 준다', () async {
+      await seed('당일', DateTime(2026, 6, 10, 10), DateTime(2026, 6, 10, 12));
+      await seed('다음 달까지', DateTime(2026, 6, 30), DateTime(2026, 7, 2));
+      await seed('지난달부터', DateTime(2026, 5, 31, 22), DateTime(2026, 6, 1, 2));
+      await seed('몇 달 내내', DateTime(2026, 2), DateTime(2026, 9));
+
+      expect(await namesInJune(), ['몇 달 내내', '지난달부터', '당일', '다음 달까지']);
+    });
+
+    test('1일 0시에 끝난 예약과 다음 달 1일 0시에 시작하는 예약은 넣지 않는다', () async {
+      await seed('지난달', DateTime(2026, 5, 31, 22), DateTime(2026, 6));
+      await seed('다음 달', DateTime(2026, 7), DateTime(2026, 7, 1, 2));
+      await seed('첫날', DateTime(2026, 6), DateTime(2026, 6, 1, 2));
+      await seed('마지막 날', DateTime(2026, 6, 30, 22), DateTime(2026, 7));
+
+      expect(await namesInJune(), ['첫날', '마지막 날']);
+    });
+
     test('파싱 실패 시 도메인 예외로 변환되어 스트림 에러로 방출된다', () async {
       // customerName 등 필수 필드가 없는 손상된 문서를 직접 주입하여
       // ReservationModel.fromJson이 TypeError를 던지도록 유도한다.
@@ -277,7 +309,10 @@ void main() {
           .doc(storeId)
           .collection('reservations')
           .doc('broken-doc')
-          .set({'startTime': Timestamp.fromDate(DateTime(2026, 6, 15))});
+          .set({
+            'startTime': Timestamp.fromDate(DateTime(2026, 6, 15, 10)),
+            'endTime': Timestamp.fromDate(DateTime(2026, 6, 15, 12)),
+          });
 
       final stream = dataSource.watchReservationsByDateRange(
         storeId,
@@ -320,7 +355,10 @@ void main() {
           .doc(storeId)
           .collection('reservations')
           .doc('broken-doc')
-          .set({'startTime': Timestamp.fromDate(DateTime(2026, 6, 15))});
+          .set({
+            'startTime': Timestamp.fromDate(DateTime(2026, 6, 15, 10)),
+            'endTime': Timestamp.fromDate(DateTime(2026, 6, 15, 12)),
+          });
 
       final stream = dataSource.watchReservationsByDateRange(
         storeId,

@@ -515,6 +515,18 @@ void main() {
       expect(visible.map((r) => r.id), ['a1', 'b1']);
     });
 
+    test('달 경계에 걸쳐 두 달에 모두 들어 있는 예약은 하나만 남긴다', () {
+      final visible = visibleReservationsOf(
+        [
+          [storeA],
+          [storeA, storeB],
+        ],
+        selectedStoreIds: {fakeStoreSummary.id, 'store-b'},
+      );
+
+      expect(visible.map((r) => r.id), ['a1', 'b1']);
+    });
+
     test('필터에서 해제한 점포의 예약은 새 데이터가 오기 전이라도 뺀다', () {
       // 필터를 바꾸면 예약 구독을 다시 여는 동안 직전 목록(해제한 점포 포함)이 남아 있다
       final visible = visibleReservationsOf(

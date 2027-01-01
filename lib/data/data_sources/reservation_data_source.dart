@@ -45,9 +45,11 @@ abstract interface class ReservationDataSource {
     DateTime end,
   );
 
-  /// 날짜 범위 예약 실시간 구독
+  /// 이용 시간이 [start]~[end]와 겹치는 예약을 시작 시각 순서로 실시간 구독
   ///
-  /// Firestore 변경 시 즉시 방출됩니다.
+  /// [start] 전에 시작해 아직 끝나지 않은 예약도 넣는다. [start]에 끝나거나 [end]에 시작하는
+  /// 예약은 넣지 않는다. Firestore 변경 시 즉시 방출됩니다.
+  /// `firestore.indexes.json`의 reservations 복합 인덱스가 필요하다.
   Stream<List<ReservationModel>> watchReservationsByDateRange(
     String storeId,
     DateTime start,
@@ -278,16 +280,25 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
     DateTime end,
   ) {
     return _reservationsRef(storeId)
-        .where('startTime', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .where('endTime', isGreaterThan: Timestamp.fromDate(start))
         .where('startTime', isLessThan: Timestamp.fromDate(end))
+        // 정렬 순서의 이유는 getOverlappingReservations와 같다
+        .orderBy('endTime')
         .orderBy('startTime')
         .snapshots()
         .map(
-          (snapshot) => snapshot.docs.map((doc) {
-            final data = doc.data();
-            data['id'] = doc.id;
-            return ReservationModel.fromJson(data);
-          }).toList(),
+          (snapshot) =>
+              snapshot.docs.map((doc) {
+                  final data = doc.data();
+                  data['id'] = doc.id;
+                  return ReservationModel.fromJson(data);
+                }).toList()
+                // 달력은 온종일 이어지는 예약들의 좌우 순서를 이 목록의 순서로 정한다. 종료 시각
+                // 순서로 두면 날마다 좌우가 바뀐다
+                ..sort((a, b) {
+                  final byStart = a.startTime.compareTo(b.startTime);
+                  return byStart != 0 ? byStart : a.id.compareTo(b.id);
+                }),
         )
         .handleError((Object e, StackTrace stackTrace) {
           Error.throwWithStackTrace(

@@ -13,14 +13,16 @@ import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reser
 /// [monthly]의 null은 아직 한 번도 불러오지 못한 달이다. 호출부는 `AsyncValue.value`를 넘긴다:
 /// 사용자·필터가 바뀌어 다시 구독하는 동안에도 직전 목록을 돌려주므로 캘린더가 비지 않는다.
 /// 그 직전 목록에는 필터에서 방금 해제한 점포의 예약도 들어 있으므로 여기서 거른다.
+///
+/// 달 경계에 걸친 예약은 걸친 달마다 들어 있어 id로 하나만 남긴다.
 List<Reservation> visibleReservationsOf(
   Iterable<List<Reservation>?> monthly, {
   required Set<String> selectedStoreIds,
-}) => [
+}) => {
   for (final reservations in monthly)
     for (final r in reservations ?? const <Reservation>[])
-      if (selectedStoreIds.contains(r.storeSummary.id)) r,
-];
+      if (selectedStoreIds.contains(r.storeSummary.id)) r.id: r,
+}.values.toList();
 
 /// Reservation 목록을 화면 표시용 데이터 구조로 변환한다.
 ///

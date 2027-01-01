@@ -32,7 +32,10 @@ abstract interface class ReservationUseCase {
     required String reservationId,
   });
 
-  /// 날짜 범위 예약 실시간 구독
+  /// 이용 시간이 [start]~[end]와 겹치는 예약을 시작 시각 순서로 실시간 구독
+  ///
+  /// [start] 전에 시작해 아직 끝나지 않은 예약도 넣는다. [start]에 끝나거나 [end]에 시작하는
+  /// 예약은 넣지 않는다.
   ///
   /// 내부적으로 최초 구독 시점에 현재 로그인 유저를 1회 조회하여 이후
   /// Repository 스트림에 고정 전달한다. 조회 시점에 로그인 상태가 아직
