@@ -43,8 +43,9 @@
 예약은 점포 서브컬렉션에 있으므로 점포를 바꾸면 `update`가 아니라 **이동**이다.
 `updateReservation`의 `original`과 점포가 다르면 `moveReservation`이 트랜잭션으로 원래 문서를 지우고 새 점포에 같은 id로 만든다
 
+- Rules는 작성자를 검사한다. 등록할 때는 `writerId`가 본인이어야 하고, 고칠 때는 바꿀 수 없다
 - 작성자(`writerId`/`writerRole`)는 옮긴 사람과 새 점포에서의 역할로 바뀐다. 새 점포 멤버가 아니면 `ReservationPermissionDeniedException`
-- 원래 문서가 없고 새 점포에 있으면 이미 옮긴 뒤 다시 시도한 것으로 보고 새 내용만 저장한다
+- 원래 문서가 없고 새 점포에 있으면 이미 옮긴 뒤 다시 시도한 것으로 보고 새 내용만 저장한다. 그 문서의 작성자가 다르면 다른 멤버가 먼저 옮긴 것이므로 `ReservationUpdateConflictException`으로 알린다
 - 예약을 삭제할 때 그 점포에 예약이 없으면 `ReservationNotFoundException`으로 알린다. 옮겼는데 응답만 받지 못한 상세 모달은 원래 점포에서 지우려 하므로, 알리지 않으면 새 점포에 남은 예약을 지운 것으로 보인다
 - `createdAt`은 원래 값 유지, 요금은 새 점포의 현재 요금표 적용 (D12)
 - 상세 모달은 모달을 연 채 이동할 수 있으므로 삭제·안내문·권한 판단에 `widget.reservation`이 아니라 마지막 저장값(`_saved`)을 쓴다

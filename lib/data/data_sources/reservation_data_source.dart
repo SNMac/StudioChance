@@ -71,7 +71,8 @@ abstract interface class ReservationDataSource {
   /// 생성 시각은 원래 값을 유지한다.
   ///
   /// 원래 문서가 없고 옮길 점포에 있으면, 옮겼는데 응답만 받지 못해 다시 부른 것으로 보고
-  /// 새 내용만 저장한다. 둘 다 없으면 [ReservationNotFoundException]을 던진다.
+  /// 새 내용만 저장한다. 다만 옮긴 사람(작성자)이 다르면 다른 멤버가 먼저 옮긴 것이므로
+  /// [ReservationUpdateConflictException]을 던진다. 둘 다 없으면 [ReservationNotFoundException]을 던진다.
   ///
   /// [canOverwrite]는 [updateReservation]과 같고, 원래 문서가 있을 때만 확인한다.
   Future<void> moveReservation(
@@ -339,7 +340,13 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
           );
         }
 
-        if (fromDoc.exists) _checkOverwritable(fromDoc, canOverwrite);
+        _checkOverwritable(
+          currentDoc,
+          fromDoc.exists
+              ? canOverwrite
+              // Rules는 작성자를 바꾸는 저장을 거부하므로 권한 오류가 나기 전에 확인한다
+              : (moved) => moved.writerId == reservation.writerId,
+        );
 
         final json = reservation.toJson();
         json['createdAt'] = currentDoc.data()?['createdAt'];
