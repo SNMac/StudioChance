@@ -18,4 +18,4 @@
 
 - `issueInviteCode`가 배포되지 않은 상태에서 앱이 호출하면 Android·iOS에서 `not-found`가 와 "점포를 찾을 수 없다"로 보인다. Functions를 Rules보다 먼저 배포한다(CLAUDE.md의 배포 순서).
 - 발급에 Functions cold start가 더해진다. 관리자가 가끔 하는 동작이라 감수한다.
-- 만료 상수(15분)는 앱이 표시와 공유 문구에 계속 쓰므로 앱과 Functions 양쪽에 남고 계약 테스트로 묶는다.
+- 만료 상수(15분)는 앱이 표시와 공유 문구에 계속 쓰고, Rules가 가입 신청을 유효한 초대 코드가 있는 점포에만 받는 데 쓴다. 앱·Functions·Rules에 모두 남으므로 계약 테스트로 묶는다.

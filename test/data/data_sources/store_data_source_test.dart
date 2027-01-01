@@ -856,6 +856,32 @@ void main() {
       final info = await fakeFirestore.readStoreInfo(uid, storeId);
       expect(info?['role'], 'STAFF');
     });
+
+    // 초대 코드를 조회한 뒤 만료되면 Rules가 거부한다. 흔한 실패라 Crashlytics에는 남기지 않는다
+    test('Rules가 거부하면 가입 신청 전용 예외로 알리고 기록하지 않는다', () async {
+      final storeId = FakeFirestoreHelper.generateId();
+      final uid = FakeFirestoreHelper.generateId();
+      final firestore = _DenyingFakeFirestore(
+        deniedUpdatePath: 'stores/$storeId',
+      );
+      final recorded = <Object>[];
+
+      await expectLater(
+        StoreFirestoreDataSource(
+          firestore,
+          mockFunctions,
+          recordNonFatalError: (error, _, _) async => recorded.add(error),
+        ).requestJoin(
+          storeId,
+          uid,
+          StoreMemberInfoModel(role: UserRole.staff),
+          _creatorInfo,
+        ),
+        throwsA(isA<StoreJoinRequestDeniedException>()),
+      );
+      expect(recorded, isEmpty);
+      expect(await firestore.readStoreInfo(uid, storeId), isNull);
+    });
   });
 
   // =========================================================================

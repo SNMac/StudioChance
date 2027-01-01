@@ -46,6 +46,9 @@ sealed class StoreException extends AppException {
 
     // 9. 기기 환경
     StoreDeviceClockMismatchException() => '기기의 날짜와 시간이 맞지 않습니다',
+
+    // 11. 가입 신청을 받을 수 없음
+    StoreJoinRequestDeniedException() => '가입 신청을 보낼 수 없습니다',
   };
 
   @override
@@ -106,6 +109,10 @@ sealed class StoreException extends AppException {
     StoreDeviceClockMismatchException() =>
       '기기 시계가 실제 시각과 하루 넘게 달라 점포를 삭제할 수 없습니다.\n'
           '설정에서 날짜와 시간을 자동으로 맞춘 뒤 다시 시도해 주세요.',
+
+    // 11. 가입 신청을 받을 수 없음
+    StoreJoinRequestDeniedException() =>
+      '초대 코드가 만료됐거나 점포가 삭제됐을 수 있습니다.\n점포 관리자에게 새 코드를 요청해 주세요.',
   };
 
   @override
@@ -130,6 +137,7 @@ sealed class StoreException extends AppException {
     StoreAdminHandoverRequiredException() ||
     StoreDelegationTargetInvalidException() ||
     StoreDeviceClockMismatchException() ||
+    StoreJoinRequestDeniedException() ||
     StoreUnknownException() => false,
   };
 }
@@ -317,5 +325,15 @@ class StoreDelegationTargetInvalidException extends StoreException {
 /// 없으므로, UseCase가 쓰기 전에 확인해 시계를 고치라고 안내한다 (ADR-0007)
 class StoreDeviceClockMismatchException extends StoreException {
   StoreDeviceClockMismatchException({required String message, String? code})
+    : super(message, code: code);
+}
+
+/// Rules가 가입 신청을 거부했을 때 발생하는 예외
+///
+/// 초대 코드를 조회한 뒤 신청하기 전에 코드가 만료되거나 점포가 삭제되면 난다. 멤버가 아니면
+/// 점포 문서를 읽을 수 없어 어느 쪽인지 알 수 없으므로 둘 다 안내한다.
+/// Firebase Code: `permission-denied`
+class StoreJoinRequestDeniedException extends StoreException {
+  StoreJoinRequestDeniedException({required String message, String? code})
     : super(message, code: code);
 }

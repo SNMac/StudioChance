@@ -103,10 +103,11 @@ test('ADMIN이 아니면 점포를 삭제하지 못한다', async () => {
 
 // ─── 초대 코드(inviteInfo): 발급은 issueInviteCode(Admin SDK)만 한다 (ADR-0006) ───
 
-async function seedInviteInfo() {
+/** [issuedAgoMs] 전에 발급한 초대 코드를 넣는다 */
+async function seedInviteInfo(issuedAgoMs = 0) {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await updateDoc(doc(ctx.firestore(), 'stores/s1'), {
-      inviteInfo: { inviteCode: 'AB3D9F', createdAt: new Date() },
+      inviteInfo: { inviteCode: 'AB3D9F', createdAt: new Date(Date.now() - issuedAgoMs) },
     });
   });
 }
@@ -293,6 +294,8 @@ test('삭제 예정 점포는 ADMIN도 멤버 역할을 바꾸지 못한다', as
 
 test('삭제 예정 점포에는 가입 신청을 하지 못한다', async () => {
   await seedScheduledForDeletion();
+  // 초대 코드가 없어서 거부된 것이 아님을 보려고 일부러 남긴다
+  await seedInviteInfo();
   const db = env.authenticatedContext('outsider').firestore();
   await assertFails(
     updateDoc(doc(db, 'stores/s1'), {
@@ -412,32 +415,35 @@ test('방금 만든 점포를 같은 ID로 다시 저장할 수 있다 (createSt
 });
 
 test('비멤버는 waitingMemberById에 자기 항목을 추가할 수 있다 (가입 신청)', async () => {
+  await seedInviteInfo();
   const db = env.authenticatedContext('applicant1').firestore();
   await assertSucceeds(
     updateDoc(doc(db, 'stores/s1'), {
       'waitingMemberById.applicant1': { role: 'STAFF' },
-      updatedAt: new Date(),
+      updatedAt: serverTimestamp(),
     }),
   );
 });
 
 test('가입 신청자가 남의 항목을 추가하면 거부된다', async () => {
+  await seedInviteInfo();
   const db = env.authenticatedContext('applicant1').firestore();
   await assertFails(
     updateDoc(doc(db, 'stores/s1'), {
       'waitingMemberById.someoneElse': { role: 'ADMIN' },
-      updatedAt: new Date(),
+      updatedAt: serverTimestamp(),
     }),
   );
 });
 
 test('가입 신청과 함께 다른 필드를 바꾸면 거부된다', async () => {
+  await seedInviteInfo();
   const db = env.authenticatedContext('applicant1').firestore();
   await assertFails(
     updateDoc(doc(db, 'stores/s1'), {
       'waitingMemberById.applicant1': { role: 'STAFF' },
       bankAccountNumber: '탈취',
-      updatedAt: new Date(),
+      updatedAt: serverTimestamp(),
     }),
   );
 });
@@ -689,21 +695,23 @@ test('관리자 수 판정은 멤버 값이 {role} 하나라는 전제에 기댄
 // ─── 가입 신청·신청 취소 ──────────────────────────────────────────────
 
 test('ADMIN 역할로 가입 신청하면 거부된다', async () => {
+  await seedInviteInfo();
   const db = env.authenticatedContext('applicant1').firestore();
   await assertFails(
     updateDoc(doc(db, 'stores/s1'), {
       'waitingMemberById.applicant1': { role: 'ADMIN' },
-      updatedAt: new Date(),
+      updatedAt: serverTimestamp(),
     }),
   );
 });
 
 test('뷰어 역할로 가입 신청할 수 있다', async () => {
+  await seedInviteInfo();
   const db = env.authenticatedContext('applicant1').firestore();
   await assertSucceeds(
     updateDoc(doc(db, 'stores/s1'), {
       'waitingMemberById.applicant1': { role: 'VIEWER' },
-      updatedAt: new Date(),
+      updatedAt: serverTimestamp(),
     }),
   );
 });
@@ -719,33 +727,36 @@ for (const [description, value] of [
   ['다른 필드를 더한 값', { role: 'STAFF', memo: '추가' }],
 ] as const) {
   test(`스태프·뷰어가 아닌 값으로 가입 신청하면 거부된다: ${description}`, async () => {
+    await seedInviteInfo();
     const db = env.authenticatedContext('applicant1').firestore();
     await assertFails(
       updateDoc(doc(db, 'stores/s1'), {
         'waitingMemberById.applicant1': value,
-        updatedAt: new Date(),
+        updatedAt: serverTimestamp(),
       }),
     );
   });
 }
 
 test('승인 대기자도 자기 신청을 스태프·뷰어가 아닌 값으로 바꾸지 못한다', async () => {
+  await seedInviteInfo();
   await seedWaiting('pending1', 'STAFF');
   const db = env.authenticatedContext('pending1').firestore();
   await assertFails(
     updateDoc(doc(db, 'stores/s1'), {
       'waitingMemberById.pending1': { role: 'OWNER' },
-      updatedAt: new Date(),
+      updatedAt: serverTimestamp(),
     }),
   );
 });
 
 test('이미 멤버인 사람은 가입 신청을 추가하지 못한다', async () => {
+  await seedInviteInfo();
   const db = env.authenticatedContext('staff1').firestore();
   await assertFails(
     updateDoc(doc(db, 'stores/s1'), {
       'waitingMemberById.staff1': { role: 'VIEWER' },
-      updatedAt: new Date(),
+      updatedAt: serverTimestamp(),
     }),
   );
 });
@@ -756,7 +767,7 @@ test('승인 대기자는 자기 가입 신청을 취소할 수 있다', async (
   await assertSucceeds(
     updateDoc(doc(db, 'stores/s1'), {
       'waitingMemberById.pending1': deleteField(),
-      updatedAt: new Date(),
+      updatedAt: serverTimestamp(),
     }),
   );
 });
@@ -767,10 +778,74 @@ test('남의 가입 신청은 취소하지 못한다', async () => {
   await assertFails(
     updateDoc(doc(db, 'stores/s1'), {
       'waitingMemberById.pending1': deleteField(),
-      updatedAt: new Date(),
+      updatedAt: serverTimestamp(),
     }),
   );
 });
+
+// 점포 ID만 아는 사람(추방된 전 멤버 등)이 신청을 되풀이해 관리자에게 알림을 보내지 못하게 한다
+const MINUTE_MS = 60 * 1000;
+
+const requestJoin = (uid: string, updatedAt: unknown = serverTimestamp()) =>
+  updateDoc(doc(env.authenticatedContext(uid).firestore(), 'stores/s1'), {
+    [`waitingMemberById.${uid}`]: { role: 'STAFF' },
+    updatedAt,
+  });
+
+test('초대 코드가 없는 점포에는 가입 신청을 하지 못한다', async () => {
+  await assertFails(requestJoin('applicant1'));
+
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'stores/s1'), { inviteInfo: null });
+  });
+  await assertFails(requestJoin('applicant1'));
+});
+
+test('초대 코드가 만료되기 전까지만 가입 신청을 할 수 있다', async () => {
+  await seedInviteInfo(15 * MINUTE_MS + 1000);
+  await assertFails(requestJoin('applicant1'));
+
+  await seedInviteInfo(14 * MINUTE_MS);
+  await assertSucceeds(requestJoin('applicant1'));
+});
+
+for (const [description, inviteInfo] of [
+  ['없음', { inviteCode: 'AB3D9F' }],
+  ['시각이 아닌 값', { inviteCode: 'AB3D9F', createdAt: '2099-01-01' }],
+] as const) {
+  test(`초대 코드의 발급 시각을 알 수 없으면 가입 신청을 하지 못한다: ${description}`, async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'stores/s1'), { inviteInfo });
+    });
+    await assertFails(requestJoin('applicant1'));
+  });
+}
+
+test('초대 코드가 만료된 뒤에도 가입 신청은 취소할 수 있다', async () => {
+  await seedInviteInfo(DAY_MS);
+  await seedWaiting('pending1', 'STAFF');
+  await assertSucceeds(removeSelf(dbOf('pending1'), 'pending1'));
+});
+
+// ─── 멤버가 아닌 사람도 쓸 수 있는 updatedAt ───────────────────────────
+
+for (const [description, updatedAt] of [
+  ['문자열', '어제'],
+  ['과거 시각', new Date(2020, 0, 1)],
+] as const) {
+  test(`가입 신청·신청 취소·나가기에서 수정 시각을 임의 값으로 쓰면 거부된다: ${description}`, async () => {
+    await seedInviteInfo();
+    await seedWaiting('pending1', 'STAFF');
+    await assertFails(requestJoin('applicant1', updatedAt));
+    await assertFails(removeSelf(dbOf('pending1'), 'pending1', updatedAt));
+    await assertFails(removeSelf(dbOf('staff1'), 'staff1', updatedAt));
+  });
+
+  test(`비멤버는 점포의 수정 시각만 임의 값으로 바꾸지 못한다: ${description}`, async () => {
+    await seedInviteInfo();
+    await assertFails(updateDoc(doc(dbOf('outsider'), 'stores/s1'), { updatedAt }));
+  });
+}
 
 // ─── 점포 나가기 ──────────────────────────────────────────────────────
 
@@ -779,7 +854,7 @@ test('스태프는 점포를 나갈 수 있다', async () => {
   await assertSucceeds(
     updateDoc(doc(db, 'stores/s1'), {
       'memberById.staff1': deleteField(),
-      updatedAt: new Date(),
+      updatedAt: serverTimestamp(),
     }),
   );
 });
@@ -824,7 +899,7 @@ test('removeMember 쓰기 모양으로 스태프가 나갈 수 있다', async ()
     updateDoc(doc(db, 'stores/s1'), {
       'memberById.staff1': deleteField(),
       'waitingMemberById.staff1': deleteField(),
-      updatedAt: new Date(),
+      updatedAt: serverTimestamp(),
     }),
   );
 });
@@ -836,7 +911,7 @@ test('removeMember 쓰기 모양으로 승인 대기자가 신청을 취소할 �
     updateDoc(doc(db, 'stores/s1'), {
       'memberById.pending1': deleteField(),
       'waitingMemberById.pending1': deleteField(),
-      updatedAt: new Date(),
+      updatedAt: serverTimestamp(),
     }),
   );
 });
@@ -844,11 +919,15 @@ test('removeMember 쓰기 모양으로 승인 대기자가 신청을 취소할 �
 // 앱의 removeMember는 나가기가 거부됐을 때 점포를 읽는 것까지 거부되면 점포가 없어졌다고 보고
 // 본인의 점포 항목만 지운다. 아래 세 테스트가 그 판단의 전제를 고정한다
 const dbOf = (uid: string) => env.authenticatedContext(uid).firestore();
-const removeSelf = (db: ReturnType<typeof dbOf>, uid: string) =>
+const removeSelf = (
+  db: ReturnType<typeof dbOf>,
+  uid: string,
+  updatedAt: unknown = serverTimestamp(),
+) =>
   updateDoc(doc(db, 'stores/s1'), {
     [`memberById.${uid}`]: deleteField(),
     [`waitingMemberById.${uid}`]: deleteField(),
-    updatedAt: new Date(),
+    updatedAt,
   });
 
 test('점포가 없어지면 나가기와 점포 읽기가 거부되고 본인의 점포 항목은 지울 수 있다', async () => {

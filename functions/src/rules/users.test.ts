@@ -377,6 +377,11 @@ test('점포 생성: 점포와 본인의 점포 항목을 함께 만든다', asy
 });
 
 test('가입 신청과 신청 취소: 신청자가 본인의 점포 항목을 만들고 지운다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'stores/s1'), {
+      inviteInfo: { inviteCode: 'AB3D9F', createdAt: new Date() },
+    });
+  });
   const db = dbOf('newbie');
   await assertSucceeds(
     runTransaction(db, async (tx) => {

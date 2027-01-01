@@ -133,14 +133,20 @@ test('앱 설치 ID 목록 필드 이름이 Functions·앱·Rules에서 같다',
   assert.equal(rulesField, ANALYTICS_INSTANCE_IDS_FIELD);
 });
 
-test('초대 코드 유효 시간이 Functions와 앱에서 같다', () => {
+test('초대 코드 유효 시간이 Functions·앱·Rules에서 같다', () => {
   const dartMinutes = capture(
     read('lib/constants/data_constants.dart'),
     /const int storeInviteCodeAvailableMin = (\d+);/,
     'storeInviteCodeAvailableMin',
   );
+  const rulesMinutes = capture(
+    read('firestore.rules'),
+    /request\.time <= inviteInfo\.createdAt \+ duration\.value\((\d+), 'm'\)/,
+    'firestore.rules 초대 코드 유효 시간',
+  );
 
   assert.equal(Number(dartMinutes), INVITE_CODE_AVAILABLE_MIN);
+  assert.equal(Number(rulesMinutes), INVITE_CODE_AVAILABLE_MIN);
 });
 
 test('초대 코드 길이와 문자 규칙이 Functions와 앱에서 같다', () => {

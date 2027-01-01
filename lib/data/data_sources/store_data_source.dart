@@ -397,6 +397,17 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           'updatedAt': FieldValue.serverTimestamp(),
         });
       });
+    } on FirebaseException catch (e, stackTrace) {
+      // 초대 코드를 조회한 뒤 만료된 경우가 대부분이라 일반 권한 오류로 알리지 않는다
+      throw handleFirestoreError(
+        e.code == 'permission-denied'
+            ? StoreJoinRequestDeniedException(
+                message: e.message ?? '가입 신청이 거부되었습니다: $storeId',
+                code: e.code,
+              )
+            : e,
+        stackTrace,
+      );
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
