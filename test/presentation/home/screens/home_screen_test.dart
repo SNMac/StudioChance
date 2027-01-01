@@ -19,6 +19,7 @@ import 'package:studio_chance/domain/use_cases/holiday_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/reservation_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
+import 'package:studio_chance/presentation/commons/widgets/store_color_dot.dart';
 import 'package:studio_chance/presentation/home/screens/payment_instruction_screen.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/home/widgets/monthly_calendar/monthly_calendar.dart';
@@ -195,6 +196,74 @@ void main() {
     final state = container.read(homeCalendarControllerProvider);
     expect(state.selectedStartDate, day);
     expect(state.isMonthlyCalendarVisible, isTrue);
+  });
+
+  testWidgets('월간 캘린더를 펼친 동안만 보고 있는 달의 앞뒤 두 달까지 예약을 불러온다', (tester) async {
+    await pumpHome(tester);
+    final calendar = container.read(homeCalendarControllerProvider.notifier)
+      ..selectDateFromPicker(DateTime(2031, 3, 15));
+    await tester.pumpAndSettle();
+    final loaded = <DateTime>{};
+    watchReservations = (_, month) {
+      loaded.add(month);
+      return Stream.value([]);
+    };
+
+    // 접혀 있으면 달을 넘겨도 3일 캘린더가 불러온 2~5월에서 늘지 않는다
+    calendar.setDisplayedMonth(DateTime(2031, 9));
+    await tester.pumpAndSettle();
+    expect(loaded, isEmpty);
+
+    calendar.toggleMonthlyCalendar();
+    await tester.pumpAndSettle();
+    expect(loaded, {for (var m = 7; m <= 11; m++) DateTime(2031, m)});
+
+    loaded.clear();
+    await tester.fling(
+      find.byType(MonthlyCalendar),
+      const Offset(-300, 0),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2031년 10월'), findsOneWidget);
+    expect(loaded, {DateTime(2031, 12)});
+  });
+
+  testWidgets('월간 캘린더의 점은 점포 3곳까지 그리고 더 있으면 +를 붙인다', (tester) async {
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, 15);
+    watchReservations = (storeId, month) => Stream.value([
+      if (month == DateTime(now.year, now.month))
+        fakeReservation.copyWith(
+          id: storeId,
+          storeSummary: fakeStoreSummary.copyWith(id: storeId),
+          startTime: day.add(const Duration(hours: 10)),
+          endTime: day.add(const Duration(hours: 11)),
+        ),
+    ]);
+    User userWith(int storeCount) => fakeUser.copyWith(
+      storeInfos: [
+        for (var i = 0; i < storeCount; i++)
+          fakeUser.storeInfos.first.copyWith(id: 'store-$i'),
+      ],
+    );
+    Finder inMonthly(Finder matching) =>
+        find.descendant(of: find.byType(MonthlyCalendar), matching: matching);
+
+    for (final (storeCount, hasMore) in [(3, false), (4, true)]) {
+      await pumpHome(tester, user: userWith(storeCount));
+      container
+          .read(homeCalendarControllerProvider.notifier)
+          .toggleMonthlyCalendar();
+      await tester.pumpAndSettle();
+
+      expect(inMonthly(find.byType(StoreColorDot)), findsNWidgets(3));
+      expect(
+        inMonthly(find.byIcon(CupertinoIcons.plus)),
+        hasMore ? findsOneWidget : findsNothing,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('보고 있는 연도의 공휴일을 불러온다', (tester) async {
@@ -469,6 +538,35 @@ void main() {
       expect(await sawToast(tester), isFalse);
       calendar.selectDateFromPicker(DateTime(2031, 5, 10));
       expect(await sawToast(tester), isFalse);
+    });
+
+    testWidgets('월간 캘린더에서 보고 있는 달의 실패는 펼쳐져 있을 때 알린다', (tester) async {
+      await pumpHome(tester);
+      watchReservations = (_, month) =>
+          month == DateTime(2031, 9) ? failure() : Stream.value([]);
+      final calendar = container.read(homeCalendarControllerProvider.notifier)
+        ..selectDateFromPicker(DateTime(2031, 3, 15));
+      await tester.pumpAndSettle();
+      calendar.setDisplayedMonth(DateTime(2031, 9));
+      expect(await sawToast(tester), isFalse);
+
+      calendar.toggleMonthlyCalendar();
+      expect(await sawToast(tester), isTrue);
+    });
+
+    testWidgets('월간 캘린더가 미리 불러온 달의 실패는 그 달로 넘겼을 때 알린다', (tester) async {
+      await pumpHome(tester);
+      watchReservations = (_, month) =>
+          month == DateTime(2031, 9) ? failure() : Stream.value([]);
+      final calendar = container.read(homeCalendarControllerProvider.notifier)
+        ..selectDateFromPicker(DateTime(2031, 3, 15))
+        ..toggleMonthlyCalendar();
+      await tester.pumpAndSettle();
+      calendar.setDisplayedMonth(DateTime(2031, 8));
+      expect(await sawToast(tester), isFalse);
+
+      calendar.setDisplayedMonth(DateTime(2031, 9));
+      expect(await sawToast(tester), isTrue);
     });
 
     testWidgets('다시 불러왔다가 또 실패하면 새로 알린다', (tester) async {

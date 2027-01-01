@@ -1,11 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/home/utils/calendar_events_utils.dart';
 import 'package:studio_chance/presentation/home/widgets/monthly_calendar/monthly_calendar_grid.dart';
 import 'package:studio_chance/presentation/home/widgets/monthly_calendar/monthly_calendar_header.dart';
+import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
+import 'package:studio_chance/presentation/providers/home_reservations_provider.dart';
+import 'package:studio_chance/presentation/providers/home_store_filter_controller.dart';
 
 /// 월간 캘린더 (요일 헤더 + 날짜 그리드 조합, PageView로 좌우 스크롤 가능)
 class MonthlyCalendar extends ConsumerStatefulWidget {
@@ -23,6 +28,10 @@ class _MonthlyCalendarState extends ConsumerState<MonthlyCalendar> {
   /// animateToPage 진행 중 플래그
   /// onPageChanged가 중간 페이지마다 displayedMonth를 업데이트하는 것을 방지
   bool _isAnimating = false;
+
+  /// 날짜마다 그릴 예약 점. 접으면 예약을 더 보지 않지만, 접히는 애니메이션 동안 점이 먼저
+  /// 사라지지 않도록 마지막 값을 남겨 둔다
+  Map<DateTime, List<StoreColor>> _reservationDots = const {};
 
   @override
   void initState() {
@@ -73,11 +82,34 @@ class _MonthlyCalendarState extends ConsumerState<MonthlyCalendar> {
   /// 페이지 인덱스를 해당 월의 DateTime으로 변환
   DateTime _monthForPage(int page) => DateTime(calendarMinYear, page + 1);
 
+  /// 보고 있는 달의 앞뒤 두 달까지 불러와 점을 구한다. 앞뒤 한 달만 불러오면 화면이 절반쯤
+  /// 넘어간 뒤에야 다음에 볼 달을 불러와, 빠르게 넘길 때 점이 늦게 뜬다
+  Map<DateTime, List<StoreColor>> _watchReservationDots() {
+    final month = ref.watch(
+      homeCalendarControllerProvider.select((s) => s.displayedMonth),
+    );
+    final reservations = visibleReservationsOf([
+      for (var offset = -2; offset <= 2; offset++)
+        ref.watch(
+          homeReservationsProvider(DateTime(month.year, month.month + offset))
+              .select((loaded) => loaded.value?.reservations),
+        ),
+    ], selectedStoreIds: ref.watch(homeStoreFilterControllerProvider));
+    final storeInfos = ref.watch(
+      currentUserProvider.select((user) => user.value?.memberStoreInfos),
+    );
+    return reservationDotsByDate(
+      reservations,
+      storeInfos: storeInfos ?? const [],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final selectedStartDate = ref.watch(
-      homeCalendarControllerProvider.select((s) => s.selectedStartDate),
+    final isVisible = ref.watch(
+      homeCalendarControllerProvider.select((s) => s.isMonthlyCalendarVisible),
     );
+    if (isVisible) _reservationDots = _watchReservationDots();
 
     // 외부(selectDate, goToToday 등)에서 displayedMonth가 변경될 때 PageView 동기화
     ref.listen(homeCalendarControllerProvider.select((s) => s.displayedMonth), (
@@ -132,7 +164,7 @@ class _MonthlyCalendarState extends ConsumerState<MonthlyCalendar> {
                 itemBuilder: (context, index) {
                   return MonthlyCalendarGrid(
                     displayedMonth: _monthForPage(index),
-                    selectedStartDate: selectedStartDate,
+                    reservationDots: _reservationDots,
                   );
                 },
               ),

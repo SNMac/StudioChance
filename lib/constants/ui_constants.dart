@@ -62,6 +62,8 @@ const double currentTimeCapsuleHeight = 13.0;
 // 홈 화면 - 월간 캘린더
 const double monthlyCalendarDayRowHeight = 40.0; // 날짜 셀 행 높이
 const double monthlyCalendarWeekdayRowHeight = 20.0; // 요일 헤더 행 높이
+const double monthlyCalendarDotSize = 5.0; // 예약 점 지름
+const int monthlyCalendarMaxDotCount = 3; // 날짜 칸 하나에 그리는 예약 점 수
 const double monthlyCalendarHeight =
     260.0; // 5행 기준 높이 (16=패딩 + 20=요일헤더 + 5×44.8=셀)
 
