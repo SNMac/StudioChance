@@ -8,8 +8,18 @@
 에뮬레이터 테스트(Rules·Functions 쿼리)용 설정은 별도로 추적하는 `firebase.emulator.json`을 쓰므로 이 파일들이 없어도 테스트는 돈다.
 
 ```json
-// firebase.json (Functions·Rules 배포에 필요한 부분만)
+// firebase.json (Functions·Rules·웹 문서 배포에 필요한 부분만)
 {
+  "hosting": {
+    "site": "space-manager",
+    "public": "public",
+    "cleanUrls": true,
+    "trailingSlash": false,
+    "ignore": ["firebase.json", "**/.*"]
+  },
+  "emulators": {
+    "hosting": { "port": 5055 }
+  },
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
@@ -35,6 +45,32 @@
   }
 }
 ```
+
+## 웹 문서 게시
+
+개인정보 처리방침, 이용약관, 계정 삭제 안내는 `public/`의 HTML이며 prod 프로젝트의 Hosting 사이트 `space-manager`에 올린다.
+
+| 문서 | 주소 |
+|---|---|
+| 개인정보 처리방침 | `https://space-manager.web.app/privacy` |
+| 이용약관 | `https://space-manager.web.app/terms` |
+| 계정 삭제 안내 | `https://space-manager.web.app/account-deletion` |
+
+앱과 스토어가 이 주소를 쓰므로 파일 이름을 바꾸지 않는다.
+
+```bash
+firebase emulators:start --only hosting   # http://127.0.0.1:5055 에서 확인
+firebase deploy --only hosting -P prod
+```
+
+- 문서에는 출시하는 앱이 실제로 하는 것만 적는다. 수집 항목, 받는 곳, 보관 기간을 바꾸는 작업은 같은 PR에서 문서도 고친다
+- 같은 내용을 여러 곳에 적은 것은 함께 고친다
+  - 처리를 맡기는 회사: 처리방침 7번, 이용약관 제14조, 이용약관 제15조의 예시 문구
+  - 보관 기간: 처리방침 2·3·5·7번, 계정 삭제 안내
+- **출시하기 전에 채울 것**
+  - 처리방침과 이용약관의 시행일: 맨 위의 "정식 출시일"과 맨 아래 변경 이력을 실제 날짜로 바꾼다
+  - 처리방침 14번(개인정보 보호책임자)의 전화번호: Play Console에 등록한 번호를 적는다 (#134)
+- **출시한 뒤에 고칠 때**는 지금 파일을 `public/privacy/<시행일>.html`이나 `public/terms/<시행일>.html`로 복사해 남기고, 새 문서의 변경 이력에 적용 기간과 링크를 넣는다
 
 ## Cloud Functions 배포
 
