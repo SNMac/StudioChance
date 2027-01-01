@@ -19,6 +19,17 @@ void main() {
   late MockUserDataSource mockUserDs;
   late List<Object> recorded;
 
+  const authInfo = AuthInfo(
+    uid: 'user-123',
+    email: 'test@example.com',
+    displayName: '테스트',
+    authProviders: ['google.com'],
+  );
+
+  setUpAll(
+    () => registerFallbackValue(const UserModel(id: '', email: '', name: '')),
+  );
+
   setUp(() {
     mockAuthDs = MockAuthDataSource();
     mockUserDs = MockUserDataSource();
@@ -31,13 +42,6 @@ void main() {
   });
 
   group('fetchOrCreateUser - 실패', () {
-    const authInfo = AuthInfo(
-      uid: 'user-123',
-      email: 'test@example.com',
-      displayName: '테스트',
-      authProviders: ['google.com'],
-    );
-
     Future<void> failWith(Exception error) async {
       when(() => mockUserDs.getUser(any())).thenThrow(error);
       expect(
@@ -69,13 +73,6 @@ void main() {
   });
 
   group('fetchOrCreateUser - 기존 사용자', () {
-    const authInfo = AuthInfo(
-      uid: 'user-123',
-      email: 'test@example.com',
-      displayName: '테스트',
-      authProviders: ['google.com'],
-    );
-
     setUp(() {
       when(() => mockUserDs.getUser('user-123')).thenAnswer(
         (_) async => const UserModel(
@@ -120,10 +117,6 @@ void main() {
   });
 
   group('fetchOrCreateUser - 신규 사용자', () {
-    setUpAll(
-      () => registerFallbackValue(const UserModel(id: '', email: '', name: '')),
-    );
-
     setUp(() {
       when(() => mockUserDs.getUser(any())).thenAnswer((_) async => null);
       when(() => mockUserDs.createUser(any())).thenAnswer((_) async {});
@@ -157,17 +150,6 @@ void main() {
   });
 
   group('삭제된 계정', () {
-    const authInfo = AuthInfo(
-      uid: 'user-123',
-      email: 'test@example.com',
-      displayName: '테스트',
-      authProviders: ['google.com'],
-    );
-
-    setUpAll(
-      () => registerFallbackValue(const UserModel(id: '', email: '', name: '')),
-    );
-
     setUp(() {
       when(() => mockUserDs.getUser('user-123')).thenAnswer(
         (_) async => UserModel.deleted(id: 'user-123', nickname: '닉네임'),

@@ -162,6 +162,43 @@ void main() {
     );
   });
 
+  /// [captureSaves]를 부른 뒤 등록·수정으로 Repository에 넘긴 예약
+  Reservation? capturedCreate;
+  Reservation? capturedUpdate;
+
+  void captureSaves() {
+    capturedCreate = null;
+    capturedUpdate = null;
+    when(
+      () => mockReservationRepo.createReservation(
+        reservation: any(named: 'reservation'),
+      ),
+    ).thenAnswer((invocation) async {
+      capturedCreate = invocation.namedArguments[#reservation] as Reservation;
+      return right(capturedCreate!);
+    });
+    when(
+      () => mockReservationRepo.updateReservation(
+        original: any(named: 'original'),
+        reservation: any(named: 'reservation'),
+      ),
+    ).thenAnswer((invocation) async {
+      capturedUpdate = invocation.namedArguments[#reservation] as Reservation;
+      return right(null);
+    });
+  }
+
+  /// [stored]가 저장돼 있는 것으로 한다
+  void stubStored(Reservation stored) {
+    when(
+      () => mockReservationRepo.getReservation(
+        storeId: stored.storeSummary.id,
+        reservationId: stored.id,
+        currentUid: fakeUser.id,
+      ),
+    ).thenAnswer((_) async => right(stored));
+  }
+
   // =========================================================================
   // createReservation
   // =========================================================================
@@ -370,31 +407,10 @@ void main() {
 
   // fakeReservation: 2026-05-01(금) 10:00~12:00, 4명, priceAdjustment -5,000원
   group('가격 계산', () {
-    Reservation? capturedCreate;
-    Reservation? capturedUpdate;
-
     setUp(() {
-      capturedCreate = null;
-      capturedUpdate = null;
+      captureSaves();
       when(() => mockUserRepo.getCurrentUser())
           .thenAnswer((_) async => right(fakeUser));
-      when(
-        () => mockReservationRepo.createReservation(
-          reservation: any(named: 'reservation'),
-        ),
-      ).thenAnswer((invocation) async {
-        capturedCreate = invocation.namedArguments[#reservation] as Reservation;
-        return right(capturedCreate!);
-      });
-      when(
-        () => mockReservationRepo.updateReservation(
-          original: any(named: 'original'),
-          reservation: any(named: 'reservation'),
-        ),
-      ).thenAnswer((invocation) async {
-        capturedUpdate = invocation.namedArguments[#reservation] as Reservation;
-        return right(null);
-      });
       // 기본값: 저장된 예약 없음 → 수정 시에도 현재 요금 적용
       when(
         () => mockReservationRepo.getReservation(
@@ -404,16 +420,6 @@ void main() {
         ),
       ).thenAnswer((_) async => right(null));
     });
-
-    void stubStoredReservation(Reservation stored) {
-      when(
-        () => mockReservationRepo.getReservation(
-          storeId: stored.storeSummary.id,
-          reservationId: stored.id,
-          currentUid: fakeUser.id,
-        ),
-      ).thenAnswer((_) async => right(stored));
-    }
 
     test(
       'createReservation: 점포 요금 설정으로 calculatedPrice/totalPrice를 계산해 저장한다',
@@ -503,7 +509,7 @@ void main() {
       );
 
       setUp(() {
-        stubStoredReservation(stored);
+        stubStored(stored);
         when(() => mockStoreRepo.getStore(any()))
             .thenAnswer((_) async => right(_pricedStore));
       });
@@ -589,50 +595,22 @@ void main() {
         },
       },
     );
-    Reservation? captured;
 
     setUp(() {
-      captured = null;
+      captureSaves();
       when(() => mockUserRepo.getCurrentUser())
           .thenAnswer((_) async => right(fakeUser));
       when(() => mockStoreRepo.getStore(any()))
           .thenAnswer((_) async => right(_holidayPricedStore));
       when(() => mockHolidayRepo.getHolidayCalendar(years: any(named: 'years')))
           .thenAnswer((_) async => right(mayFirstHoliday));
-      when(
-        () => mockReservationRepo.createReservation(
-          reservation: any(named: 'reservation'),
-        ),
-      ).thenAnswer((invocation) async {
-        captured = invocation.namedArguments[#reservation] as Reservation;
-        return right(captured!);
-      });
-      when(
-        () => mockReservationRepo.updateReservation(
-          original: any(named: 'original'),
-          reservation: any(named: 'reservation'),
-        ),
-      ).thenAnswer((invocation) async {
-        captured = invocation.namedArguments[#reservation] as Reservation;
-        return right(null);
-      });
     });
-
-    void stubStored(Reservation stored) {
-      when(
-        () => mockReservationRepo.getReservation(
-          storeId: stored.storeSummary.id,
-          reservationId: stored.id,
-          currentUid: fakeUser.id,
-        ),
-      ).thenAnswer((_) async => right(stored));
-    }
 
     test('createReservation: 현재 공휴일 달력으로 계산하고 공휴일 스냅샷을 저장한다', () async {
       await useCase.createReservation(reservation: reservation);
 
-      expect(captured?.calculatedPrice, 100000);
-      expect(captured?.holidayDates, ['2026-05-01']);
+      expect(capturedCreate?.calculatedPrice, 100000);
+      expect(capturedCreate?.holidayDates, ['2026-05-01']);
     });
 
     test('createReservation: 공휴일 달력을 읽지 못하면 평일로 계산한다', () async {
@@ -642,8 +620,8 @@ void main() {
       final result = await useCase.createReservation(reservation: reservation);
 
       expectRight(result);
-      expect(captured?.calculatedPrice, 20000);
-      expect(captured?.holidayDates, isEmpty);
+      expect(capturedCreate?.calculatedPrice, 20000);
+      expect(capturedCreate?.holidayDates, isEmpty);
     });
 
     group('저장된 공휴일 스냅샷이 있을 때', () {
@@ -665,8 +643,8 @@ void main() {
           ),
         );
 
-        expect(captured?.calculatedPrice, 20000);
-        expect(captured?.holidayDates, isEmpty);
+        expect(capturedUpdate?.calculatedPrice, 20000);
+        expect(capturedUpdate?.holidayDates, isEmpty);
       });
 
       test(
@@ -678,8 +656,8 @@ void main() {
             applyCurrentPrice: true,
           );
 
-          expect(captured?.calculatedPrice, 100000);
-          expect(captured?.holidayDates, ['2026-05-01']);
+          expect(capturedUpdate?.calculatedPrice, 100000);
+          expect(capturedUpdate?.holidayDates, ['2026-05-01']);
         },
       );
 
@@ -692,8 +670,8 @@ void main() {
           ),
         );
 
-        expect(captured?.calculatedPrice, 100000);
-        expect(captured?.holidayDates, ['2026-05-08']);
+        expect(capturedUpdate?.calculatedPrice, 100000);
+        expect(capturedUpdate?.holidayDates, ['2026-05-08']);
       });
     });
   });

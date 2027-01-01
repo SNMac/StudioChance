@@ -41,58 +41,25 @@ const _creatorInfo = UserStoreInfoModel(
   memo: '메모',
 );
 
-Future<void> _seedStoreWithWaitingMember(
+/// [memberUid]는 멤버로, [waitingUid]는 승인 대기자로 넣는다. 넘기지 않으면 비워 둔다
+Future<void> _seedStore(
   FakeFirebaseFirestore firestore,
-  String storeId,
-  String uid,
-) async {
-  await firestore.collection('stores').doc(storeId).set(<String, dynamic>{
-    'name': '테스트 점포',
-    'address': '서울시 강남구',
-    'addressDetail': '101호',
-    'addressGuide': '안내',
-    'memberById': <String, dynamic>{},
-    'waitingMemberById': <String, dynamic>{
-      uid: <String, dynamic>{'role': 'STAFF'},
-    },
-    'spaceOptions': <dynamic>[],
-  });
-}
-
-Future<void> _seedStoreWithMember(
-  FakeFirebaseFirestore firestore,
-  String storeId,
-  String uid,
-) async {
-  await firestore.collection('stores').doc(storeId).set(<String, dynamic>{
-    'name': '테스트 점포',
-    'address': '서울시 강남구',
-    'addressDetail': '101호',
-    'addressGuide': '안내',
-    'memberById': <String, dynamic>{
-      uid: <String, dynamic>{'role': 'STAFF'},
-    },
-    'waitingMemberById': <String, dynamic>{
-      uid: <String, dynamic>{'role': 'STAFF'},
-    },
-    'spaceOptions': <dynamic>[],
-  });
-}
-
-Future<void> _seedEmptyStore(
-  FakeFirebaseFirestore firestore,
-  String storeId,
-) async {
-  await firestore.collection('stores').doc(storeId).set(<String, dynamic>{
-    'name': '테스트 점포',
-    'address': '서울시 강남구',
-    'addressDetail': '101호',
-    'addressGuide': '안내',
-    'memberById': <String, dynamic>{},
-    'waitingMemberById': <String, dynamic>{},
-    'spaceOptions': <dynamic>[],
-  });
-}
+  String storeId, {
+  String? memberUid,
+  String? waitingUid,
+}) => firestore.collection('stores').doc(storeId).set(<String, dynamic>{
+  'name': '테스트 점포',
+  'address': '서울시 강남구',
+  'addressDetail': '101호',
+  'addressGuide': '안내',
+  'memberById': <String, dynamic>{
+    ?memberUid: <String, dynamic>{'role': 'STAFF'},
+  },
+  'waitingMemberById': <String, dynamic>{
+    ?waitingUid: <String, dynamic>{'role': 'STAFF'},
+  },
+  'spaceOptions': <dynamic>[],
+});
 
 /// 트랜잭션에서 [deniedPath]를 읽거나 [deniedUpdatePath]를 고치면 Rules처럼 거부하는
 /// [FakeFirebaseFirestore]
@@ -280,7 +247,12 @@ void main() {
       final storeId = FakeFirestoreHelper.generateId();
       final staffUid = FakeFirestoreHelper.generateId();
       await fakeFirestore.seedStoreInfo(staffUid, storeId);
-      await _seedStoreWithMember(fakeFirestore, storeId, staffUid);
+      await _seedStore(
+        fakeFirestore,
+        storeId,
+        memberUid: staffUid,
+        waitingUid: staffUid,
+      );
 
       // 폼을 연 뒤 가입 신청이 들어와도 그 사용자의 캐시까지 갱신해야 한다
       final waitingUid = FakeFirestoreHelper.generateId();
@@ -304,7 +276,7 @@ void main() {
       final storeId = FakeFirestoreHelper.generateId();
       final waitingUid = FakeFirestoreHelper.generateId();
       await fakeFirestore.seedUser(waitingUid);
-      await _seedStoreWithWaitingMember(fakeFirestore, storeId, waitingUid);
+      await _seedStore(fakeFirestore, storeId, waitingUid: waitingUid);
 
       await dataSource.updateStore(storeId, {
         'name': '변경된 점포명',
@@ -322,7 +294,7 @@ void main() {
       final firestore = _DenyingFakeFirestore(
         deniedPath: 'users/$leftUid/storeInfos/$storeId',
       );
-      await _seedStoreWithWaitingMember(firestore, storeId, leftUid);
+      await _seedStore(firestore, storeId, waitingUid: leftUid);
       final dataSource = StoreFirestoreDataSource(firestore, mockFunctions);
 
       await dataSource.updateStore(storeId, {
@@ -336,7 +308,12 @@ void main() {
       final storeId = FakeFirestoreHelper.generateId();
       final staffUid = FakeFirestoreHelper.generateId();
       await fakeFirestore.seedStoreInfo(staffUid, storeId);
-      await _seedStoreWithMember(fakeFirestore, storeId, staffUid);
+      await _seedStore(
+        fakeFirestore,
+        storeId,
+        memberUid: staffUid,
+        waitingUid: staffUid,
+      );
 
       await dataSource.updateStore(storeId, {
         'address': '변경된 주소',
@@ -348,7 +325,7 @@ void main() {
 
     test('isUnchanged에 저장 직전 문서를 넘기고, false면 충돌 예외를 던지고 쓰지 않는다', () async {
       final storeId = FakeFirestoreHelper.generateId();
-      await _seedEmptyStore(fakeFirestore, storeId);
+      await _seedStore(fakeFirestore, storeId);
       await fakeFirestore.collection('stores').doc(storeId).update({
         'address': '다른 관리자가 바꾼 주소',
       });
@@ -373,7 +350,7 @@ void main() {
 
     test('삭제된 점포를 수정하면 StoreNotFoundException을 던진다', () async {
       final storeId = FakeFirestoreHelper.generateId();
-      await _seedEmptyStore(fakeFirestore, storeId);
+      await _seedStore(fakeFirestore, storeId);
       await fakeFirestore.collection('stores').doc(storeId).update({
         'deletedAt': Timestamp.now(),
       });
@@ -692,7 +669,7 @@ void main() {
     test('승인 대기 명단에서 멤버로 옮기고 멤버의 점포 항목에도 반영한다', () async {
       final storeId = FakeFirestoreHelper.generateId();
       final uid = FakeFirestoreHelper.generateId();
-      await _seedStoreWithWaitingMember(fakeFirestore, storeId, uid);
+      await _seedStore(fakeFirestore, storeId, waitingUid: uid);
       await fakeFirestore.seedStoreInfo(uid, storeId, {
         'role': 'VIEWER',
         'isPending': true,
@@ -718,7 +695,7 @@ void main() {
     test('점포와 멤버의 점포 항목에서 역할이 함께 변경된다', () async {
       final storeId = FakeFirestoreHelper.generateId();
       final uid = FakeFirestoreHelper.generateId();
-      await _seedStoreWithMember(fakeFirestore, storeId, uid);
+      await _seedStore(fakeFirestore, storeId, memberUid: uid, waitingUid: uid);
       await fakeFirestore.seedStoreInfo(uid, storeId);
 
       await dataSource.updateMemberRole(storeId, uid, 'ADMIN');
@@ -739,7 +716,7 @@ void main() {
     test('store의 memberById에서 uid가 제거된다', () async {
       final storeId = FakeFirestoreHelper.generateId();
       final uid = FakeFirestoreHelper.generateId();
-      await _seedStoreWithMember(fakeFirestore, storeId, uid);
+      await _seedStore(fakeFirestore, storeId, memberUid: uid, waitingUid: uid);
       await fakeFirestore.seedStoreInfo(uid, storeId);
 
       await dataSource.removeMember(storeId, uid);
@@ -752,7 +729,7 @@ void main() {
     test('store의 waitingMemberById에서 uid가 제거된다', () async {
       final storeId = FakeFirestoreHelper.generateId();
       final uid = FakeFirestoreHelper.generateId();
-      await _seedStoreWithMember(fakeFirestore, storeId, uid);
+      await _seedStore(fakeFirestore, storeId, memberUid: uid, waitingUid: uid);
       await fakeFirestore.seedStoreInfo(uid, storeId);
 
       await dataSource.removeMember(storeId, uid);
@@ -765,7 +742,7 @@ void main() {
     test('멤버의 점포 항목이 제거된다', () async {
       final storeId = FakeFirestoreHelper.generateId();
       final uid = FakeFirestoreHelper.generateId();
-      await _seedStoreWithMember(fakeFirestore, storeId, uid);
+      await _seedStore(fakeFirestore, storeId, memberUid: uid, waitingUid: uid);
       await fakeFirestore.seedStoreInfo(uid, storeId);
 
       await dataSource.removeMember(storeId, uid);
@@ -798,7 +775,7 @@ void main() {
       final firestore = _DenyingFakeFirestore(
         deniedUpdatePath: 'stores/$storeId',
       );
-      await _seedStoreWithMember(firestore, storeId, uid);
+      await _seedStore(firestore, storeId, memberUid: uid, waitingUid: uid);
       await firestore.seedStoreInfo(uid, storeId);
 
       await expectLater(
@@ -820,7 +797,7 @@ void main() {
     test('store의 waitingMemberById에 신청자 정보가 저장된다', () async {
       final storeId = FakeFirestoreHelper.generateId();
       final uid = FakeFirestoreHelper.generateId();
-      await _seedEmptyStore(fakeFirestore, storeId);
+      await _seedStore(fakeFirestore, storeId);
       await fakeFirestore.seedUser(uid);
       final memberInfo = StoreMemberInfoModel(role: UserRole.staff);
       const userStoreInfo = UserStoreInfoModel(
@@ -841,7 +818,7 @@ void main() {
     test('신청자의 점포 항목이 저장된다', () async {
       final storeId = FakeFirestoreHelper.generateId();
       final uid = FakeFirestoreHelper.generateId();
-      await _seedEmptyStore(fakeFirestore, storeId);
+      await _seedStore(fakeFirestore, storeId);
       await fakeFirestore.seedUser(uid);
       final memberInfo = StoreMemberInfoModel(role: UserRole.staff);
       const userStoreInfo = UserStoreInfoModel(
@@ -897,7 +874,12 @@ void main() {
     setUp(() async {
       offlineFirestore = OfflineFakeFirestore();
       dataSource = StoreFirestoreDataSource(offlineFirestore, mockFunctions);
-      await _seedStoreWithMember(offlineFirestore, storeId, uid);
+      await _seedStore(
+        offlineFirestore,
+        storeId,
+        memberUid: uid,
+        waitingUid: uid,
+      );
       await offlineFirestore.seedStoreInfo(uid, storeId);
     });
 

@@ -27,6 +27,13 @@ void main() {
     registerFallbackValue(UserRole.staff);
   });
 
+  /// 인자와 관계없이 멤버 제거 호출 전부. `when`과 `verifyNever`에 넘긴다
+  Future<Either<Exception, void>> anyRemoveMember() =>
+      mockStoreRepo.removeMember(
+        storeId: any(named: 'storeId'),
+        uid: any(named: 'uid'),
+      );
+
   setUp(() {
     mockStoreRepo = MockStoreRepository();
     mockUserRepo = MockUserRepository();
@@ -37,12 +44,7 @@ void main() {
     );
     when(() => mockStoreRepo.getMembership(any()))
         .thenAnswer((_) async => right(membership));
-    when(
-      () => mockStoreRepo.removeMember(
-        storeId: any(named: 'storeId'),
-        uid: any(named: 'uid'),
-      ),
-    ).thenAnswer((_) async => right(null));
+    when(anyRemoveMember).thenAnswer((_) async => right(null));
     when(
       () => mockStoreRepo.updateMemberRole(
         storeId: any(named: 'storeId'),
@@ -145,12 +147,7 @@ void main() {
       );
 
       expect(expectLeft(result), isA<StoreAdminRoleChangeException>());
-      verifyNever(
-        () => mockStoreRepo.removeMember(
-          storeId: any(named: 'storeId'),
-          uid: any(named: 'uid'),
-        ),
-      );
+      verifyNever(anyRemoveMember);
     });
 
     test('스태프는 추방할 수 있다', () async {
@@ -188,12 +185,7 @@ void main() {
       );
 
       expectRight(result);
-      verifyNever(
-        () => mockStoreRepo.removeMember(
-          storeId: any(named: 'storeId'),
-          uid: any(named: 'uid'),
-        ),
-      );
+      verifyNever(anyRemoveMember);
     });
   });
 
@@ -286,12 +278,7 @@ void main() {
       expect((error as StoreAdminHandoverRequiredException).stores, [
         (id: 'store-123', name: '테스트 점포'),
       ]);
-      verifyNever(
-        () => mockStoreRepo.removeMember(
-          storeId: any(named: 'storeId'),
-          uid: any(named: 'uid'),
-        ),
-      );
+      verifyNever(anyRemoveMember);
     });
   });
 
@@ -319,12 +306,7 @@ void main() {
       final result = await useCase.cancelJoinRequest('store-123');
 
       expect(expectLeft(result), isA<StoreValidationException>());
-      verifyNever(
-        () => mockStoreRepo.removeMember(
-          storeId: any(named: 'storeId'),
-          uid: any(named: 'uid'),
-        ),
-      );
+      verifyNever(anyRemoveMember);
     });
   });
 }

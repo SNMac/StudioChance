@@ -52,6 +52,27 @@ void main() {
     dataSource = ReservationFirestoreDataSource(fakeFirestore);
   });
 
+  CollectionReference<Map<String, dynamic>> reservationsRef(String storeId) =>
+      fakeFirestore
+          .collection('stores')
+          .doc(storeId)
+          .collection('reservations');
+
+  DocumentReference<Map<String, dynamic>> docRef(String storeId, String id) =>
+      reservationsRef(storeId).doc(id);
+
+  /// 고객 이름과 문서 ID가 [name]인 예약을 넣는다
+  Future<void> seed(String name, DateTime start, DateTime end) =>
+      dataSource.createReservation(
+        _testReservation(
+          id: name,
+          storeId: storeId,
+          customerName: name,
+          startTime: start,
+          endTime: end,
+        ),
+      );
+
   // =========================================================================
   // createReservation
   // =========================================================================
@@ -66,12 +87,7 @@ void main() {
       expect(result.customerName, reservation.customerName);
       expect(result.storeId, storeId);
       // 점포 서브컬렉션 경로(stores/{storeId}/reservations/{id})에 저장되어야 한다
-      final doc = await fakeFirestore
-          .collection('stores')
-          .doc(storeId)
-          .collection('reservations')
-          .doc(result.id)
-          .get();
+      final doc = await docRef(storeId, result.id).get();
       expect(doc.exists, true);
     });
 
@@ -82,25 +98,16 @@ void main() {
       /// (fake는 필드마다 시각을 따로 구해 미세하게 다르므로 직접 넣는다)
       Future<ReservationModel> seedSaved({required Timestamp updatedAt}) async {
         final reservation = _testReservation(storeId: storeId);
-        await fakeFirestore
-            .collection('stores')
-            .doc(storeId)
-            .collection('reservations')
-            .doc(reservation.id)
-            .set({
-              ...reservation.toJson(),
-              'createdAt': createdAt,
-              'updatedAt': updatedAt,
-            });
+        await docRef(storeId, reservation.id).set({
+          ...reservation.toJson(),
+          'createdAt': createdAt,
+          'updatedAt': updatedAt,
+        });
         return reservation;
       }
 
       Future<List<Object?>> savedNames() async {
-        final saved = await fakeFirestore
-            .collection('stores')
-            .doc(storeId)
-            .collection('reservations')
-            .get();
+        final saved = await reservationsRef(storeId).get();
         return saved.docs.map((d) => d.data()['customerName']).toList();
       }
 
@@ -224,17 +231,6 @@ void main() {
         r.customerName,
     ];
 
-    Future<void> seed(String name, DateTime start, DateTime end) =>
-        dataSource.createReservation(
-          _testReservation(
-            id: name,
-            storeId: storeId,
-            customerName: name,
-            startTime: start,
-            endTime: end,
-          ),
-        );
-
     test('먼저 시작해 아직 끝나지 않은 예약까지 겹치는 예약을 모두 반환한다', () async {
       await seed(
         '안쪽',
@@ -272,17 +268,6 @@ void main() {
         r.customerName,
     ];
 
-    Future<void> seed(String name, DateTime start, DateTime end) =>
-        dataSource.createReservation(
-          _testReservation(
-            id: name,
-            storeId: storeId,
-            customerName: name,
-            startTime: start,
-            endTime: end,
-          ),
-        );
-
     test('그 기간에 걸친 예약을 모두 시작 시각 순서로 준다', () async {
       await seed('당일', DateTime(2026, 6, 10, 10), DateTime(2026, 6, 10, 12));
       await seed('다음 달까지', DateTime(2026, 6, 30), DateTime(2026, 7, 2));
@@ -304,15 +289,10 @@ void main() {
     test('파싱 실패 시 도메인 예외로 변환되어 스트림 에러로 방출된다', () async {
       // customerName 등 필수 필드가 없는 손상된 문서를 직접 주입하여
       // ReservationModel.fromJson이 TypeError를 던지도록 유도한다.
-      await fakeFirestore
-          .collection('stores')
-          .doc(storeId)
-          .collection('reservations')
-          .doc('broken-doc')
-          .set({
-            'startTime': Timestamp.fromDate(DateTime(2026, 6, 15, 10)),
-            'endTime': Timestamp.fromDate(DateTime(2026, 6, 15, 12)),
-          });
+      await docRef(storeId, 'broken-doc').set({
+        'startTime': Timestamp.fromDate(DateTime(2026, 6, 15, 10)),
+        'endTime': Timestamp.fromDate(DateTime(2026, 6, 15, 12)),
+      });
 
       final stream = dataSource.watchReservationsByDateRange(
         storeId,
@@ -330,12 +310,10 @@ void main() {
     // ArgumentError를 던진다
     test('모르는 enum 값이 담긴 문서도 파싱 오류로 알린다', () async {
       final reservation = _testReservation(storeId: storeId);
-      await fakeFirestore
-          .collection('stores')
-          .doc(storeId)
-          .collection('reservations')
-          .doc(reservation.id)
-          .set({...reservation.toJson(), 'paymentMethod': 'ADDED_LATER'});
+      await docRef(
+        storeId,
+        reservation.id,
+      ).set({...reservation.toJson(), 'paymentMethod': 'ADDED_LATER'});
 
       await expectLater(
         dataSource.watchReservationsByDateRange(
@@ -350,15 +328,10 @@ void main() {
     test('스트림 에러 전파 시 원본 StackTrace(파싱 실패 지점)가 보존된다', () async {
       // handleFirestoreError가 새 스택트레이스로 throw하지 않고
       // Error.throwWithStackTrace로 원본 StackTrace를 그대로 전달하는지 검증한다.
-      await fakeFirestore
-          .collection('stores')
-          .doc(storeId)
-          .collection('reservations')
-          .doc('broken-doc')
-          .set({
-            'startTime': Timestamp.fromDate(DateTime(2026, 6, 15, 10)),
-            'endTime': Timestamp.fromDate(DateTime(2026, 6, 15, 12)),
-          });
+      await docRef(storeId, 'broken-doc').set({
+        'startTime': Timestamp.fromDate(DateTime(2026, 6, 15, 10)),
+        'endTime': Timestamp.fromDate(DateTime(2026, 6, 15, 12)),
+      });
 
       final stream = dataSource.watchReservationsByDateRange(
         storeId,
@@ -450,13 +423,6 @@ void main() {
 
   group('moveReservation', () {
     const toStoreId = 'other-store';
-
-    DocumentReference<Map<String, dynamic>> docRef(String storeId, String id) =>
-        fakeFirestore
-            .collection('stores')
-            .doc(storeId)
-            .collection('reservations')
-            .doc(id);
 
     test('새 점포에 같은 id로 문서를 만들고 원래 점포의 문서를 삭제한다', () async {
       final created = await dataSource.createReservation(
@@ -603,12 +569,7 @@ void main() {
 
       await dataSource.deleteReservation(storeId, created.id);
 
-      final doc = await fakeFirestore
-          .collection('stores')
-          .doc(storeId)
-          .collection('reservations')
-          .doc(created.id)
-          .get();
+      final doc = await docRef(storeId, created.id).get();
       expect(doc.exists, false);
     });
 
