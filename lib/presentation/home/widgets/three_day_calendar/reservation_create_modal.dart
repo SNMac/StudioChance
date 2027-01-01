@@ -374,8 +374,17 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
   void _applyOcrResult(ReservationOcrResult result) {
     final unmatched = <String>[];
     final startTime = result.bookableStartTime;
-    final endTime = result.bookableEndTime;
     final isAllDay = result.isAllDay ?? false;
+    final readEndTime = result.bookableEndTime;
+    // 자정을 넘긴 퇴실을 입실과 같은 날짜로 읽으면(예: 22:00~02:00) 저장할 수 없는 시각이 된다.
+    // 입실보다 늦지 않은 퇴실은 읽지 못한 것으로 본다
+    final endTime =
+        !isAllDay &&
+            startTime != null &&
+            readEndTime != null &&
+            !readEndTime.isAfter(startTime)
+        ? null
+        : readEndTime;
 
     setState(() {
       if (result.customerName != null) {
@@ -418,8 +427,14 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
         _startTime = range.start;
         _endTime = range.end;
       }
+      // 열린 휠은 이전 값에 머물러 있어, 돌리면 읽은 값을 이전 값 기준으로 덮어쓴다
+      _isStartPickerOpen = false;
+      _isEndPickerOpen = false;
       _platform = result.platform ?? ReservationPlatform.other;
-      _memoController.text = result.memo ?? '';
+      // 직접 입력할 때와 같은 글자 수까지만 넣는다
+      _memoController.text = (result.memo ?? '').characters
+          .take(maxMemoCharCount)
+          .toString();
     });
 
     final ocrStoreName = result.storeName;

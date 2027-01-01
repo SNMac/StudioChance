@@ -11,6 +11,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/enums/weekday.dart';
 import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/day_group.dart';
 import 'package:studio_chance/domain/entities/headcount_rule.dart';
 import 'package:studio_chance/domain/entities/holiday_calendar.dart';
@@ -25,6 +26,7 @@ import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/domain/use_cases/holiday_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/reservation_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
+import 'package:studio_chance/presentation/commons/widgets/input_form/memo_text_field.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_create_modal.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_detail_modal.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
@@ -224,6 +226,7 @@ void main() {
     DateTime? startTime,
     DateTime? endTime,
     bool? isAllDay,
+    String? memo,
   }) async {
     ocrController(tester).emit(
       ReservationOcrResult(
@@ -235,6 +238,7 @@ void main() {
         startTime: startTime,
         endTime: endTime,
         isAllDay: isAllDay,
+        memo: memo,
       ),
     );
     await tester.pumpAndSettle();
@@ -1364,6 +1368,9 @@ void main() {
       for (final (reason, endTime) in [
         ('읽지 못하면', null),
         ('범위 밖으로 읽으면', DateTime(2062, 5, 1, 12)),
+        // 자정을 넘긴 퇴실을 입실과 같은 날짜로 읽은 경우다
+        ('입실보다 이르게 읽으면', DateTime(2026, 4, 24, 2)),
+        ('입실과 같게 읽으면', DateTime(2026, 4, 24, 15)),
       ]) {
         testWidgets('자동 입력이 입실만 넣고 퇴실을 $reason 퇴실을 새 입실에 맞추고 확인하라고 알린다', (
           tester,
@@ -1380,6 +1387,33 @@ void main() {
           expect(find.text('2026. 04. 24. (금) 16:00'), findsOneWidget);
         });
       }
+
+      // 열린 휠은 이전 값에 머물러 있어, 돌리면 읽은 값을 이전 값 기준으로 덮어쓴다
+      for (final label in ['입실 일시', '퇴실 일시']) {
+        testWidgets('자동 입력하면 열려 있던 $label 휠을 닫는다', (tester) async {
+          await open(tester, fakeReservation);
+          await tester.tap(find.text(label));
+          await tester.pumpAndSettle();
+          expect(find.byType(CupertinoDatePicker), findsOneWidget);
+
+          await readScreenshot(
+            tester,
+            startTime: DateTime(2026, 4, 24, 15),
+            endTime: DateTime(2026, 4, 24, 18),
+          );
+
+          expect(find.byType(CupertinoDatePicker), findsNothing);
+        });
+      }
+    });
+
+    testWidgets('$name 창에 자동 입력한 메모는 입력할 수 있는 글자 수까지만 들어간다', (tester) async {
+      await open(tester, fakeReservation);
+      // 이모지 하나는 UTF-16으로 두 단위지만 한 글자로 센다
+      await readScreenshot(tester, memo: '😀' * (maxMemoCharCount + 1));
+
+      final memo = tester.widget<MemoTextField>(find.byType(MemoTextField));
+      expect(memo.controller.text, '😀' * maxMemoCharCount);
     });
   }
 }
