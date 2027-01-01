@@ -24,10 +24,12 @@
   - 해제한 계정으로 다시 로그인하면 이메일이 다를 때는 새 계정이 생긴다. 이메일이 같으면 콘솔 설정상 같은 이메일의 계정을 둘 만들 수 없다. Google(`@gmail.com`)은 원래 계정에 자동으로 다시 연동되는 것을 dev에서 확인했다. Apple은 확인하지 않았고, 로그인이 거부될 수도 있다
   - 연동 상태는 `linkedProvidersProvider`(Firebase Auth의 `providerData`)로 본다. Firestore의 `authProviders`는 로그인할 때만 갱신된다
 - 하단 메뉴는 `AppInfoSection`이다. '리뷰 및 별점 주기'는 스토어 주소가 생길 때까지 준비 중이라고만 알린다 (#123). '문의하기' 메일은 로그인 실패 안내 창과 같은 `openSupportEmail`로 연다
+- 개인정보 처리방침과 이용약관은 하단 메뉴, 로그인 화면, 가입 동의 화면에서 연다. 웹 문서라 `openLink`가 앱 위에 인앱 브라우저로 띄운다
 - 스크린샷 전송·사용 데이터 수집 동의는 하단 메뉴에서 여는 개인정보 설정(`PrivacySettingsScreen`)에서 바꾼다 (ADR-0010)
   - 다른 기기에서 바꾼 동의는 `ConsentSyncController`가 받아 사용자 정보를 다시 읽는다. 화면에서 따로 새로 고치지 않는다
   - 처음 묻는 곳은 따로 있다. 스크린샷 전송은 예약 모달의 '스크린샷으로 자동 입력'(`ensureScreenshotConsent`), 사용 데이터 수집은 가입 첫 화면(`OnboardingConsentScreen`)이다
-  - 보내는 정보·받는 곳·목적이 바뀌면 세 곳의 문구를 함께 고치고 `ConsentType.noticeVersion`을 올린다
+  - 자세한 안내문은 `consent_notice.dart` 한 곳에 있고, 동의를 묻는 화면과 개인정보 설정의 '자세히 보기'가 함께 쓴다. 개인정보 처리방침과 같은 내용이어야 하며 `consent_notice_test.dart`가 비교한다
+  - 보내는 정보·받는 곳·목적이 바뀌면 안내문과 그 짧은 설명(`summary`, 스위치·체크 항목 아래에 보인다)을 함께 고치고 `ConsentType.noticeVersion`을 올린다
 - 폰트를 추가하면 라이선스 원문을 `assets/licenses/`에 넣고 `registerFontLicenses`에 등록한다. Flutter는 패키지의 라이선스만 자동으로 모은다
 - 마이페이지 아래 화면(계정·계정 삭제·개인정보 설정·점포 상세·멤버·위임·내 설정·승인 대기 모달)은 실패를 스스로 알리지 않는다. 뒤에 깔린 `MyPageScreen`이 한 번만 알린다 — 아래 화면도 들으면 다이얼로그가 두 번 뜬다 (그 리스너 주석)
 - 승인 대기 멤버 관리는 `showPendingMemberModal(context, storeId)` 모달이며, 점포 상세의 '승인 대기' 행과 가입 신청 알림 딥링크 두 곳에서 같은 모달을 연다.

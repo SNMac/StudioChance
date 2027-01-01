@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/presentation/commons/admin_store_registration/screens/admin_store_registration_screen.dart';
+import 'package:studio_chance/presentation/commons/consent_notice/consent_notice.dart';
+import 'package:studio_chance/presentation/commons/consent_notice/consent_notice_screen.dart';
 import 'package:studio_chance/presentation/commons/invite_code/controllers/invite_code_verification_controller.dart';
 import 'package:studio_chance/presentation/commons/invite_code/screens/invite_code_input_screen.dart';
 import 'package:studio_chance/presentation/commons/invite_code/screens/invite_code_verified_screen.dart';
@@ -140,6 +142,13 @@ GoRoute _inviteCodeColorRoute() => GoRoute(
   ),
 );
 
+/// 사용 데이터 수집 안내문 (가입 동의 화면, 개인정보 설정 공유)
+GoRoute _usageDataNoticeRoute() => GoRoute(
+  path: SCRoute.usageDataNotice.path,
+  builder: (context, state) =>
+      const ConsentNoticeScreen(notice: usageDataNotice),
+);
+
 /// 하단 탭바의 탭들. 한 번 연 탭은 다른 탭으로 옮겨도 버리지 않는다. 로그아웃하면 탭 밖의
 /// 화면으로 나가므로 모두 버린다. 위젯 테스트도 이 라우트로 실제 탭 이동을 확인한다
 StatefulShellRoute tabsRoute(List<GoRoute> tabs) => StatefulShellRoute(
@@ -223,6 +232,14 @@ GoRoute myPageRoute() => GoRoute(
     GoRoute(
       path: SCRoute.privacySettings.path,
       builder: (context, state) => const PrivacySettingsScreen(),
+      routes: [
+        _usageDataNoticeRoute(),
+        GoRoute(
+          path: SCRoute.screenshotNotice.path,
+          builder: (context, state) =>
+              const ConsentNoticeScreen(notice: screenshotNotice),
+        ),
+      ],
     ),
     // 점포 상세 — 위치는 storeDetailLocation(storeId)
     GoRoute(

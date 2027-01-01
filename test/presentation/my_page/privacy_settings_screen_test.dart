@@ -50,7 +50,7 @@ void main() {
     expect(isOn(tester, ConsentType.usageData), isFalse);
   });
 
-  for (final type in ConsentType.values) {
+  for (final type in titles.keys) {
     for (final isAgreed in [true, false]) {
       testWidgets('${titles[type]}: ${isAgreed ? '켜면 동의' : '끄면 철회'}를 저장한다', (
         tester,
@@ -84,6 +84,21 @@ void main() {
       });
     }
   }
+
+  testWidgets('동의마다 자세한 안내를 연다', (tester) async {
+    await openSettings(tester, userAgreedTo({}));
+
+    for (final (index, title) in ['보내는 항목', '수집하는 항목'].indexed) {
+      await tester.tap(find.text('자세히 보기').at(index));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+    }
+
+    expect(isOn(tester, ConsentType.screenshot), isFalse);
+    expect(isOn(tester, ConsentType.usageData), isFalse);
+  });
 
   testWidgets('이 화면에서 바꾼 뒤에도 다른 기기에서 바꾼 동의를 보여준다', (tester) async {
     const type = ConsentType.usageData;

@@ -31,7 +31,7 @@ import 'package:studio_chance/presentation/commons/extensions/time_formatter.dar
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar.dart';
 import 'package:studio_chance/presentation/home/widgets/reservation_overlap_dialog.dart';
-import 'package:studio_chance/presentation/home/widgets/screenshot_consent_dialog.dart';
+import 'package:studio_chance/presentation/home/widgets/screenshot_consent.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/holiday_price_note.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/price_breakdown_sheet.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_status_icon.dart';
