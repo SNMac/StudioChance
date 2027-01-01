@@ -55,8 +55,7 @@ class StoreColorSelectionScreen extends ConsumerWidget {
       body: SafeAreaWithPadding(
         child: GroupedFormContainer(
           children: StoreColor.values.map((color) {
-            return TitleSelectionButton<StoreColor>(
-              value: color,
+            return TitleSelectionButton(
               title: color.displayName,
               isSelected: selectedColor == color,
               leading: StoreColorDot(color: color),

@@ -54,8 +54,7 @@ class TimeSlotInputForm extends StatefulWidget {
   State<TimeSlotInputForm> createState() => _TimeSlotInputFormState();
 }
 
-class _TimeSlotInputFormState extends State<TimeSlotInputForm>
-    with TickerProviderStateMixin {
+class _TimeSlotInputFormState extends State<TimeSlotInputForm> {
   late final TextEditingController _priceController;
   late final FocusNode _priceFocusNode;
 

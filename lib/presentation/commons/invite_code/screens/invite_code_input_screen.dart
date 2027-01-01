@@ -32,9 +32,6 @@ class _InviteCodeInputScreenState extends ConsumerState<InviteCodeInputScreen> {
   void initState() {
     super.initState();
     _inviteCodeController = TextEditingController();
-    _inviteCodeController.addListener(() {
-      setState(() {});
-    });
   }
 
   @override

@@ -4,8 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 
-class TitleSelectionButton<T> extends StatelessWidget {
-  final T value;
+class TitleSelectionButton extends StatelessWidget {
   final String title;
 
   /// 제목 아래에 표시할 설명. 있으면 행이 내용만큼 높아진다
@@ -16,7 +15,6 @@ class TitleSelectionButton<T> extends StatelessWidget {
 
   const TitleSelectionButton({
     super.key,
-    required this.value,
     required this.title,
     this.description,
     required this.isSelected,

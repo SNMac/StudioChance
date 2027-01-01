@@ -34,13 +34,9 @@ class MemoTextField extends StatefulWidget {
 }
 
 class _MemoTextFieldState extends State<MemoTextField> {
-  late final FocusNode _focusNode;
-
   @override
   void initState() {
     super.initState();
-    _focusNode = FocusNode();
-    _focusNode.addListener(_updateState);
     widget.controller.addListener(_updateState);
   }
 
@@ -50,9 +46,7 @@ class _MemoTextFieldState extends State<MemoTextField> {
 
   @override
   void dispose() {
-    _focusNode.removeListener(_updateState);
     widget.controller.removeListener(_updateState);
-    _focusNode.dispose();
     super.dispose();
   }
 
@@ -64,7 +58,6 @@ class _MemoTextFieldState extends State<MemoTextField> {
       children: [
         TextField(
           controller: widget.controller,
-          focusNode: _focusNode,
           onChanged: widget.onChanged,
           inputFormatters: widget.inputFormatters,
           autofocus: widget.autofocus,

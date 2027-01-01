@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 
 extension IntTimeFormatter on int {
@@ -21,18 +20,6 @@ extension IntTimeFormatter on int {
     if (rest == 0) return '$hours시간';
     return '$hours시간 $rest분';
   }
-
-  /// 분(int)을 Flutter의 TimeOfDay 객체로 변환
-  /// ShowTimePicker의 initialTime에 넣을 때 유용함
-  TimeOfDay get toTimeOfDay {
-    return TimeOfDay(hour: this ~/ 60, minute: this % 60);
-  }
-}
-
-extension TimeOfDayConverter on TimeOfDay {
-  /// TimeOfDay를 분(int)으로 변환
-  /// 저장할 때 유용함
-  int get toMinutes => hour * 60 + minute;
 }
 
 extension DateTimeFormatter on DateTime {

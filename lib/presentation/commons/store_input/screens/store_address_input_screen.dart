@@ -43,10 +43,6 @@ class _StoreAddressInputScreenState
     super.initState();
     _addressDetaillController = TextEditingController();
     _addressGuideController = TextEditingController();
-
-    _addressDetaillController.addListener(() {
-      setState(() {});
-    });
   }
 
   @override

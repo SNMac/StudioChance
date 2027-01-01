@@ -75,8 +75,7 @@ class _DelegateAdminScreenState extends ConsumerState<DelegateAdminScreen> {
                     header: const GroupedFormCaption.header('새 관리자'),
                     children: [
                       for (final member in candidates)
-                        TitleSelectionButton<String>(
-                          value: member.user.id,
+                        TitleSelectionButton(
                           title: member.user.displayName,
                           isSelected: member.user.id == _targetUid,
                           onPressed: () =>
@@ -88,8 +87,7 @@ class _DelegateAdminScreenState extends ConsumerState<DelegateAdminScreen> {
                     header: const GroupedFormCaption.header('위임 후 내 역할'),
                     children: [
                       for (final role in [UserRole.staff, UserRole.viewer])
-                        TitleSelectionButton<UserRole>(
-                          value: role,
+                        TitleSelectionButton(
                           title: role.displayName,
                           isSelected: role == _myNewRole,
                           onPressed: () => setState(() => _myNewRole = role),

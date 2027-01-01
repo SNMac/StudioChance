@@ -1,8 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 extension ContextColors on BuildContext {
-  Color get black => CupertinoDynamicColor.resolve(CupertinoColors.black, this);
-
   Color get white => CupertinoDynamicColor.resolve(CupertinoColors.white, this);
 
   Color get systemRed =>
@@ -40,16 +38,8 @@ extension ContextColors on BuildContext {
   Color get inactiveGray =>
       CupertinoDynamicColor.resolve(CupertinoColors.inactiveGray, this);
 
-  Color get placeholderText =>
-      CupertinoDynamicColor.resolve(CupertinoColors.placeholderText, this);
-
   Color get systemBackground =>
       CupertinoDynamicColor.resolve(CupertinoColors.systemBackground, this);
-
-  Color get tertiarySystemBackground => CupertinoDynamicColor.resolve(
-    CupertinoColors.tertiarySystemBackground,
-    this,
-  );
 
   Color get systemGroupedBackground => CupertinoDynamicColor.resolve(
     CupertinoColors.systemGroupedBackground,
@@ -65,10 +55,4 @@ extension ContextColors on BuildContext {
     CupertinoColors.tertiarySystemGroupedBackground,
     this,
   );
-
-  Color get darkBackgroundGray =>
-      CupertinoDynamicColor.resolve(CupertinoColors.darkBackgroundGray, this);
-
-  Color get transparent =>
-      CupertinoDynamicColor.resolve(CupertinoColors.transparent, this);
 }

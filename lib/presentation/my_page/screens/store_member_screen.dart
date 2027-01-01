@@ -79,8 +79,7 @@ class StoreMemberScreen extends ConsumerWidget {
                     header: const GroupedFormCaption.header('역할'),
                     children: [
                       for (final role in [UserRole.staff, UserRole.viewer])
-                        TitleSelectionButton<UserRole>(
-                          value: role,
+                        TitleSelectionButton(
                           title: role.displayName,
                           description: role.displayDescription,
                           isSelected: member.role == role,

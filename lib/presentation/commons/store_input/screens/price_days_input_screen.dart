@@ -90,8 +90,7 @@ class PriceDaysInputScreen extends ConsumerWidget {
                 final isSelected = selectedDays.contains(day);
                 final isDisabled = unavailableDays.contains(day);
 
-                return TitleSelectionButton<Weekday>(
-                  value: day,
+                return TitleSelectionButton(
                   title: day.displayName,
                   isSelected: isSelected,
                   onPressed: isDisabled
