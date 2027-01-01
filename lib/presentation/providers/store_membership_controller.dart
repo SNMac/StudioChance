@@ -134,6 +134,10 @@ class StoreMembershipController extends _$StoreMembershipController
         if (e is StorePermissionDeniedException) {
           ref.invalidate(storeDetailProvider(storeId));
         }
+        // 기한이 지난 점포는 사용자 정보를 다시 읽어야 점포 목록에서 빠진다
+        if (e is StoreRestoreDeadlinePassedException) {
+          ref.invalidate(currentUserProvider);
+        }
       },
     );
   }

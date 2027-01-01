@@ -49,7 +49,7 @@ final class StoreMembershipControllerProvider
 }
 
 String _$storeMembershipControllerHash() =>
-    r'a1867cf89b9a8ba3c475df5926996382703c5f8b';
+    r'4b488492c540dca06cc973efdfa61c0c76cbe5a5';
 
 /// 점포 멤버 구성을 바꾸는 액션(역할 변경·추방·관리자 위임·점포 나가기·신청 취소·
 /// 점포 삭제·점포 복구·영구 삭제)을 UseCase에 위임한다. (CLAUDE.md "Presentation → Domain 접근 규칙")
