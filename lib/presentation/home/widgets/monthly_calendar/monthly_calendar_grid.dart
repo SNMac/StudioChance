@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
+import 'package:studio_chance/presentation/home/utils/calendar_day_kind.dart';
+import 'package:studio_chance/presentation/providers/holiday_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
 
 /// 월간 캘린더 날짜 그리드 (5행 × 7열 고정)
@@ -54,6 +56,10 @@ class MonthlyCalendarGrid extends ConsumerWidget {
     final selectedDay2 = selectedDay1.add(const Duration(days: 1));
     final selectedDay3 = selectedDay1.add(const Duration(days: 2));
 
+    final holidays = ref.watch(
+      holidayCalendarControllerProvider.select((s) => s.calendar),
+    );
+
     return Column(
       children: List.generate(6, (row) {
         return Expanded(
@@ -101,15 +107,12 @@ class MonthlyCalendarGrid extends ConsumerWidget {
                   cellDate.month == today.month &&
                   cellDate.day == today.day;
 
-              // 기본 텍스트 색상 (요일 기준)
-              final Color baseColor;
-              if (col == 0) {
-                baseColor = context.systemRed;
-              } else if (col == 6) {
-                baseColor = context.systemBlue;
-              } else {
-                baseColor = context.label;
-              }
+              // 기본 텍스트 색상 (요일·공휴일 기준)
+              final baseColor = switch (calendarDayKindOf(cellDate, holidays)) {
+                CalendarDayKind.sundayOrHoliday => context.systemRed,
+                CalendarDayKind.saturday => context.systemBlue,
+                CalendarDayKind.weekday => context.label,
+              };
 
               // 이전/다음 달 날짜는 opacity 0.3 적용
               final Color textColor = isCurrentMonth

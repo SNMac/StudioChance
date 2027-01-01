@@ -52,9 +52,19 @@ void main() {
   late Stream<List<Reservation>> Function(String storeId, DateTime month)
   watchReservations;
 
+  /// 공휴일을 조회한 연도
+  late Set<int> holidayYears;
+
+  /// 공휴일을 읽지 못하는 상태인지
+  late bool isHolidayOffline;
+
   setUpAll(() => registerFallbackValue(FakeReservation()));
 
-  setUp(() => watchReservations = (_, _) => Stream.value([]));
+  setUp(() {
+    watchReservations = (_, _) => Stream.value([]);
+    holidayYears = {};
+    isHolidayOffline = false;
+  });
 
   /// [settle]이 false면 첫 화면만 그린다. 토스트는 pumpAndSettle을 하는 동안 사라진다
   Future<void> pumpHome(
@@ -72,7 +82,12 @@ void main() {
     creation = Completer();
     final holidayUseCase = MockHolidayUseCase();
     when(() => holidayUseCase.getHolidayCalendar(years: any(named: 'years')))
-        .thenAnswer((_) async => right(const HolidayCalendar()));
+        .thenAnswer((invocation) async {
+          holidayYears.addAll(invocation.namedArguments[#years] as Set<int>);
+          return isHolidayOffline
+              ? left(Exception('네트워크 오류'))
+              : right(const HolidayCalendar());
+        });
     final storeUseCase = MockStoreUseCase();
     when(() => storeUseCase.getSpaceOptions(any()))
         .thenAnswer((_) => spaces.future);
@@ -147,6 +162,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  void reopenApp(WidgetTester tester) {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+  }
+
   final addButton = find.byIcon(CupertinoIcons.plus);
   final modal = find.byType(ReservationCreateModal, skipOffstage: false);
 
@@ -167,6 +195,59 @@ void main() {
     final state = container.read(homeCalendarControllerProvider);
     expect(state.selectedStartDate, day);
     expect(state.isMonthlyCalendarVisible, isTrue);
+  });
+
+  testWidgets('보고 있는 연도의 공휴일을 불러온다', (tester) async {
+    await pumpHome(tester);
+    final calendar = container.read(homeCalendarControllerProvider.notifier);
+
+    calendar.selectDateFromPicker(DateTime(2031, 5, 15));
+    await tester.pumpAndSettle();
+    expect(holidayYears, contains(2031));
+    expect(holidayYears, isNot(contains(2032)));
+
+    // 12월 달력에는 다음 해 1월, 1월 달력에는 전년 12월의 날짜도 보인다
+    calendar.setDisplayedMonth(DateTime(2031, 12));
+    await tester.pumpAndSettle();
+    expect(holidayYears, contains(2032));
+    calendar.setDisplayedMonth(DateTime(2040));
+    await tester.pumpAndSettle();
+    expect(holidayYears, containsAll([2039, 2040]));
+  });
+
+  group('불러오지 못한 공휴일은', () {
+    final thisYear = DateTime.now().year;
+
+    Future<void> failToLoad(WidgetTester tester) async {
+      isHolidayOffline = true;
+      await pumpHome(tester);
+      expect(holidayYears, containsAll([thisYear, thisYear + 1]));
+      holidayYears.clear();
+      isHolidayOffline = false;
+    }
+
+    testWidgets('앱을 다시 열면 다시 불러온다', (tester) async {
+      await failToLoad(tester);
+
+      reopenApp(tester);
+      await tester.pumpAndSettle();
+      expect(holidayYears, containsAll([thisYear, thisYear + 1]));
+
+      // 불러온 연도는 다시 조회하지 않는다
+      holidayYears.clear();
+      reopenApp(tester);
+      await tester.pumpAndSettle();
+      expect(holidayYears, isEmpty);
+    });
+
+    testWidgets('다른 탭에 다녀오면 다시 불러온다', (tester) async {
+      await failToLoad(tester);
+
+      await openTab(tester, '마이페이지');
+      expect(holidayYears, isEmpty);
+      await openTab(tester, '홈');
+      expect(holidayYears, containsAll([thisYear, thisYear + 1]));
+    });
   });
 
   group('달력이 다루는 범위의 끝에서', () {
@@ -405,19 +486,6 @@ void main() {
       reservations.addError(error);
       expect(await sawToast(tester), isTrue);
     });
-
-    void reopenApp(WidgetTester tester) {
-      for (final state in [
-        AppLifecycleState.inactive,
-        AppLifecycleState.hidden,
-        AppLifecycleState.paused,
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]) {
-        tester.binding.handleAppLifecycleStateChanged(state);
-      }
-    }
 
     testWidgets('홈에 다시 들어오면 또 알린다', (tester) async {
       watchReservations = (_, _) => failure();
