@@ -262,6 +262,30 @@ void main() {
     expect(find.text('오류'), findsNothing);
   });
 
+  testWidgets('계정 삭제를 확인하는 동안 뒤로 가면 계정 삭제 화면을 열지 않는다', (tester) async {
+    final harness = MyPageHarness(
+      user: fakeUser,
+      initialLocation: SCRoute.account.fullPath,
+    );
+    final checking = Completer<Either<Exception, List<StoreRef>>>();
+    when(() => harness.authUseCase.findStoresBlockingDeletion())
+        .thenAnswer((_) => checking.future);
+    await tester.pumpWidget(harness.build());
+    await tester.pumpAndSettle();
+    await tester.tap(accountDeletionButton);
+    await tester.pump();
+
+    // 닫히는 애니메이션이 끝나기 전에 확인이 끝난다
+    harness.router.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    checking.complete(right([]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('계정을 삭제할까요?'), findsNothing);
+    expect(harness.router.state.uri.path, SCRoute.myPage.fullPath);
+  });
+
   testWidgets('계정 삭제가 막히면 막힌 점포를 보여주고, 행을 탭하면 그 점포 상세로 간다', (tester) async {
     final harness = MyPageHarness(
       user: fakeUser,

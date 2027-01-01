@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/extensions/social_provider_font.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
@@ -223,6 +224,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     }
 
     if (stores == null || !mounted) return;
+    if (!context.isInVisibleTab || !context.isCurrentScreen) return;
     unawaited(context.push(SCRoute.accountDeletion.fullPath, extra: stores));
   }
 }
