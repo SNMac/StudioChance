@@ -4,6 +4,9 @@ const int maxMemoCharCount = 500;
 /// 점포 이름·점포 별명 최대 글자 수
 const int maxStoreNameCharCount = 15;
 
+/// 공간 이름 최대 글자 수
+const int maxSpaceNameCharCount = 20;
+
 /// 닉네임 최대 글자 수
 const int maxNicknameCharCount = 10;
 

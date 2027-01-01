@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
 import 'package:studio_chance/presentation/commons/store_input/screens/store_form_screen.dart';
@@ -230,6 +231,27 @@ void main() {
 
     expect(find.widgetWithText(TextField, '공간 1 (복사)'), findsOneWidget);
     expect(find.byType(PriceSettingInputForm), findsNWidgets(3));
+  });
+
+  testWidgets('이름이 입력 제한까지 찬 공간을 복사해도 제한을 넘지 않는다', (tester) async {
+    // 여러 코드 단위로 된 이모지가 잘리는 자리에 있어도 글자 단위로 자른다
+    const kept = '스튜디오찬스수원영통점지하일👨‍👩‍👧';
+    const name = '$kept연습실가나';
+    expect(name.characters, hasLength(maxSpaceNameCharCount));
+    await openEditScreen(
+      tester,
+      store: fakeStore.copyWith(
+        spaceOptions: [fakeStore.spaceOptions.first.copyWith(name: name)],
+      ),
+    );
+
+    await tester.ensureVisible(copyButtonOf(name));
+    await tester.tap(copyButtonOf(name));
+    await tester.pumpAndSettle();
+
+    const copied = '$kept (복사)';
+    expect(copied.characters, hasLength(maxSpaceNameCharCount));
+    expect(find.widgetWithText(TextField, copied), findsOneWidget);
   });
 
   testWidgets('공간이 5개가 되면 더 복사할 수 없다', (tester) async {

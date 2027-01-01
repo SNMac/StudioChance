@@ -595,9 +595,11 @@ class _SpaceOptionHeader extends StatelessWidget {
                   controller: nameController,
                   onChanged: onNameChanged,
                   style: textTheme.titleMedium,
-                  maxLength: 20,
+                  maxLength: maxSpaceNameCharCount,
                   maxLines: 1,
-                  inputFormatters: [LengthLimitingTextInputFormatter(20)],
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(maxSpaceNameCharCount),
+                  ],
                   decoration: InputDecoration(
                     hintText: '공간명',
                     hintStyle: textTheme.titleMedium?.copyWith(

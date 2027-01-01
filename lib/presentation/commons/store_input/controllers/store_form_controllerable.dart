@@ -1,5 +1,7 @@
+import 'package:characters/characters.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/day_group.dart';
 import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
@@ -114,10 +116,20 @@ mixin StoreFormMixin {
     final newId = const Uuid().v4();
     final copied = target.copyWith(
       id: newId,
-      name: target.name.isEmpty ? '' : '${target.name} (복사)',
+      name: _copiedSpaceName(target.name),
     );
     current.insert(spaceIndex + 1, copied);
     state = state.copyWith(spaceOptions: current);
+  }
+
+  /// 복사한 공간의 이름. 입력칸의 글자 수 제한을 넘지 않게 원래 이름의 뒤쪽을 자른다
+  String _copiedSpaceName(String name) {
+    if (name.isEmpty) return '';
+    const suffix = ' (복사)';
+    final kept = name.characters.take(
+      maxSpaceNameCharCount - suffix.characters.length,
+    );
+    return '$kept$suffix';
   }
 
   // ── DayGroup 관리 ─────────────────────────────────────────────────────────
