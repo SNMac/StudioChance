@@ -46,7 +46,8 @@ abstract interface class StoreUseCase {
 
   /// 점포 참여 요청 (대기열 등록)
   /// - [storeName]: 초대 코드로 조회한 점포 이름. 승인 전에는 점포 문서를 읽을 수 없어 넘겨받는다
-  /// - [alias]: 점포 별명. 비어 있으면 별명 없이 신청한다. 검증 규칙은 `normalizeStoreAlias`
+  /// - [alias]: 점포 별명. 비어 있으면 별명 없이 신청한다. 점포 이름이 내 다른 점포와 겹치면
+  ///   비울 수 없다 (`StoreAliasRequiredException`). 검증 규칙은 `normalizeStoreAlias`
   /// - ADMIN 역할로는 신청할 수 없다 (`StoreAdminRoleChangeException`)
   Future<Either<Exception, void>> joinStore({
     required String storeId,
@@ -258,28 +259,31 @@ class StoreUseCaseImpl implements StoreUseCase {
     required StoreColor color,
     required String memo,
   }) {
-    return _rejectAdminRole(
-      role,
-      'ADMIN 역할로 가입 신청할 수 없습니다',
-    ).flatMap((_) => getCurrentUserOrThrow(_userRepository)).flatMap((
-      currentUser,
-    ) {
-      return TaskEither.fromEither(
-        normalizeStoreAlias(alias, currentUser: currentUser, storeId: storeId),
-      ).flatMap(
-        (normalizedAlias) => TaskEither(
-          () => _storeRepository.requestJoinStore(
-            storeId: storeId,
-            uid: currentUser.id,
-            role: role,
-            color: color,
-            storeName: storeName,
-            alias: normalizedAlias,
-            memo: memo,
-          ),
-        ),
-      );
-    }).run();
+    return _rejectAdminRole(role, 'ADMIN 역할로 가입 신청할 수 없습니다')
+        .flatMap((_) => getCurrentUserOrThrow(_userRepository))
+        .flatMap((currentUser) {
+          return TaskEither.fromEither(
+            normalizeStoreAlias(
+              alias,
+              currentUser: currentUser,
+              storeId: storeId,
+              storeName: storeName,
+            ),
+          ).flatMap(
+            (normalizedAlias) => TaskEither(
+              () => _storeRepository.requestJoinStore(
+                storeId: storeId,
+                uid: currentUser.id,
+                role: role,
+                color: color,
+                storeName: storeName,
+                alias: normalizedAlias,
+                memo: memo,
+              ),
+            ),
+          );
+        })
+        .run();
   }
 
   @override

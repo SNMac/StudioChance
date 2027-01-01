@@ -28,7 +28,8 @@ abstract interface class UserUseCase {
     String? memo,
   });
 
-  /// 내 점포 별명 저장. 비어 있으면 점포 별명을 지운다. 검증 규칙은 `normalizeStoreAlias`
+  /// 내 점포 별명 저장. 비어 있으면 점포 별명을 지운다. 점포 이름이 내 다른 점포와 겹치면
+  /// 지울 수 없다 (`StoreAliasRequiredException`). 검증 규칙은 `normalizeStoreAlias`
   Future<Either<Exception, void>> updateStoreAlias({
     required String uid,
     required String storeId,
@@ -86,6 +87,7 @@ class UserUseCaseImpl implements UserUseCase {
               alias,
               currentUser: currentUser,
               storeId: storeId,
+              storeName: currentUser.storeInfoOf(storeId)?.name,
             ),
           ),
         )
