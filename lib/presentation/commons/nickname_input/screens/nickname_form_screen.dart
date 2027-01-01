@@ -131,7 +131,8 @@ class _NicknameFormScreenState extends ConsumerState<NicknameFormScreen> {
                   inputFormatters: [
                     LengthLimitingTextInputFormatter(10),
                     FilteringTextInputFormatter.allow(
-                      RegExp(r'[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ]'),
+                      // 천지인 키보드가 조합 중에 쓰는 아래아와 첫가끝 자모를 지우면 글자가 만들어지지 않는다
+                      RegExp(r'[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ\u1100-\u11FF\u318D]'),
                     ),
                   ],
                 ),
