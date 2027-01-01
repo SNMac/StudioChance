@@ -10,3 +10,7 @@ const String appName = appFlavor == 'dev'
 
 /// 문의 메일을 받는 주소
 const String supportEmail = 'space_manager@icloud.com';
+
+/// 웹에 공개한 문서 (`public/`)
+const String privacyPolicyUrl = 'https://space-manager.web.app/privacy';
+const String termsUrl = 'https://space-manager.web.app/terms';

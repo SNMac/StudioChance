@@ -10,9 +10,11 @@ import 'package:studio_chance/constants/app_constants.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/social_provider_font.dart';
+import 'package:studio_chance/presentation/commons/open_link.dart';
 import 'package:studio_chance/presentation/commons/support_email.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/error_dialog.dart';
+import 'package:studio_chance/presentation/commons/widgets/text_link.dart';
 import 'package:studio_chance/presentation/sign_in/controllers/sign_in_controller.dart';
 import 'package:studio_chance/presentation/sign_in/widgets/social_sign_in_button.dart';
 
@@ -150,6 +152,20 @@ class SignInScreen extends ConsumerWidget {
                 ],
               ),
             ),
+
+            const SizedBox(height: 24),
+            for (final (label, url) in [
+              ('개인정보 처리방침', privacyPolicyUrl),
+              ('이용약관', termsUrl),
+            ])
+              TextLink(
+                label: label,
+                // 로그인 버튼보다 눈에 띄지 않게 강조색 대신 밑줄로 링크임을 알린다
+                color: context.secondaryLabel,
+                isUnderlined: true,
+                verticalPadding: 4,
+                onPressed: () => openLink(context, url),
+              ),
 
             const Spacer(flex: 1),
           ],
