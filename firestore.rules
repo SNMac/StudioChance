@@ -239,7 +239,8 @@ service cloud.firestore {
       // 점포의 ADMIN 수. Rules는 맵 값을 순회할 수 없으므로 {'role': 'ADMIN'}을 모두
       // 지운 목록과의 크기 차이로 센다 (ADR-0004).
       // 멤버 값이 정확히 {role} 하나라는 전제에 기댄다 — StoreMemberInfoModel에 필드가
-      // 늘면 관리자가 0명으로 세져 관리자의 모든 수정이 거부된다 (stores.test.ts가 고정)
+      // 늘면 hasOnlyRoleValues와 이 식 모두에서 관리자의 모든 수정이 거부되므로 함께 고친다
+      // (거부되는 것은 stores.test.ts가 고정)
       function adminCountOf(members) {
         return members.values().size()
             - members.values().removeAll([{'role': 'ADMIN'}]).size();
@@ -336,9 +337,13 @@ service cloud.firestore {
       //   삭제 예정 점포에는 신청할 수 없다. 항목이 사라지는 신청 취소는 그대로 허용한다
       // - 신청하려면 점포에 유효한 초대 코드가 있어야 함. 코드 없이도 받으면 추방된 사람처럼
       //   점포 ID만 아는 사람이 신청을 되풀이해 관리자에게 알림을 계속 보낼 수 있다
+      // - 쓰기 전이나 후에 본인이 승인 대기 명단에 있어야 함. 아니면 신청하지 않은 사람도
+      //   updatedAt만 되풀이해 바꿔 notifyOnStoreUpdate를 계속 실행시킬 수 있다
       allow update: if request.auth != null
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['waitingMemberById', 'updatedAt'])
+          && affectedKeys().hasOnly(['waitingMemberById', 'updatedAt'])
           && updatedAtIsServerTime()
+          && (request.auth.uid in resource.data.waitingMemberById
+              || request.auth.uid in request.resource.data.waitingMemberById)
           && resource.data.waitingMemberById.diff(request.resource.data.waitingMemberById)
               .affectedKeys().hasOnly([request.auth.uid])
           && (!(request.auth.uid in request.resource.data.waitingMemberById)
@@ -351,10 +356,9 @@ service cloud.firestore {
       // 점포 나가기(leaveStore): 멤버가 memberById의 본인 항목을 지우는 것은 허용한다.
       // 키가 본인 uid로 정해져 있어 "관리자는 나갈 수 없다"를 여기서 직접 검증한다
       // (관리자는 위임하거나 점포를 삭제해야 한다)
-      allow update: if request.auth != null
-          && request.auth.uid in resource.data.memberById
+      allow update: if isMember()
           && resource.data.memberById[request.auth.uid].role != 'ADMIN'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberById', 'updatedAt'])
+          && affectedKeys().hasOnly(['memberById', 'updatedAt'])
           && updatedAtIsServerTime()
           && resource.data.memberById.diff(request.resource.data.memberById)
               .affectedKeys().hasOnly([request.auth.uid])
