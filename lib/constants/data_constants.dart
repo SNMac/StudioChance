@@ -11,8 +11,8 @@ const int maxNicknameCharCount = 10;
 const int maxGuideNotesCharCount = 3000;
 
 /// 점포 초대 코드 유효 시간(분 단위)
-/// - Cloud Functions의 `INVITE_CODE_AVAILABLE_MIN`과 동일해야 한다 (계약 테스트
-///   `functions/src/contract/shared_constants.test.ts`가 검사한다)
+/// - Cloud Functions의 `INVITE_CODE_AVAILABLE_MIN`, firestore.rules의 `hasValidInviteCode()`와
+///   같아야 한다 (계약 테스트 `functions/src/contract/shared_constants.test.ts`가 검사한다)
 const int storeInviteCodeAvailableMin = 15;
 
 /// 삭제 예정 점포로 남는 기간(일 단위). 이 안에 관리자가 점포 복구를 할 수 있다 (ADR-0007)
