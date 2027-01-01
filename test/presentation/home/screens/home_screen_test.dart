@@ -10,7 +10,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
-import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/domain/entities/holiday_calendar.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
@@ -459,9 +458,9 @@ void main() {
 
   testWidgets('불러오지 못해 빈 예약은 다른 탭에 다녀오면 다시 불러온다', (tester) async {
     await pumpHome(tester);
-    // 사용자 조회가 실패한 것처럼, 스스로 다시 연결하지 않는 오류
+    // 스스로 다시 연결하지 않는 오류
     watchReservations = (_, _) =>
-        Stream.error(UserNetworkException(message: '네트워크 오류'));
+        Stream.error(ReservationDataParsingException(message: '읽을 수 없는 예약'));
     container.invalidate(homeReservationsProvider);
     await tester.pumpAndSettle();
     final now = DateTime.now();

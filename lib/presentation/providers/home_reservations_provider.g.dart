@@ -11,8 +11,9 @@ part of 'home_reservations_provider.dart';
 /// 현재 사용자가 접근 가능한 점포 중 필터에서 선택된 점포의 [month] 기간 예약을
 /// 실시간으로 병합하여 스트림으로 반환한다.
 ///
+/// - [month]와 겹치는 예약을 모두 넣는다. 여러 달에 걸친 예약은 걸친 달마다 들어 있다
 /// - 각 점포의 Firestore 변경을 직접 구독 → fetch 없이 즉시 반영
-/// - [ReservationNetworkException] 발생 시 5초 후 재연결 시도
+/// - 네트워크 에러 발생 시 5초 후 재연결 시도
 /// - 그 외 에러(권한 거부 등)는 재연결하지 않는다
 /// - 불러오지 못한 점포는 [LoadedHomeReservations.failedStoreIds]에 넣고 나머지 점포만 보여준다
 /// - 필터/사용자 변경 시 provider 재실행으로 새 구독 세트 생성
@@ -23,8 +24,9 @@ final homeReservationsProvider = HomeReservationsFamily._();
 /// 현재 사용자가 접근 가능한 점포 중 필터에서 선택된 점포의 [month] 기간 예약을
 /// 실시간으로 병합하여 스트림으로 반환한다.
 ///
+/// - [month]와 겹치는 예약을 모두 넣는다. 여러 달에 걸친 예약은 걸친 달마다 들어 있다
 /// - 각 점포의 Firestore 변경을 직접 구독 → fetch 없이 즉시 반영
-/// - [ReservationNetworkException] 발생 시 5초 후 재연결 시도
+/// - 네트워크 에러 발생 시 5초 후 재연결 시도
 /// - 그 외 에러(권한 거부 등)는 재연결하지 않는다
 /// - 불러오지 못한 점포는 [LoadedHomeReservations.failedStoreIds]에 넣고 나머지 점포만 보여준다
 /// - 필터/사용자 변경 시 provider 재실행으로 새 구독 세트 생성
@@ -42,8 +44,9 @@ final class HomeReservationsProvider
   /// 현재 사용자가 접근 가능한 점포 중 필터에서 선택된 점포의 [month] 기간 예약을
   /// 실시간으로 병합하여 스트림으로 반환한다.
   ///
+  /// - [month]와 겹치는 예약을 모두 넣는다. 여러 달에 걸친 예약은 걸친 달마다 들어 있다
   /// - 각 점포의 Firestore 변경을 직접 구독 → fetch 없이 즉시 반영
-  /// - [ReservationNetworkException] 발생 시 5초 후 재연결 시도
+  /// - 네트워크 에러 발생 시 5초 후 재연결 시도
   /// - 그 외 에러(권한 거부 등)는 재연결하지 않는다
   /// - 불러오지 못한 점포는 [LoadedHomeReservations.failedStoreIds]에 넣고 나머지 점포만 보여준다
   /// - 필터/사용자 변경 시 provider 재실행으로 새 구독 세트 생성
@@ -96,8 +99,9 @@ String _$homeReservationsHash() => r'a14f7dc0c82df828897a023509aa468713b784b1';
 /// 현재 사용자가 접근 가능한 점포 중 필터에서 선택된 점포의 [month] 기간 예약을
 /// 실시간으로 병합하여 스트림으로 반환한다.
 ///
+/// - [month]와 겹치는 예약을 모두 넣는다. 여러 달에 걸친 예약은 걸친 달마다 들어 있다
 /// - 각 점포의 Firestore 변경을 직접 구독 → fetch 없이 즉시 반영
-/// - [ReservationNetworkException] 발생 시 5초 후 재연결 시도
+/// - 네트워크 에러 발생 시 5초 후 재연결 시도
 /// - 그 외 에러(권한 거부 등)는 재연결하지 않는다
 /// - 불러오지 못한 점포는 [LoadedHomeReservations.failedStoreIds]에 넣고 나머지 점포만 보여준다
 /// - 필터/사용자 변경 시 provider 재실행으로 새 구독 세트 생성
@@ -116,8 +120,9 @@ final class HomeReservationsFamily extends $Family
   /// 현재 사용자가 접근 가능한 점포 중 필터에서 선택된 점포의 [month] 기간 예약을
   /// 실시간으로 병합하여 스트림으로 반환한다.
   ///
+  /// - [month]와 겹치는 예약을 모두 넣는다. 여러 달에 걸친 예약은 걸친 달마다 들어 있다
   /// - 각 점포의 Firestore 변경을 직접 구독 → fetch 없이 즉시 반영
-  /// - [ReservationNetworkException] 발생 시 5초 후 재연결 시도
+  /// - 네트워크 에러 발생 시 5초 후 재연결 시도
   /// - 그 외 에러(권한 거부 등)는 재연결하지 않는다
   /// - 불러오지 못한 점포는 [LoadedHomeReservations.failedStoreIds]에 넣고 나머지 점포만 보여준다
   /// - 필터/사용자 변경 시 provider 재실행으로 새 구독 세트 생성

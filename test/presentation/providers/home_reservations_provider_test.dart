@@ -314,4 +314,44 @@ void main() {
       [fakeReservation],
     );
   });
+
+  // 시간을 건너뛰려고 testWidgets를 쓴다
+  testWidgets('작성자를 읽다가 네트워크가 끊겨도 이전 구독을 끊고 다시 연결한다', (tester) async {
+    final streams = <StreamController<List<Reservation>>>[];
+    when(
+      () => mockUseCase.watchReservationsByDateRange(
+        storeId: any(named: 'storeId'),
+        start: any(named: 'start'),
+        end: any(named: 'end'),
+      ),
+    ).thenAnswer((_) {
+      final controller = StreamController<List<Reservation>>();
+      streams.add(controller);
+      return controller.stream;
+    });
+    final container = createContainer(useCase: mockUseCase, user: fakeUser);
+    container.listen(homeReservationsProvider(month), (_, _) {});
+    LoadedHomeReservations? loaded() =>
+        container.read(homeReservationsProvider(month)).value;
+    await tester.pump();
+
+    for (var failures = 1; failures <= 2; failures++) {
+      // Repository의 조회 오류는 예약 스트림을 끝내지 않는다
+      streams.last.addError(UserNetworkException(message: '오프라인'));
+      await tester.pump();
+      expect(loaded()?.failedStoreIds, {'store-123'});
+
+      await tester.pump(const Duration(seconds: 5));
+      expect(streams, hasLength(failures + 1));
+      expect(streams.where((s) => s.hasListener), [streams.last]);
+    }
+
+    streams.last.add([fakeReservation]);
+    await tester.pump();
+    expect(loaded()?.failedStoreIds, isEmpty);
+    expect(loaded()?.reservations, [fakeReservation]);
+
+    container.dispose();
+    await tester.pump();
+  });
 }
