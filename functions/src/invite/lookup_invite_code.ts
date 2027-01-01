@@ -141,7 +141,7 @@ async function resolveAdminName(memberById: unknown): Promise<string> {
     const adminDoc = await getFirestore().doc(`users/${adminUid}`).get();
     return (adminDoc.get('nickname') as string | null | undefined) ?? '';
   } catch (error) {
-    logger.warn('관리자 표시 이름 조회 실패', { adminUid, error });
+    logger.warn('관리자 표시 이름 조회 실패', { adminUid, error: String(error) });
     return '';
   }
 }
