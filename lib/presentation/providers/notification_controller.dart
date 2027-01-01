@@ -106,7 +106,12 @@ class NotificationController extends _$NotificationController {
     final uid = await ref.watch(
       currentUserProvider.selectAsync((user) => user?.id),
     );
-    if (generation != _buildGeneration || uid == null) return;
+    if (generation != _buildGeneration) return;
+    if (uid == null) {
+      // 로그아웃했으면 버린다. 남겨 두면 다음에 로그인한 계정에서 이전 계정의 점포를 연다
+      _pendingMessage = null;
+      return;
+    }
 
     final useCase = ref.read(notificationUseCaseProvider);
 
