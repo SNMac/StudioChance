@@ -41,15 +41,7 @@ class _StoreGuideInputScreenState extends ConsumerState<StoreGuideInputScreen> {
 
     if (!_isInitialized) {
       final storeToEdit = GoRouterState.of(context).extra as Store?;
-
-      StoreFormState formState;
-      if (storeToEdit != null) {
-        formState = ref.read(storeUpdateControllerProvider(storeToEdit));
-      } else {
-        formState = ref.read(storeCreationControllerProvider);
-      }
-
-      _notesController.text = formState.confirmationNotes;
+      _notesController.text = _readForm(storeToEdit).confirmationNotes;
       _isInitialized = true;
     }
   }
@@ -60,10 +52,31 @@ class _StoreGuideInputScreenState extends ConsumerState<StoreGuideInputScreen> {
     super.dispose();
   }
 
+  StoreFormState _readForm(Store? storeToEdit) => storeToEdit != null
+      ? ref.read(storeUpdateControllerProvider(storeToEdit))
+      : ref.read(storeCreationControllerProvider);
+
   void _save(StoreFormControllerable notifier) {
     notifier.setConfirmationNotes(_notesController.text);
     context.pop();
   }
+
+  /// 미리보기에 넘길 점포. 미리보기가 읽는 이용 장소와 안내만 채운다
+  ///
+  /// 폼 컨트롤러에 반영해 보여 주면 '완료'를 누르지 않고 나가도 입력이 폼에 남는다.
+  /// 그래서 입력값을 담은 점포를 따로 넘긴다. ID가 비어 있어 수정 중인 점포의 폼과 섞이지 않는다
+  Store _previewStore(StoreFormState formState) => Store(
+    id: '',
+    name: '',
+    address: formState.address,
+    addressDetail: formState.addressDetail,
+    addressGuide: formState.addressGuide,
+    memberInfos: const [],
+    waitingMemberInfos: const [],
+    spaceOptions: const [],
+    inviteInfo: null,
+    confirmationNotes: _notesController.text,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -106,13 +119,10 @@ class _StoreGuideInputScreenState extends ConsumerState<StoreGuideInputScreen> {
                 children: [
                   TextActionButton(
                     title: '확정 안내문',
-                    onPressed: () {
-                      notifier.setConfirmationNotes(_notesController.text);
-                      SCRoute.confirmationNotice.pushChild(
-                        context,
-                        extra: storeToEdit,
-                      );
-                    },
+                    onPressed: () => SCRoute.confirmationNotice.pushChild(
+                      context,
+                      extra: _previewStore(_readForm(storeToEdit)),
+                    ),
                   ),
                 ],
               ),

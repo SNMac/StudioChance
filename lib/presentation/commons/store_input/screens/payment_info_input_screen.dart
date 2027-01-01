@@ -81,6 +81,26 @@ class _PaymentInfoInputScreenState
     notifier.setPaymentNotes(_notesController.text);
   }
 
+  /// 미리보기에 넘길 점포. 미리보기가 읽는 입금 정보만 채운다
+  ///
+  /// 폼 컨트롤러에 반영해 보여 주면 '완료'를 누르지 않고 나가도 입력이 폼에 남는다.
+  /// 그래서 입력값을 담은 점포를 따로 넘긴다. ID가 비어 있어 수정 중인 점포의 폼과 섞이지 않는다
+  Store _previewStore() => Store(
+    id: '',
+    name: '',
+    address: '',
+    addressDetail: '',
+    addressGuide: '',
+    memberInfos: const [],
+    waitingMemberInfos: const [],
+    spaceOptions: const [],
+    inviteInfo: null,
+    bankName: _bankNameController.text,
+    bankAccountNumber: _bankAccountNumberController.text,
+    bankAccountHolder: _bankAccountHolderController.text,
+    paymentNotes: _notesController.text,
+  );
+
   @override
   Widget build(BuildContext context) {
     final storeToEdit = GoRouterState.of(context).extra as Store?;
@@ -145,15 +165,10 @@ class _PaymentInfoInputScreenState
                 children: [
                   TextActionButton(
                     title: '입금 안내문',
-                    onPressed: () {
-                      // 현재 입력값을 폼 컨트롤러에 임시 반영 (pop 없이)
-                      _applyInput(notifier);
-                      // storeToEdit을 전달해 어느 폼 컨트롤러를 읽을지 결정
-                      SCRoute.paymentInstruction.pushChild(
-                        context,
-                        extra: storeToEdit,
-                      );
-                    },
+                    onPressed: () => SCRoute.paymentInstruction.pushChild(
+                      context,
+                      extra: _previewStore(),
+                    ),
                   ),
                 ],
               ),
