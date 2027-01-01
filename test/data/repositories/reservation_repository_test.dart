@@ -487,5 +487,32 @@ void main() {
       expect(result.map((r) => r.id), ['res-001', 'res-missing-writer']);
       expect(result.last.writer.user.isDeleted, true);
     });
+
+    // 계정을 삭제한 뒤 다른 기기에 남은 세션이 앱을 켜면 닉네임 없는 문서가 다시 만들어진다
+    test('작성자 문서에 닉네임이 없으면 삭제된 계정으로 채운다', () async {
+      when(
+        () =>
+            mockReservationDs.watchReservationsByDateRange(any(), any(), any()),
+      ).thenAnswer(
+        (_) => Stream.value([
+          fakeReservationModel.copyWith(writerId: 'recreated-uid'),
+        ]),
+      );
+      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
+          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
+      when(() => mockUserDs.getUserProfile('recreated-uid'))
+          .thenAnswer((_) async => UserModel.profile(id: 'recreated-uid'));
+
+      final result = await repository
+          .watchReservationsByDateRange(
+            storeId: 'store-123',
+            currentUid: 'user-123',
+            start: DateTime(2026, 5, 1),
+            end: DateTime(2026, 5, 31),
+          )
+          .first;
+
+      expect(result.single.writer.user.isDeleted, true);
+    });
   });
 }

@@ -302,9 +302,14 @@ class ReservationRepositoryImpl implements ReservationRepository {
 
   /// 예약 작성자. 계정을 삭제한 작성자도 예약은 남으므로 삭제된 계정으로 채운다 (ADR-0005)
   /// - 문서 자체가 없어도 실패하거나 예약을 건너뛰지 않는다
+  /// - 닉네임이 없는 문서도 삭제된 계정이다. 닉네임을 정해야 예약을 쓸 수 있으므로, 삭제한 뒤
+  ///   다른 기기에 남은 세션이 다시 만든 문서다
   Future<UserModel> _getWriter(String uid) async {
-    return await _userDataSource.getUserProfile(uid) ??
-        UserModel.deleted(id: uid);
+    final writer = await _userDataSource.getUserProfile(uid);
+    if (writer == null || writer.nickname == null) {
+      return UserModel.deleted(id: uid);
+    }
+    return writer;
   }
 
   /// [models]의 고유 작성자를 병렬로 조회한다. 모든 writerId가 키로 들어 있다

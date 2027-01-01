@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 mixin _$User {
 
  String get id; String get name; String get email; String? get nickname; List<String> get authProviders; List<UserStoreInfo> get storeInfos;/// 가입할 때 쓴 소셜 계정. 연동을 해제할 수 없다. 알 수 없으면 null
- SocialProvider? get signUpProvider;/// 삭제된 계정. 닉네임만 남아 있으며 화면에서는 "닉네임 (삭제된 계정)"으로 구분한다
+ SocialProvider? get signUpProvider;/// 삭제된 계정. 닉네임만 남아 있으며 화면에서는 [displayName]으로 구분한다
  bool get isDeleted;/// 동의한 안내문의 버전. 동의하지 않았거나 철회한 항목은 없다.
 /// 동의 여부는 [hasAgreedTo]로 본다
  Map<ConsentType, int> get agreedNoticeVersions;
@@ -247,7 +247,7 @@ class _User extends User {
 
 /// 가입할 때 쓴 소셜 계정. 연동을 해제할 수 없다. 알 수 없으면 null
 @override final  SocialProvider? signUpProvider;
-/// 삭제된 계정. 닉네임만 남아 있으며 화면에서는 "닉네임 (삭제된 계정)"으로 구분한다
+/// 삭제된 계정. 닉네임만 남아 있으며 화면에서는 [displayName]으로 구분한다
 @override@JsonKey() final  bool isDeleted;
 /// 동의한 안내문의 버전. 동의하지 않았거나 철회한 항목은 없다.
 /// 동의 여부는 [hasAgreedTo]로 본다
