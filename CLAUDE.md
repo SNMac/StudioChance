@@ -199,7 +199,9 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
   - 공식: 특일 정보 API `getRestDeInfo` 작년\~+2년, 월 단위 12회 호출. 한 달이라도 실패하면 그 연도는 건너뛴다
   - 예측: 올해\~2050년 중 공식이 없는 연도. `korean-lunar-calendar`가 2050년까지만 지원해 그 이후는 문서가 없다 (해가 지날수록 범위가 줄어든다 — ADR-0002)
     — 중국 음력 라이브러리(`lunar-javascript` 등)는 설날이 하루 어긋나는 해가 있어 쓰면 안 된다
+  - 과거(2004년\~작년): 매일 동기화하지 않고 `npm run backfill-holidays`(`functions/src/scripts/backfill_holidays.ts`)로 프로젝트마다 한 번 채운다. 과거에는 예측을 쓰지 않는다 (ADR-0002). 절차: `docs/operations.md`
   - 문서 `holidays/{year} = { days: {'yyyy-MM-dd': [이름...]}, source, syncedAt }`. `source`는 덮어쓰기 판단용이며 앱은 읽지 않는다
+- 앱의 달력·통계 기간·예약 창의 날짜는 공휴일 달력과 같은 2004\~2050년으로 제한한다(`calendarMinYear`·`calendarMaxYear`). 예약의 퇴실만 2051-01-01 00:00까지 받는다
 - **법령이 바뀌면 `predict_holidays.ts`를 고친다** (고칠 곳과 주의할 점은 그 파일 주석)
 - 날짜 키 `yyyy-MM-dd` 형식은 서버(`HolidayDays`)·앱(`holidayDateKey`)·스냅샷이 공유한다
 - 배포 전 Secret 설정과 첫 배포 직후 수동 실행: `docs/operations.md`

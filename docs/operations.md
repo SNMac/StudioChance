@@ -206,6 +206,25 @@ firebase deploy --only hosting -P prod
 - **`deleteAnalyticsData` 배포 전 준비**(dev·prod 각각, 최초 1회): 아래 "Analytics 데이터 삭제"
 - **Discord 웹훅 등록**(dev·prod 각각, 최초 1회): 아래 "Crashlytics 알림". 등록하지 않고 배포하면 CLI가 값을 묻거나 실패한다
 - **`syncHolidays` 첫 배포 직후 1회 수동 실행**: 스케줄 첫 실행이 다음 날 새벽이므로 Cloud Scheduler 콘솔에서 `syncHolidays` 작업을 "강제 실행"한다
+- **과거 공휴일 채우기**(dev·prod 각각, 최초 1회): 아래 "과거 공휴일 채우기"
+
+## 과거 공휴일 채우기
+
+`syncHolidays`는 작년부터만 받으므로 2004년\~작년은 스크립트로 한 번 채운다 (ADR-0002). `holidays/{year}` 문서가 이미 있는 연도는 건드리지 않는다.
+
+1. 처음 한 번 `gcloud auth application-default login`으로 로그인한다
+2. `functions/`에서 받은 공휴일을 확인한다. 아무것도 저장하지 않는다. 인증키는 화면에 나오지 않게 환경 변수로 바로 넘긴다
+
+   ```bash
+   DATA_GO_KR_SERVICE_KEY=$(firebase functions:secrets:access DATA_GO_KR_SERVICE_KEY -P dev) \
+     npm run backfill-holidays -- --project studio-chance
+   ```
+
+3. 맞으면 `--execute`를 붙여 다시 실행한다. prod는 `-P prod`와 `--project studio-chance-prod`로 바꾼다
+
+- `받지 못함`으로 끝난 연도는 다시 실행하면 그 연도만 조회한다
+- `공휴일이 없는 응답`은 저장하지 않는다. 앱은 그 연도를 요일 색으로만 보여준다
+- API에서 빠진 공휴일도 있다(2012년 전의 선거일, 2015-08-14 임시공휴일). 채우지 않고 받은 그대로 둔다 (#142)
 
 ## Analytics 데이터 삭제
 
