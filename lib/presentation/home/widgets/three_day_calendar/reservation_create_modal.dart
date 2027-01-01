@@ -591,11 +591,17 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
                     ],
                   ),
                   Expanded(
-                    child: SingleChildScrollView(
-                      controller: _scrollController,
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      child: _buildBody(textTheme),
+                    child: Padding(
+                      // 키보드 높이만큼 스크롤 영역을 줄여 포커스한 입력칸이 키보드 위로 스크롤되게 한다
+                      padding: EdgeInsets.only(
+                        bottom: MediaQuery.viewInsetsOf(context).bottom,
+                      ),
+                      child: SingleChildScrollView(
+                        controller: _scrollController,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        child: _buildBody(textTheme),
+                      ),
                     ),
                   ),
                 ],
@@ -738,6 +744,8 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
               ),
             ),
             onSelected: (s) {
+              // 이미 고른 점포를 눌러도 불린다. 고른 공간과 받아 둔 공간 목록을 지우지 않는다
+              if (s.id == _storeSummary.id) return;
               setState(() {
                 _storeSummary = s;
                 _spaceOptions = const [];

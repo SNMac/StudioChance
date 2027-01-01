@@ -560,6 +560,46 @@ void main() {
       expect(saved.spaceOptionId, '2홀');
     });
 
+    testWidgets('이미 고른 점포를 다시 골라도 고른 공간이 남고 공간 목록을 다시 받지 않는다', (tester) async {
+      await openModal(
+        tester,
+        (context, actions) => showReservationCreateModal(
+          context,
+          fakeReservation.copyWith(spaceOptionId: '2홀'),
+          availableStores: [fakeStoreSummary, otherStore],
+          initialSpaceOptions: [space('1홀'), space('2홀')],
+          onSaved: actions.createReservation,
+        ),
+      );
+      await tester.tap(find.text(fakeStoreSummary.name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(fakeStoreSummary.name).last);
+      await tester.pumpAndSettle();
+
+      expect(spaceRequests, isEmpty);
+      expect(find.text('2홀'), findsOneWidget);
+    });
+
+    testWidgets('키보드가 올라오면 포커스한 마지막 입력칸이 키보드 위에 보인다', (tester) async {
+      await openModal(
+        tester,
+        (context, actions) => showReservationCreateModal(
+          context,
+          fakeReservation,
+          initialSpaceOptions: fakeStore.spaceOptions,
+          onSaved: actions.createReservation,
+        ),
+      );
+      final field = find.widgetWithText(TextField, '-5,000');
+      await tester.tap(field);
+      const keyboardHeight = 800.0;
+      tester.view.viewInsets = const FakeViewPadding(bottom: keyboardHeight);
+      await tester.pumpAndSettle();
+
+      final keyboardTop = tester.view.physicalSize.height - keyboardHeight;
+      expect(tester.getRect(field).bottom, lessThanOrEqualTo(keyboardTop));
+    });
+
     testWidgets('저장을 연달아 눌러도 한 번만 만들고, 끝날 때까지 닫히지 않는다', (tester) async {
       await openModal(
         tester,
