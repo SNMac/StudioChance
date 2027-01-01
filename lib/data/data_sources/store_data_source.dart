@@ -359,11 +359,13 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
     }
   }
 
-  /// 점포 문서가 없어졌으면 [uid]의 점포 항목만 지운다. 점포가 남아 있으면 지우지 않고 false
+  /// 점포 문서가 없어졌거나 [uid]가 이미 점포에서 빠졌으면 [uid]의 점포 항목만 지운다.
+  /// 점포를 읽을 수 있으면 지우지 않고 false
   ///
-  /// 점포 항목만 남으면 나가기와 계정 삭제가 없는 점포를 고치려다 계속 거부된다. Rules는 없는
-  /// 문서도 권한 없음으로 거부하므로, 나가기에 이어 점포 읽기까지 거부되면 없어진 것으로 본다.
-  /// - 점포가 남아 있으면 관리자의 나가기만 거부되고, 관리자는 점포를 읽을 수 있다
+  /// 점포 항목만 남으면 나가기와 계정 삭제가 점포를 고치려다 계속 거부된다. Rules는 없는 문서도
+  /// 권한 없음으로 거부하므로, 나가기에 이어 점포 읽기까지 거부되면 점포 항목만 남은 것으로 본다.
+  /// - 추방되거나 거절되어 멤버와 승인 대기 명단에서 빠진 사람은 나가기와 점포 읽기가 모두 거부된다
+  /// - 관리자도 나가기가 거부되지만 점포를 읽을 수 있다
   /// - 이 전제는 `functions/src/rules/stores.test.ts`가 고정한다
   Future<bool> _deleteStoreInfoIfStoreGone(String storeId, String uid) {
     return _firestore.runTransaction((transaction) async {
