@@ -77,8 +77,8 @@ class FlutterLocalNotificationDataSource
               importance: Importance.high,
             ),
           );
-    } catch (e) {
-      _logger.e('로컬 알림 초기화 실패', error: e);
+    } catch (e, stackTrace) {
+      _logger.e('로컬 알림 초기화 실패', error: e, stackTrace: stackTrace);
       throw NotificationConfigException(message: e.toString());
     }
 
@@ -126,8 +126,8 @@ class FlutterLocalNotificationDataSource
         ),
         payload: payload,
       );
-    } catch (e) {
-      _logger.e('로컬 알림 표시 실패', error: e);
+    } catch (e, stackTrace) {
+      _logger.e('로컬 알림 표시 실패', error: e, stackTrace: stackTrace);
       throw NotificationUnknownException(message: e.toString());
     }
   }

@@ -53,8 +53,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
       _logger.i('알림 권한 요청 결과: ${settings.authorizationStatus}');
       return right(granted);
-    } catch (e) {
-      _logger.e('알림 권한 요청 실패');
+    } catch (e, stackTrace) {
+      _logger.e('알림 권한 요청 실패', error: e, stackTrace: stackTrace);
       return left(toException(e));
     }
   }
@@ -64,8 +64,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
     try {
       await _notificationDataSource.enableForegroundPresentation();
       return right(null);
-    } catch (e) {
-      _logger.e('포그라운드 알림 표시 설정 실패');
+    } catch (e, stackTrace) {
+      _logger.e('포그라운드 알림 표시 설정 실패', error: e, stackTrace: stackTrace);
       return left(toException(e));
     }
   }
@@ -76,7 +76,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
       await _notificationDataSource.register();
       return right(null);
     } catch (e, stackTrace) {
-      _logger.e('FCM 등록 실패');
+      _logger.e('FCM 등록 실패', error: e, stackTrace: stackTrace);
       unawaited(_recordRegisterFailure(e, stackTrace));
       return left(toException(e));
     }
@@ -109,8 +109,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
       final fidHead = fid.length > 8 ? fid.substring(0, 8) : fid;
       _logger.i('기기 등록 완료\nuid: $uid\nFID 앞부분: $fidHead');
       return right(null);
-    } catch (e) {
-      _logger.e('기기 등록 실패');
+    } catch (e, stackTrace) {
+      _logger.e('기기 등록 실패', error: e, stackTrace: stackTrace);
       return left(toException(e));
     }
   }
@@ -185,8 +185,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
         },
       );
       return right(null);
-    } catch (e) {
-      _logger.e('로컬 알림 초기화 실패');
+    } catch (e, stackTrace) {
+      _logger.e('로컬 알림 초기화 실패', error: e, stackTrace: stackTrace);
       return left(toException(e));
     }
   }
@@ -202,8 +202,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
         payload: jsonEncode(message.data),
       );
       return right(null);
-    } catch (e) {
-      _logger.e('로컬 알림 표시 실패');
+    } catch (e, stackTrace) {
+      _logger.e('로컬 알림 표시 실패', error: e, stackTrace: stackTrace);
       return left(toException(e));
     }
   }

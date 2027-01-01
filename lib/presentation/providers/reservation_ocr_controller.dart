@@ -32,8 +32,8 @@ class ReservationOcrController extends _$ReservationOcrController {
       );
       if (picked == null) return null;
       return await picked.readAsBytes();
-    } catch (e) {
-      _logger.e('이미지 선택 실패', error: e);
+    } catch (e, stackTrace) {
+      _logger.e('이미지 선택 실패', error: e, stackTrace: stackTrace);
       return null;
     }
   }
