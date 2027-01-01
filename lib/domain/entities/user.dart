@@ -38,7 +38,22 @@ abstract class User with _$User {
 
   /// 지금 안내문에 동의했는지. 이전 안내문에 한 동의는 동의하지 않은 것으로 본다 (ADR-0010)
   bool hasAgreedTo(ConsentType type) =>
-      agreedNoticeVersions[type] == type.noticeVersion;
+      type.isCurrentAgreement(agreedNoticeVersions[type]);
+
+  /// 앱을 계속 쓰기 전에 다시 물을 동의 (ADR-0011)
+  /// - 이용약관: 지금 약관에 동의하지 않았으면 묻는다
+  /// - 사용 데이터 수집: 이전 안내문에 동의했던 사람에게만 묻는다. 거절은 저장하지 않으므로
+  ///   모두에게 물으면 거절한 사람에게 앱을 열 때마다 묻게 된다
+  /// - 스크린샷 전송은 스크린샷을 보낼 때 묻는다
+  Set<ConsentType> get consentsToRenew {
+    final usageDataVersion = agreedNoticeVersions[ConsentType.usageData];
+    return {
+      if (!hasAgreedTo(ConsentType.terms)) ConsentType.terms,
+      if (usageDataVersion != null &&
+          usageDataVersion < ConsentType.usageData.noticeVersion)
+        ConsentType.usageData,
+    };
+  }
 
   /// 다른 사람에게 보이는 이름. 닉네임이 없으면(가입 직후) 소셜 계정 이름을 쓴다
   String get displayName => nickname ?? name;

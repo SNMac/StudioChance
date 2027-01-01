@@ -69,6 +69,63 @@ void main() {
 
       expect(user.hasAgreedTo(ConsentType.usageData), isFalse);
     });
+
+    // 업데이트하지 않은 기기가 옛 약관에 다시 동의받으면, 두 기기가 번갈아 계속 묻는다
+    test('앱보다 새로운 이용약관에 한 동의는 동의한 것으로 본다', () {
+      final user = fakeUser.copyWith(
+        agreedNoticeVersions: {
+          ConsentType.terms: ConsentType.terms.noticeVersion + 1,
+        },
+      );
+
+      expect(user.hasAgreedTo(ConsentType.terms), isTrue);
+    });
+  });
+
+  group('앱을 쓰기 전에 다시 물을 동의', () {
+    Set<ConsentType> consentsToRenew(Map<ConsentType, int> agreed) =>
+        fakeUser.copyWith(agreedNoticeVersions: agreed).consentsToRenew;
+
+    final terms = ConsentType.terms.noticeVersion;
+    final usageData = ConsentType.usageData.noticeVersion;
+
+    test('이용약관에 동의한 기록이 없거나 그 뒤 약관이 바뀌었으면 이용약관을 묻는다', () {
+      expect(consentsToRenew({}), {ConsentType.terms});
+      expect(consentsToRenew({ConsentType.terms: terms - 1}), {
+        ConsentType.terms,
+      });
+    });
+
+    test('지금 이용약관에 동의했고 선택 동의는 한 적이 없으면 묻지 않는다', () {
+      expect(consentsToRenew({ConsentType.terms: terms}), isEmpty);
+    });
+
+    test('사용 데이터 안내문이 바뀌면 동의했던 사람에게만 다시 묻는다', () {
+      expect(
+        consentsToRenew({
+          ConsentType.terms: terms,
+          ConsentType.usageData: usageData - 1,
+        }),
+        {ConsentType.usageData},
+      );
+      expect(
+        consentsToRenew({
+          ConsentType.terms: terms,
+          ConsentType.usageData: usageData,
+        }),
+        isEmpty,
+      );
+    });
+
+    test('스크린샷 전송 동의는 스크린샷을 보낼 때 받으므로 묻지 않는다', () {
+      expect(
+        consentsToRenew({
+          ConsentType.terms: terms,
+          ConsentType.screenshot: ConsentType.screenshot.noticeVersion - 1,
+        }),
+        isEmpty,
+      );
+    });
   });
 
   group('displayName', () {

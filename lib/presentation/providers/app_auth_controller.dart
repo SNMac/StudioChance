@@ -15,9 +15,16 @@ const _serverClockTimeout = Duration(seconds: 3);
 /// 앱의 전체 상태 정의
 /// - `unauthenticated`: 비로그인
 /// - `onboarding`: 로그인) 신규 사용자 or 온보딩 미완수 사용자
+/// - `consentRequired`: 로그인) 바뀐 이용약관이나 안내문에 다시 답해야 하는 기존 사용자 (ADR-0011)
 /// - `authenticated`: 로그인) 기존 사용자
 /// - `error`: 에러 발생
-enum AppStatus { unauthenticated, onboarding, authenticated, error }
+enum AppStatus {
+  unauthenticated,
+  onboarding,
+  consentRequired,
+  authenticated,
+  error,
+}
 
 @Riverpod(keepAlive: true)
 Future<User?> currentUser(Ref ref) async {
@@ -69,9 +76,17 @@ class AppAuthController extends _$AppAuthController {
         return AppStatus.onboarding;
       }
 
+      if (userState.consentsToRenew.isNotEmpty) {
+        return AppStatus.consentRequired;
+      }
+
       return AppStatus.authenticated;
     } catch (e) {
-      _logger.e('앱 인증 상태 확인 실패 — AppStatus.error로 진입', error: e);
+      _logger.e('앱 인증 상태 확인 실패', error: e);
+      // 다시 읽지 못했다고 동의한 것이 되지는 않는다. error로 바꾸면 막아 둔 홈이 열린다
+      if (ref.mounted && state.value == AppStatus.consentRequired) {
+        return AppStatus.consentRequired;
+      }
       return AppStatus.error;
     }
   }

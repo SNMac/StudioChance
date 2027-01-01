@@ -56,9 +56,9 @@ Future<bool> ensureScreenshotConsent(
     );
   });
   try {
-    return await ref
-        .read(consentControllerProvider.notifier)
-        .save(ConsentType.screenshot, isAgreed: true);
+    return await ref.read(consentControllerProvider.notifier).save({
+      ConsentType.screenshot: true,
+    });
   } finally {
     subscription.close();
   }

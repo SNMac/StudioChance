@@ -118,18 +118,17 @@ class UserRepositoryImpl implements UserRepository {
   }
 
   @override
-  Future<Either<Exception, void>> saveConsent({
+  Future<Either<Exception, void>> saveConsents({
     required String uid,
-    required ConsentType type,
-    required bool isAgreed,
+    required Map<ConsentType, bool> agreements,
   }) async {
     try {
-      await _userDataSource.saveConsent(uid, type, isAgreed: isAgreed);
+      await _userDataSource.saveConsents(uid, agreements);
 
-      _logger.i('동의 저장 완료\nuid: $uid, ${type.name}: $isAgreed');
+      _logger.i('동의 저장 완료\nuid: $uid, $agreements');
       return right(null);
     } catch (e) {
-      _logger.e('동의 저장 실패\nuid: $uid, ${type.name}: $isAgreed');
+      _logger.e('동의 저장 실패\nuid: $uid, $agreements');
       return left(toException(e));
     }
   }

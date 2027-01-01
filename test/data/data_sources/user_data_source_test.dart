@@ -419,9 +419,9 @@ void main() {
         emitsInOrder([false, emitsThrough(true), emitsThrough(false)]),
       );
       await pumpEventQueue();
-      await dataSource.saveConsent(user.id, type, isAgreed: true);
+      await dataSource.saveConsents(user.id, {type: true});
       await pumpEventQueue();
-      await dataSource.saveConsent(user.id, type, isAgreed: false);
+      await dataSource.saveConsents(user.id, {type: false});
 
       await expectation;
     });
@@ -462,10 +462,10 @@ void main() {
   });
 
   // =========================================================================
-  // saveConsent
+  // saveConsents
   // =========================================================================
 
-  group('saveConsent', () {
+  group('saveConsents', () {
     late String uid;
 
     setUp(() async {
@@ -488,17 +488,31 @@ void main() {
 
     for (final type in ConsentType.values) {
       test('${type.name}: 동의하면 그 동의만 남고 철회하면 사라진다', () async {
-        await dataSource.saveConsent(uid, type, isAgreed: true);
+        await dataSource.saveConsents(uid, {type: true});
         expect(await readAgreed(), {type});
 
-        await dataSource.saveConsent(uid, type, isAgreed: false);
+        await dataSource.saveConsents(uid, {type: false});
         expect(await readAgreed(), isEmpty);
       });
     }
 
+    test('여러 동의와 철회를 한 번에 저장하고, 넘기지 않은 동의는 그대로 둔다', () async {
+      await dataSource.saveConsents(uid, {
+        ConsentType.screenshot: true,
+        ConsentType.usageData: true,
+      });
+
+      await dataSource.saveConsents(uid, {
+        ConsentType.terms: true,
+        ConsentType.usageData: false,
+      });
+
+      expect(await readAgreed(), {ConsentType.terms, ConsentType.screenshot});
+    });
+
     // Rules가 받는 모양이다 (firestore.rules의 isValidConsent)
     test('안내문 버전과 동의 시각을 본인 전용 문서에 저장한다', () async {
-      await dataSource.saveConsent(uid, ConsentType.screenshot, isAgreed: true);
+      await dataSource.saveConsents(uid, {ConsentType.screenshot: true});
 
       final account = (await fakeFirestore.accountRef(uid).get()).data();
       expect(account?['screenshotConsent'], {
@@ -509,24 +523,20 @@ void main() {
 
     // 앱 설치 ID가 사라진 것을 보고 Functions가 Analytics 데이터를 지운다
     test('사용 데이터 수집 동의를 철회하면 모든 기기의 앱 설치 ID도 지운다', () async {
-      await dataSource.saveConsent(uid, ConsentType.usageData, isAgreed: true);
+      await dataSource.saveConsents(uid, {ConsentType.usageData: true});
       await dataSource.addAnalyticsInstance(uid, 'phone');
       await dataSource.addAnalyticsInstance(uid, 'tablet');
 
-      await dataSource.saveConsent(uid, ConsentType.usageData, isAgreed: false);
+      await dataSource.saveConsents(uid, {ConsentType.usageData: false});
 
       expect(await readInstanceIds(), isNull);
     });
 
     test('스크린샷 전송 동의를 철회해도 앱 설치 ID는 남는다', () async {
-      await dataSource.saveConsent(uid, ConsentType.usageData, isAgreed: true);
+      await dataSource.saveConsents(uid, {ConsentType.usageData: true});
       await dataSource.addAnalyticsInstance(uid, 'phone');
 
-      await dataSource.saveConsent(
-        uid,
-        ConsentType.screenshot,
-        isAgreed: false,
-      );
+      await dataSource.saveConsents(uid, {ConsentType.screenshot: false});
 
       expect(await readInstanceIds(), ['phone']);
     });
@@ -539,7 +549,7 @@ void main() {
     });
 
     test('다시 로그인해도 동의가 남아 있다', () async {
-      await dataSource.saveConsent(uid, ConsentType.usageData, isAgreed: true);
+      await dataSource.saveConsents(uid, {ConsentType.usageData: true});
 
       await dataSource.recordLogin(uid, authProviders: ['apple.com']);
 
@@ -569,16 +579,10 @@ void main() {
       '내 점포 설정 수정': () =>
           dataSource.updateStoreInfo(user.id, 'store-1', {'memo': '메모'}),
       '계정 삭제': () => dataSource.markAccountDeleted(user.id, nickname: '닉네임'),
-      '동의': () => dataSource.saveConsent(
-        user.id,
-        ConsentType.screenshot,
-        isAgreed: true,
-      ),
-      '동의 철회': () => dataSource.saveConsent(
-        user.id,
-        ConsentType.usageData,
-        isAgreed: false,
-      ),
+      '동의': () =>
+          dataSource.saveConsents(user.id, {ConsentType.screenshot: true}),
+      '동의 철회': () =>
+          dataSource.saveConsents(user.id, {ConsentType.usageData: false}),
     };
     for (final MapEntry(key: name, value: write) in writes.entries) {
       test(name, () async {

@@ -18,7 +18,7 @@ void main() {
     ConsentType.usageData: '사용 데이터 수집',
   };
 
-  setUpAll(() => registerFallbackValue(ConsentType.screenshot));
+  setUpAll(() => registerFallbackValue(<ConsentType, bool>{}));
 
   User userAgreedTo(Set<ConsentType> types) => fakeUser.copyWith(
     agreedNoticeVersions: {for (final type in types) type: type.noticeVersion},
@@ -60,10 +60,9 @@ void main() {
           userAgreedTo(isAgreed ? {} : {type}),
         );
         when(
-          () => harness.consentUseCase.saveConsent(
+          () => harness.consentUseCase.saveConsents(
             uid: fakeUser.id,
-            type: type,
-            isAgreed: isAgreed,
+            agreements: {type: isAgreed},
           ),
         ).thenAnswer((_) async {
           harness.user = userAgreedTo(isAgreed ? {type} : {});
@@ -75,10 +74,9 @@ void main() {
 
         expect(isOn(tester, type), isAgreed);
         verify(
-          () => harness.consentUseCase.saveConsent(
+          () => harness.consentUseCase.saveConsents(
             uid: fakeUser.id,
-            type: type,
-            isAgreed: isAgreed,
+            agreements: {type: isAgreed},
           ),
         ).called(1);
       });
@@ -104,10 +102,9 @@ void main() {
     const type = ConsentType.usageData;
     final harness = await openSettings(tester, userAgreedTo({}));
     when(
-      () => harness.consentUseCase.saveConsent(
+      () => harness.consentUseCase.saveConsents(
         uid: any(named: 'uid'),
-        type: any(named: 'type'),
-        isAgreed: any(named: 'isAgreed'),
+        agreements: any(named: 'agreements'),
       ),
     ).thenAnswer((_) async {
       harness.user = userAgreedTo({type});
@@ -133,10 +130,9 @@ void main() {
     );
     final error = UserNetworkException(message: '오프라인');
     when(
-      () => harness.consentUseCase.saveConsent(
+      () => harness.consentUseCase.saveConsents(
         uid: any(named: 'uid'),
-        type: any(named: 'type'),
-        isAgreed: any(named: 'isAgreed'),
+        agreements: any(named: 'agreements'),
       ),
     ).thenAnswer((_) async => left(error));
 

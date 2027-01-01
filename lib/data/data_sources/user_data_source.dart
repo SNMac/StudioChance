@@ -36,13 +36,10 @@ abstract interface class UserDataSource {
   /// 로그인 시점 정보 갱신 (`lastLoginAt`, `authProviders`)
   Future<void> recordLogin(String uid, {required List<String> authProviders});
 
-  /// 동의를 저장하거나([isAgreed]가 true) 철회해 기록을 지운다 (ADR-0010)
+  /// 값이 true인 동의는 저장하고 false인 동의는 철회해 기록을 지운다 (ADR-0010).
+  /// 한 번에 쓰므로 일부만 저장되지 않는다
   /// - 사용 데이터 수집 동의를 철회하면 모든 기기의 앱 설치 ID도 함께 지운다
-  Future<void> saveConsent(
-    String uid,
-    ConsentType type, {
-    required bool isAgreed,
-  });
+  Future<void> saveConsents(String uid, Map<ConsentType, bool> agreements);
 
   /// 사용 데이터를 모으는 이 기기의 앱 설치 ID를 계정 문서에 남긴다. 이미 있으면 그대로 둔다
   Future<void> addAnalyticsInstance(String uid, String instanceId);
@@ -241,12 +238,12 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
   }
 
   @override
-  Future<void> saveConsent(
+  Future<void> saveConsents(
     String uid,
-    ConsentType type, {
-    required bool isAgreed,
-  }) async {
-    final field = switch (type) {
+    Map<ConsentType, bool> agreements,
+  ) async {
+    String fieldOf(ConsentType type) => switch (type) {
+      ConsentType.terms => 'termsConsent',
       ConsentType.screenshot => 'screenshotConsent',
       ConsentType.usageData => 'usageDataConsent',
     };
@@ -254,10 +251,11 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
       await writeToServer(
         _firestore,
         (tx) => tx.update(_accountDocRef(uid), {
-          field: isAgreed
-              ? ConsentModel.agreedNow(version: type.noticeVersion)
-              : FieldValue.delete(),
-          if (type == ConsentType.usageData && !isAgreed)
+          for (final MapEntry(key: type, value: isAgreed) in agreements.entries)
+            fieldOf(type): isAgreed
+                ? ConsentModel.agreedNow(version: type.noticeVersion)
+                : FieldValue.delete(),
+          if (agreements[ConsentType.usageData] == false)
             _analyticsInstanceIdsField: FieldValue.delete(),
           'updatedAt': FieldValue.serverTimestamp(),
         }),

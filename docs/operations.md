@@ -72,6 +72,7 @@ firebase deploy --only hosting -P prod
   - 처리방침과 이용약관의 시행일: 맨 위의 "정식 출시일"과 맨 아래 변경 이력을 실제 날짜로 바꾼다
   - 처리방침 14번(개인정보 보호책임자)의 전화번호: Play Console에 등록한 번호를 적는다 (#134)
 - **출시한 뒤에 고칠 때**는 지금 파일을 `public/privacy/<시행일>.html`이나 `public/terms/<시행일>.html`로 복사해 남기고, 새 문서의 변경 이력에 적용 기간과 링크를 넣는다
+  - 이용약관은 시행일에 맞춰 `ConsentType.terms`의 버전을 올린 앱도 배포한다. 올려야 사용자에게 다시 동의받는다 (ADR-0011)
 
 ## Cloud Functions 배포
 

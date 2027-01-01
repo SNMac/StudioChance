@@ -24,6 +24,7 @@ abstract class UserModel with _$UserModel {
     /// 바뀌어 나중에는 알아낼 수 없다
     String? signUpProvider,
     @Default({}) Map<String, UserStoreInfoModel> storeById,
+    ConsentModel? termsConsent,
     ConsentModel? screenshotConsent,
     ConsentModel? usageDataConsent,
     @Default([]) List<String> analyticsInstanceIds,
@@ -98,6 +99,7 @@ abstract class UserModel with _$UserModel {
       agreedNoticeVersions: {
         for (final type in ConsentType.values)
           type: ?switch (type) {
+            ConsentType.terms => termsConsent,
             ConsentType.screenshot => screenshotConsent,
             ConsentType.usageData => usageDataConsent,
           }?.version,

@@ -18,7 +18,7 @@ void main() {
   /// 계정에 남긴 앱 설치 ID
   late List<String> savedInstanceIds;
 
-  setUpAll(() => registerFallbackValue(ConsentType.usageData));
+  setUpAll(() => registerFallbackValue(<ConsentType, bool>{}));
 
   setUp(() {
     userRepository = MockUserRepository();
@@ -26,10 +26,9 @@ void main() {
   });
 
   void stubSave(Either<Exception, void> result) => when(
-    () => userRepository.saveConsent(
+    () => userRepository.saveConsents(
       uid: any(named: 'uid'),
-      type: any(named: 'type'),
-      isAgreed: any(named: 'isAgreed'),
+      agreements: any(named: 'agreements'),
     ),
   ).thenAnswer((_) async => result);
 
@@ -57,11 +56,9 @@ void main() {
         stubAddInstance(right(null));
         final analytics = FakeAnalyticsRepository(isCollecting: !isAgreed);
 
-        final result = await useCaseWith(analytics).saveConsent(
-          uid: uid,
-          type: ConsentType.usageData,
-          isAgreed: isAgreed,
-        );
+        final result = await useCaseWith(
+          analytics,
+        ).saveConsents(uid: uid, agreements: {ConsentType.usageData: isAgreed});
 
         expectRight(result);
         expect(analytics.isCollecting, isAgreed);
@@ -71,11 +68,9 @@ void main() {
         stubSave(left(offline));
         final analytics = FakeAnalyticsRepository(isCollecting: !isAgreed);
 
-        final result = await useCaseWith(analytics).saveConsent(
-          uid: uid,
-          type: ConsentType.usageData,
-          isAgreed: isAgreed,
-        );
+        final result = await useCaseWith(
+          analytics,
+        ).saveConsents(uid: uid, agreements: {ConsentType.usageData: isAgreed});
 
         expect(expectLeft(result), offline);
         expect(analytics.isCollecting, !isAgreed);
@@ -88,9 +83,25 @@ void main() {
     final analytics = FakeAnalyticsRepository();
 
     await useCaseWith(analytics)
-        .saveConsent(uid: uid, type: ConsentType.screenshot, isAgreed: true);
+        .saveConsents(uid: uid, agreements: {ConsentType.screenshot: true});
 
     expect(analytics.isCollecting, isFalse);
+  });
+
+  test('이용약관과 사용 데이터 수집 동의를 함께 저장해도 수집을 바로 켠다', () async {
+    stubSave(right(null));
+    stubAddInstance(right(null));
+    final analytics = FakeAnalyticsRepository();
+    const agreements = {ConsentType.terms: true, ConsentType.usageData: true};
+
+    expectRight(
+      await useCaseWith(analytics)
+          .saveConsents(uid: uid, agreements: agreements),
+    );
+
+    verify(() => userRepository.saveConsents(uid: uid, agreements: agreements))
+        .called(1);
+    expect(analytics.isCollecting, isTrue);
   });
 
   group('startUsageDataCollection', () {

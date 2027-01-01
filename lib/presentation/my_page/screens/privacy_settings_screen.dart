@@ -34,9 +34,9 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
     if (ref.read(consentControllerProvider).isLoading) return;
 
     setState(() => _changed[type] = isAgreed);
-    final isSaved = await ref
-        .read(consentControllerProvider.notifier)
-        .save(type, isAgreed: isAgreed);
+    final isSaved = await ref.read(consentControllerProvider.notifier).save({
+      type: isAgreed,
+    });
     if (!isSaved && mounted) setState(() => _changed[type] = !isAgreed);
   }
 

@@ -35,4 +35,16 @@ void main() {
     expect(signedIn.keys['app_status'], 'authenticated');
     expect(failed.keys['app_status'], 'error');
   });
+
+  test('다시 받을 동의가 있으면 동의부터 받고, 가입 중이면 가입 화면에서 받는다', () async {
+    final notAgreed = fakeUser.copyWith(agreedNoticeVersions: {});
+
+    final existingUser = await crashContextAfterLoading(() async => notAgreed);
+    final newUser = await crashContextAfterLoading(
+      () async => notAgreed.copyWith(nickname: null),
+    );
+
+    expect(existingUser.keys['app_status'], 'consentRequired');
+    expect(newUser.keys['app_status'], 'onboarding');
+  });
 }

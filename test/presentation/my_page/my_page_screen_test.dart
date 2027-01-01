@@ -25,7 +25,7 @@ import 'my_page_test_harness.dart';
 void main() {
   setUpAll(() {
     registerFallbackValue(UserRole.staff);
-    registerFallbackValue(ConsentType.screenshot);
+    registerFallbackValue(<ConsentType, bool>{});
   });
 
   testWidgets('점포 행을 탭하면 그 점포의 상세 화면을 연다', (tester) async {
@@ -410,17 +410,16 @@ void main() {
       await tester.tap(find.text('홈'));
       await tester.pumpAndSettle();
       when(
-        () => harness.consentUseCase.saveConsent(
+        () => harness.consentUseCase.saveConsents(
           uid: any(named: 'uid'),
-          type: any(named: 'type'),
-          isAgreed: any(named: 'isAgreed'),
+          agreements: any(named: 'agreements'),
         ),
       ).thenAnswer((_) async => left(Exception('네트워크 오류')));
 
       // 예약 모달이 저장하고 실패도 스스로 알린다
       final isSaved = await container
           .read(consentControllerProvider.notifier)
-          .save(ConsentType.screenshot, isAgreed: true);
+          .save({ConsentType.screenshot: true});
       await tester.pumpAndSettle();
 
       expect(isSaved, isFalse);

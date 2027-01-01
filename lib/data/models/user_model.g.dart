@@ -23,6 +23,9 @@ _UserModel _$UserModelFromJson(Map<String, dynamic> json) => _UserModel(
             MapEntry(k, UserStoreInfoModel.fromJson(e as Map<String, dynamic>)),
       ) ??
       const {},
+  termsConsent: json['termsConsent'] == null
+      ? null
+      : ConsentModel.fromJson(json['termsConsent'] as Map<String, dynamic>),
   screenshotConsent: json['screenshotConsent'] == null
       ? null
       : ConsentModel.fromJson(
@@ -46,6 +49,7 @@ Map<String, dynamic> _$UserModelToJson(_UserModel instance) =>
       'authProviders': instance.authProviders,
       'signUpProvider': instance.signUpProvider,
       'storeById': instance.storeById.map((k, e) => MapEntry(k, e.toJson())),
+      'termsConsent': instance.termsConsent?.toJson(),
       'screenshotConsent': instance.screenshotConsent?.toJson(),
       'usageDataConsent': instance.usageDataConsent?.toJson(),
       'analyticsInstanceIds': instance.analyticsInstanceIds,

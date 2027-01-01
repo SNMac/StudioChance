@@ -371,12 +371,13 @@ GoRouter goRouter(Ref ref) {
           return null;
         },
         routes: [
-          // 사용 데이터 수집 동의 — 온보딩 시작점
+          // 이용약관·사용 데이터 수집 동의 — 온보딩 시작점. 가입한 뒤 다시 동의받을 때도 연다
           GoRoute(
             path: SCRoute.onboardingConsent.path,
             name: SCRoute.onboardingConsent.name,
             pageBuilder: (context, state) =>
                 _fadePage(state: state, child: const OnboardingConsentScreen()),
+            routes: [_usageDataNoticeRoute()],
           ),
           // 닉네임 설정
           GoRoute(
@@ -399,7 +400,9 @@ GoRouter goRouter(Ref ref) {
       final authState = ref.read(appAuthControllerProvider);
 
       // 2. [Case 1] 로딩 중이거나 에러가 났을 때
-      if (authState.isLoading || authState.hasError) {
+      // 동의를 다시 받는 중이면 사용자 정보를 다시 읽는 동안에도 아래 Case 4로 계속 막는다
+      if ((authState.isLoading || authState.hasError) &&
+          authState.value != AppStatus.consentRequired) {
         return null; // 현재 위치(Splash) 유지
       }
 
@@ -427,7 +430,19 @@ GoRouter goRouter(Ref ref) {
         return isOnboarding ? null : SCRoute.onboardingConsent.fullPath;
       }
 
-      // [Case 4] 인증 완료 (로그인 O, 닉네임 O)
+      // [Case 4] 바뀐 이용약관이나 안내문에 다시 답해야 함 (ADR-0011)
+      if (status == AppStatus.consentRequired) {
+        // 약관에 동의하지 않는 사람이 로그아웃하거나 계정을 삭제할 수 있게 마이페이지는 열어 둔다.
+        // 점포의 관리자는 먼저 마이페이지에서 위임하거나 점포를 삭제해야 계정을 삭제할 수 있다
+        final isAllowed = [
+          SCRoute.onboardingConsent.fullPath,
+          SCRoute.myPage.fullPath,
+          SCRoute.storeEdit.fullPath,
+        ].any(state.matchedLocation.startsWith);
+        return isAllowed ? null : SCRoute.onboardingConsent.fullPath;
+      }
+
+      // [Case 5] 인증 완료 (로그인 O, 닉네임 O)
       if (status == AppStatus.authenticated) {
         // 로그인/스플래시/온보딩 화면에 있었다면 홈으로 이동
         if (isSplash || isLoggingIn || isOnboarding) {

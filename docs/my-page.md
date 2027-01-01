@@ -30,6 +30,9 @@
   - 처음 묻는 곳은 따로 있다. 스크린샷 전송은 예약 모달의 '스크린샷으로 자동 입력'(`ensureScreenshotConsent`), 사용 데이터 수집은 가입 첫 화면(`OnboardingConsentScreen`)이다
   - 자세한 안내문은 `consent_notice.dart` 한 곳에 있고, 동의를 묻는 화면과 개인정보 설정의 '자세히 보기'가 함께 쓴다. 개인정보 처리방침과 같은 내용이어야 하며 `consent_notice_test.dart`가 비교한다
   - 보내는 정보·받는 곳·목적이 바뀌면 안내문과 그 짧은 설명(`summary`, 스위치·체크 항목 아래에 보인다)을 함께 고치고 `ConsentType.noticeVersion`을 올린다
+- 이용약관이 바뀌었거나 사용 데이터 안내문이 바뀌면(`User.consentsToRenew`) 앱 상태가 `AppStatus.consentRequired`가 되어 `OnboardingConsentScreen`을 다시 연다 (ADR-0011)
+  - 답할 때까지 홈과 예약 통계는 열리지 않고, 마이페이지와 그 아래 화면, 점포 수정만 열린다. 동의하지 않는 사람이 로그아웃하거나 점포를 정리하고 계정을 삭제할 수 있어야 하기 때문이다
+  - 그동안 누른 알림은 보류했다가 답한 뒤에 연다
 - 폰트를 추가하면 라이선스 원문을 `assets/licenses/`에 넣고 `registerFontLicenses`에 등록한다. Flutter는 패키지의 라이선스만 자동으로 모은다
 - 마이페이지 아래 화면(계정·계정 삭제·개인정보 설정·점포 상세·멤버·위임·내 설정·승인 대기 모달)은 실패를 스스로 알리지 않는다. 뒤에 깔린 `MyPageScreen`이 한 번만 알린다 — 아래 화면도 들으면 다이얼로그가 두 번 뜬다 (그 리스너 주석)
 - 승인 대기 멤버 관리는 `showPendingMemberModal(context, storeId)` 모달이며, 점포 상세의 '승인 대기' 행과 가입 신청 알림 딥링크 두 곳에서 같은 모달을 연다.
