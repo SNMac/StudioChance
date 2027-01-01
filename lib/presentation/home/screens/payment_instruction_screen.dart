@@ -12,7 +12,7 @@ import 'package:studio_chance/presentation/providers/store_detail_provider.dart'
 
 class PaymentInstructionScreen extends ConsumerWidget {
   /// [reservation]이 null이면 미리보기 모드
-  /// [previewStoreToEdit] — 수정 모드일 때 어느 폼 컨트롤러를 읽을지 결정 (null = 생성 모드)
+  /// [previewStoreToEdit] — 미리보기에 보여 줄 입력값(입금 정보)만 담은 점포. 입력 화면이 넘긴다
   const PaymentInstructionScreen({
     super.key,
     this.reservation,
@@ -58,43 +58,55 @@ class PaymentInstructionScreen extends ConsumerWidget {
         ? '{예금주}'
         : formState.bankAccountHolder;
 
-    final notesSection = _buildNotesSection(formState.paymentNotes);
-
-    return '[{점포명} 예약 입금 안내]\n'
-        '안녕하세요, {점포명}입니다.\n'
-        '\n'
-        '아래 내용으로 예약이 진행되었으며, 입금을 완료해 주시면 예약이 확정됩니다.\n'
-        '\n'
-        '• 예약자명: {예약자명}\n'
-        '• 예약자 전화번호: {예약자 전화번호}\n'
-        '• 예약 시간: {yyyy}년 {mm}월 {dd}일 ({요일}) {hh}시 ~ {hh}시 ({n}시간)\n'
-        '• 예약 인원: {예약 인원}인\n'
-        '• 요금 안내: {요금}원\n'
-        '\n'
-        '✔ 입금 계좌: $bankName $accountNumber ($accountHolder)\n'
-        '$notesSection'
-        '\n'
-        '예약자와 실제 이용자의 이름 및 전화번호가 다를 경우 미리 알려주세요.\n'
-        '입금 확인 후 예약 확정 안내를 드리겠습니다.\n'
-        '\n'
-        '감사합니다.';
+    return _buildTemplate(
+      storeName: '{점포명}',
+      customerName: '{예약자명}',
+      customerPhone: '{예약자 전화번호}',
+      period: '{yyyy}년 {mm}월 {dd}일 ({요일}) {hh}시 ~ {hh}시 ({n}시간)',
+      headCount: '{예약 인원}',
+      price: '{요금}',
+      account: '$bankName $accountNumber ($accountHolder)',
+      notes: formState.paymentNotes,
+    );
   }
 
-  String _buildText(Reservation r, Store? store) {
-    final notesSection = _buildNotesSection(store?.paymentNotes ?? '');
+  String _buildText(Reservation r, Store? store) => _buildTemplate(
+    storeName: r.storeSummary.name,
+    customerName: r.customerName,
+    customerPhone: r.customerPhone.formattedPhone,
+    period: r.noticePeriod,
+    headCount: '${r.headCount}',
+    price: r.totalPrice.formattedAmount,
+    account:
+        '${store?.bankName ?? ''} ${store?.bankAccountNumber ?? ''} (${store?.bankAccountHolder ?? ''})',
+    notes: store?.paymentNotes ?? '',
+  );
 
-    return '[${r.storeSummary.name} 예약 입금 안내]\n'
-        '안녕하세요, ${r.storeSummary.name}입니다.\n'
+  /// 미리보기와 실제 안내문이 함께 쓰는 문안
+  String _buildTemplate({
+    required String storeName,
+    required String customerName,
+    required String customerPhone,
+    required String period,
+    required String headCount,
+    required String price,
+    required String account,
+    required String notes,
+  }) {
+    final notesSection = _buildNotesSection(notes);
+
+    return '[$storeName 예약 입금 안내]\n'
+        '안녕하세요, $storeName입니다.\n'
         '\n'
         '아래 내용으로 예약이 진행되었으며, 입금을 완료해 주시면 예약이 확정됩니다.\n'
         '\n'
-        '• 예약자명: ${r.customerName}\n'
-        '• 예약자 전화번호: ${r.customerPhone.formattedPhone}\n'
-        '• 예약 시간: ${r.noticePeriod}\n'
-        '• 예약 인원: ${r.headCount}인\n'
-        '• 요금 안내: ${r.totalPrice.formattedAmount}원\n'
+        '• 예약자명: $customerName\n'
+        '• 예약자 전화번호: $customerPhone\n'
+        '• 예약 시간: $period\n'
+        '• 예약 인원: $headCount인\n'
+        '• 요금 안내: $price원\n'
         '\n'
-        '✔ 입금 계좌: ${store?.bankName ?? ''} ${store?.bankAccountNumber ?? ''} (${store?.bankAccountHolder ?? ''})\n'
+        '✔ 입금 계좌: $account\n'
         '$notesSection'
         '\n'
         '예약자와 실제 이용자의 이름 및 전화번호가 다를 경우 미리 알려주세요.\n'
