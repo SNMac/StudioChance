@@ -351,9 +351,9 @@ GoRouter goRouter(Ref ref) {
 
       // 온보딩 섹션
       GoRoute(
-        path: '/onboarding',
+        path: onboardingPath,
         redirect: (context, state) {
-          if (state.fullPath == '/onboarding') {
+          if (state.fullPath == onboardingPath) {
             return SCRoute.onboardingConsent.fullPath;
           }
           return null;
@@ -404,7 +404,7 @@ GoRouter goRouter(Ref ref) {
 
       final isSplash = state.matchedLocation == SCRoute.splash.path;
       final isLoggingIn = state.matchedLocation == SCRoute.signIn.path;
-      final isOnboarding = state.matchedLocation.startsWith('/onboarding');
+      final isOnboarding = state.matchedLocation.startsWith(onboardingPath);
 
       // [Case 2] 로그인 필요
       if (status == AppStatus.unauthenticated) {
