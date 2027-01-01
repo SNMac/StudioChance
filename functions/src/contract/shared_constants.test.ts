@@ -207,7 +207,7 @@ test('앱의 달력 범위가 공휴일 달력을 채우는 범위와 같다', (
 test('멤버 역할 값과 표시 이름이 Functions와 앱에서 같다', () => {
   const userRole = read('lib/common/enums/user_role.dart');
   const jsonValueByEnumName = new Map(
-    [...userRole.matchAll(/@JsonValue\('(\w+)'\)\s+(\w+)/g)].map((match) => [match[2], match[1]]),
+    [...userRole.matchAll(/^\s+(\w+)\('(\w+)'\)[,;]/gm)].map((match) => [match[1], match[2]]),
   );
   const displayNameBlock = capture(
     userRole,

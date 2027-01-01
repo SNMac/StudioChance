@@ -1,15 +1,16 @@
 import 'package:json_annotation/json_annotation.dart';
 
-@JsonEnum()
+@JsonEnum(valueField: 'jsonValue')
 enum UserRole {
-  @JsonValue('ADMIN')
-  admin,
-  @JsonValue('STAFF')
-  staff,
-  @JsonValue('VIEWER')
-  viewer,
-  @JsonValue('NONE')
-  none;
+  admin('ADMIN'),
+  staff('STAFF'),
+  viewer('VIEWER'),
+  none('NONE');
+
+  /// Firestore에 저장하는 값
+  final String jsonValue;
+
+  const UserRole(this.jsonValue);
 
   String get displayName => switch (this) {
     UserRole.admin => '관리자',

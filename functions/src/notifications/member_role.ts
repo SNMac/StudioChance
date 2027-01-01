@@ -1,5 +1,5 @@
 /**
- * 점포 멤버 역할. Dart `UserRole`의 `@JsonValue` 값과 같다
+ * 점포 멤버 역할. Dart `UserRole`의 `jsonValue` 값과 같다
  * (계약 테스트 `contract/shared_constants.test.ts`가 검사한다).
  */
 export type Role = 'ADMIN' | 'STAFF' | 'VIEWER';
@@ -26,7 +26,7 @@ export function isAdmin(info: MemberInfo | undefined): boolean {
 
 /**
  * 점포의 `memberById`에서 ADMIN 역할 uid만 추출한다.
- * 역할 문자열은 Dart `UserRole`의 `@JsonValue`와 동일한 대문자 값이다.
+ * 역할 문자열은 Dart `UserRole`의 `jsonValue`와 동일한 대문자 값이다.
  */
 export function adminUidsOf(
   memberById: Record<string, MemberInfo> | undefined,
