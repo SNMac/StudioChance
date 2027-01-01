@@ -1,5 +1,7 @@
 import { randomInt } from 'node:crypto';
 
+import { adminUidsOf, isAdmin, type MemberInfo } from '../notifications/member_role.js';
+
 /**
  * 클라이언트의 lib/constants/data_constants.dart storeInviteCodeAvailableMin,
  * firestore.rules의 hasValidInviteCode()와 일치해야 한다
@@ -88,7 +90,7 @@ export function decideInviteIssue(input: {
   | { kind: 'issue' }
   | { kind: 'denied'; reason: 'notFound' | 'permissionDenied' } {
   if (!input.exists) return { kind: 'denied', reason: 'notFound' };
-  if (!isAdminOf(input.memberById, input.uid)) {
+  if (!isAdmin(membersOf(input.memberById)?.[input.uid])) {
     return { kind: 'denied', reason: 'permissionDenied' };
   }
   if (input.deletedAt) return { kind: 'denied', reason: 'notFound' };
@@ -105,21 +107,13 @@ export function decideInviteIssue(input: {
   return { kind: 'issue' };
 }
 
-/** 문서에서 읽은 memberById. 객체가 아니면(필드 없음·손상) null */
-function membersOf(memberById: unknown): Record<string, { role?: string }> | null {
-  if (typeof memberById !== 'object' || memberById === null) return null;
-  return memberById as Record<string, { role?: string }>;
-}
-
-function isAdminOf(memberById: unknown, uid: string): boolean {
-  return membersOf(memberById)?.[uid]?.role === 'ADMIN';
+/** 문서에서 읽은 memberById. 객체가 아니면(필드 없음·손상) undefined */
+function membersOf(memberById: unknown): Record<string, MemberInfo> | undefined {
+  if (typeof memberById !== 'object' || memberById === null) return undefined;
+  return memberById as Record<string, MemberInfo>;
 }
 
 /** memberById에서 ADMIN 한 명의 uid를 고른다. 없으면 null */
 export function adminUidOf(memberById: unknown): string | null {
-  const members = membersOf(memberById);
-  if (!members) return null;
-
-  const entry = Object.entries(members).find(([, member]) => member?.role === 'ADMIN');
-  return entry?.[0] ?? null;
+  return adminUidsOf(membersOf(memberById))[0] ?? null;
 }

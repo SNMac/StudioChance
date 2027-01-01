@@ -7,6 +7,7 @@ import {
 } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
+import { storeByInviteCodeQuery } from './find_store_by_invite_code.js';
 import { decideInviteIssue, generateInviteCode } from './invite_code.js';
 
 /** 코드가 다른 점포와 겹칠 때 다시 뽑는 횟수. 32^6 공간이라 두 번째에서 끝나야 정상이다 */
@@ -71,7 +72,7 @@ export async function issueInviteCodeFor(
  * 어느 점포도 쓰고 있지 않은 코드를 고른다.
  *
  * 만료된 코드도 겹치는 것으로 본다. lookupInviteCode는 코드가 같은 점포를 하나만
- * 가져오므로(findStoreByInviteCode의 limit(1)), 다른 점포에 만료된 같은 코드가
+ * 가져오므로(storeByInviteCodeQuery의 limit(1)), 다른 점포에 만료된 같은 코드가
  * 남아 있으면 이 점포의 유효한 코드가 "만료"로 조회될 수 있다.
  * 이 점포의 현재 코드와 같은 값도 다시 뽑는다 — 재발급이 옛 코드를 그대로 남기면 안 된다.
  */
@@ -82,9 +83,7 @@ async function pickUnusedCode(
 ): Promise<string> {
   for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
     const code = generateCode();
-    const existing = await tx.get(
-      db.collection('stores').where('inviteInfo.inviteCode', '==', code).limit(1),
-    );
+    const existing = await tx.get(storeByInviteCodeQuery(db, code));
     if (existing.empty) return code;
   }
   throw new Error(`겹치지 않는 초대 코드를 ${MAX_CODE_ATTEMPTS}번 안에 찾지 못했다`);

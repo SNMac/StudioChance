@@ -1,4 +1,9 @@
-import type { Firestore, QueryDocumentSnapshot } from 'firebase-admin/firestore';
+import type { Firestore, Query, QueryDocumentSnapshot } from 'firebase-admin/firestore';
+
+/** 초대 코드가 일치하는 점포를 하나만 찾는 쿼리 */
+export function storeByInviteCodeQuery(db: Firestore, code: string): Query {
+  return db.collection('stores').where('inviteInfo.inviteCode', '==', code).limit(1);
+}
 
 /**
  * 초대 코드가 일치하는 점포 문서. 없으면 null.
@@ -12,10 +17,6 @@ export async function findStoreByInviteCode(
   db: Firestore,
   code: string,
 ): Promise<QueryDocumentSnapshot | null> {
-  const snapshot = await db
-    .collection('stores')
-    .where('inviteInfo.inviteCode', '==', code)
-    .limit(1)
-    .get();
+  const snapshot = await storeByInviteCodeQuery(db, code).get();
   return snapshot.empty ? null : snapshot.docs[0];
 }

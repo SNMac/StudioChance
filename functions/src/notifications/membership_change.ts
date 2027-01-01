@@ -1,8 +1,13 @@
 import type { FidMessage } from 'firebase-admin/messaging';
 
 import { STORE_SOFT_DELETE_DAYS, deletionDeadlineOf } from '../stores/store_deletion.js';
-import { adminUidsOf } from './join_request_payload.js';
-import { ROLE_DISPLAY_NAMES, isAdmin, type MemberInfo, type Role } from './member_role.js';
+import {
+  ROLE_DISPLAY_NAMES,
+  adminUidsOf,
+  isAdmin,
+  type MemberInfo,
+  type Role,
+} from './member_role.js';
 import { buildFidMessage } from './fid_message.js';
 
 /**

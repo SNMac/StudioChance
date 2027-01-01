@@ -2,7 +2,8 @@ import { initializeApp } from 'firebase-admin/app';
 import { logger } from 'firebase-functions/v2';
 import { onDocumentUpdatedWithAuthContext } from 'firebase-functions/v2/firestore';
 
-import { adminUidsOf, buildJoinRequestMessages } from './notifications/join_request_payload.js';
+import { buildJoinRequestMessages } from './notifications/join_request_payload.js';
+import { adminUidsOf } from './notifications/member_role.js';
 import {
   buildMembershipMessages,
   classifyMembershipChanges,

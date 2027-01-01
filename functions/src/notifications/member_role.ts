@@ -23,3 +23,15 @@ export const ROLES = Object.keys(ROLE_DISPLAY_NAMES) as Role[];
 export function isAdmin(info: MemberInfo | undefined): boolean {
   return info?.role === 'ADMIN';
 }
+
+/**
+ * 점포의 `memberById`에서 ADMIN 역할 uid만 추출한다.
+ * 역할 문자열은 Dart `UserRole`의 `@JsonValue`와 동일한 대문자 값이다.
+ */
+export function adminUidsOf(
+  memberById: Record<string, MemberInfo> | undefined,
+): string[] {
+  return Object.entries(memberById ?? {})
+    .filter(([, info]) => isAdmin(info))
+    .map(([uid]) => uid);
+}
