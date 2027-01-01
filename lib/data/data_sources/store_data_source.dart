@@ -249,7 +249,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
-      });
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
@@ -330,7 +330,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
-      });
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
@@ -375,7 +375,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
       }
       transaction.delete(_storeInfoRef(uid, storeId));
       return true;
-    });
+    }, maxAttempts: serverWriteMaxAttempts);
   }
 
   @override
@@ -489,7 +489,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         for (final uid in applicantUids) {
           transaction.delete(_storeInfoRef(uid, storeId));
         }
-      });
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
@@ -527,7 +527,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
-      });
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
@@ -553,7 +553,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         for (final uid in uids) {
           transaction.delete(_storeInfoRef(uid, storeId));
         }
-      });
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }

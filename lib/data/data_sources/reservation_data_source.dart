@@ -365,7 +365,7 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
 
         tx.set(toRef, json);
         if (fromDoc.exists) tx.delete(fromRef);
-      });
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
