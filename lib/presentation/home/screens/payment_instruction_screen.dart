@@ -4,6 +4,7 @@ import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/presentation/commons/extensions/phone_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
+import 'package:studio_chance/presentation/commons/extensions/reservation_period_formatter.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_update_controller.dart';
@@ -83,61 +84,6 @@ class PaymentInstructionScreen extends ConsumerWidget {
   }
 
   String _buildText(Reservation r, Store? store) {
-    const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
-    final weekday = weekdays[r.startTime.weekday - 1];
-
-    final String timeStr;
-    if (r.isAllDay) {
-      // iCal 관례: 종일 endTime = 다음날 자정(exclusive) → -1일 보정
-      final displayEnd = r.endTime.subtract(const Duration(days: 1));
-      final isSameDay =
-          r.startTime.year == displayEnd.year &&
-          r.startTime.month == displayEnd.month &&
-          r.startTime.day == displayEnd.day;
-      if (isSameDay) {
-        timeStr =
-            '${r.startTime.year}년 '
-            '${r.startTime.month.toString().padLeft(2, '0')}월 '
-            '${r.startTime.day.toString().padLeft(2, '0')}일 ($weekday) 하루종일';
-      } else {
-        final endWeekday = weekdays[displayEnd.weekday - 1];
-        timeStr =
-            '${r.startTime.year}년 '
-            '${r.startTime.month.toString().padLeft(2, '0')}월 '
-            '${r.startTime.day.toString().padLeft(2, '0')}일 ($weekday) ~ '
-            '${displayEnd.year}년 '
-            '${displayEnd.month.toString().padLeft(2, '0')}월 '
-            '${displayEnd.day.toString().padLeft(2, '0')}일 ($endWeekday)';
-      }
-    } else {
-      final durationHours = r.endTime.difference(r.startTime).inHours;
-      final isSameDay =
-          r.startTime.year == r.endTime.year &&
-          r.startTime.month == r.endTime.month &&
-          r.startTime.day == r.endTime.day;
-      if (isSameDay) {
-        timeStr =
-            '${r.startTime.year}년 '
-            '${r.startTime.month.toString().padLeft(2, '0')}월 '
-            '${r.startTime.day.toString().padLeft(2, '0')}일 ($weekday) '
-            '${r.startTime.hour.toString().padLeft(2, '0')}시 ~ '
-            '${r.endTime.hour.toString().padLeft(2, '0')}시 '
-            '($durationHours시간)';
-      } else {
-        final endWeekday = weekdays[r.endTime.weekday - 1];
-        timeStr =
-            '${r.startTime.year}년 '
-            '${r.startTime.month.toString().padLeft(2, '0')}월 '
-            '${r.startTime.day.toString().padLeft(2, '0')}일 ($weekday) '
-            '${r.startTime.hour.toString().padLeft(2, '0')}시 ~ '
-            '${r.endTime.year}년 '
-            '${r.endTime.month.toString().padLeft(2, '0')}월 '
-            '${r.endTime.day.toString().padLeft(2, '0')}일 ($endWeekday) '
-            '${r.endTime.hour.toString().padLeft(2, '0')}시 '
-            '($durationHours시간)';
-      }
-    }
-
     final notesSection = _buildNotesSection(store?.paymentNotes ?? '');
 
     return '[${r.storeSummary.name} 예약 입금 안내]\n'
@@ -147,7 +93,7 @@ class PaymentInstructionScreen extends ConsumerWidget {
         '\n'
         '• 예약자명: ${r.customerName}\n'
         '• 예약자 전화번호: ${r.customerPhone.formattedPhone}\n'
-        '• 예약 시간: $timeStr\n'
+        '• 예약 시간: ${r.noticePeriod}\n'
         '• 예약 인원: ${r.headCount}인\n'
         '• 요금 안내: ${r.totalPrice.formattedAmount}원\n'
         '\n'

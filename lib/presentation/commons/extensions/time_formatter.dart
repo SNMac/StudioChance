@@ -13,6 +13,15 @@ extension IntTimeFormatter on int {
     return '$hourStr:$minuteStr';
   }
 
+  /// 분(int)을 "2시간 5분", "30분", "3시간" 형식의 길이로 변환
+  String get formattedDuration {
+    final hours = this ~/ 60;
+    final rest = this % 60;
+    if (hours == 0) return '$rest분';
+    if (rest == 0) return '$hours시간';
+    return '$hours시간 $rest분';
+  }
+
   /// 분(int)을 Flutter의 TimeOfDay 객체로 변환
   /// ShowTimePicker의 initialTime에 넣을 때 유용함
   TimeOfDay get toTimeOfDay {
