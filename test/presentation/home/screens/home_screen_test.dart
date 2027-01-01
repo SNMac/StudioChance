@@ -24,10 +24,12 @@ import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/home/widgets/monthly_calendar/monthly_calendar.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_create_modal.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/three_day_calendar.dart';
+import 'package:studio_chance/presentation/home/widgets/three_day_calendar/time_grid.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_reservation_actions_controller.dart';
 import 'package:studio_chance/presentation/providers/home_reservations_provider.dart';
+import 'package:studio_chance/presentation/providers/hour_height_preference_provider.dart';
 import 'package:studio_chance/router/app_router.dart';
 import 'package:studio_chance/router/router_path.dart';
 
@@ -71,9 +73,11 @@ void main() {
     WidgetTester tester, {
     User? user,
     bool settle = true,
+    double height = 1600,
+    Future<SharedPreferences>? preferences,
   }) async {
     SharedPreferences.setMockInitialValues({});
-    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.physicalSize = Size(400, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -142,6 +146,8 @@ void main() {
           holidayUseCaseProvider.overrideWithValue(holidayUseCase),
           storeUseCaseProvider.overrideWithValue(storeUseCase),
           reservationUseCaseProvider.overrideWithValue(reservationUseCase),
+          if (preferences != null)
+            sharedPreferencesProvider.overrideWith((ref) => preferences),
         ],
         child: MaterialApp.router(
           routerConfig: router,
@@ -402,6 +408,126 @@ void main() {
 
       expect(calendar().selectedStartDate, DateTime(2050, 12, 15));
       expect(calendar().displayedMonth, DateTime(2050, 12));
+    });
+  });
+
+  group('3일 캘린더의 시간 스크롤은', () {
+    ScrollPosition position(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byType(TimeGrid).first,
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position;
+
+    /// [hour]시가 화면에 보이는지
+    bool isHourVisible(WidgetTester tester, int hour) {
+      final y =
+          container.read(homeCalendarControllerProvider).hourHeight * hour;
+      final ScrollPosition(:pixels, :viewportDimension) = position(tester);
+      return pixels <= y && y <= pixels + viewportDimension;
+    }
+
+    Future<void> scrollBy(WidgetTester tester, double dy) async {
+      await tester.drag(find.byType(TimeGrid).first, Offset(0, dy));
+      await tester.pumpAndSettle();
+    }
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    for (final (name, startDaysAgo, tappedColumn) in [
+      ('다른 날짜로 넘어간 뒤', 4, 0),
+      ('원래 날짜가 이미 보여도', 0, 1),
+    ]) {
+      testWidgets('이어지는 칸을 누르면 $name 시작 시각을 보여준다', (tester) async {
+        final reservation = fakeReservation.copyWith(
+          startTime: DateTime(
+            today.year,
+            today.month,
+            today.day - startDaysAgo,
+            1,
+          ),
+          endTime: DateTime(today.year, today.month, today.day + 3),
+        );
+        watchReservations = (_, _) => Stream.value([reservation]);
+        await pumpHome(tester, height: 800);
+        await scrollBy(tester, -1000);
+        expect(isHourVisible(tester, 1), isFalse);
+
+        await tester.tapAt(
+          tester.getCenter(find.byType(TimeGrid).at(tappedColumn)),
+        );
+        // 공간 목록을 기다리는 표시가 뜨기 전까지만 본다
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+
+        expect(
+          container.read(homeCalendarControllerProvider).selectedStartDate,
+          DateUtils.dateOnly(reservation.startTime),
+        );
+        expect(isHourVisible(tester, 1), isTrue);
+
+        router.go(SCRoute.myPage.path);
+        await tester.pump();
+        spaces.complete(right([]));
+        await tester.pumpAndSettle();
+      });
+    }
+
+    testWidgets('애니메이션 없이 날짜를 옮겨도, 같은 시각을 다시 요청해도 움직인다', (tester) async {
+      await pumpHome(tester, height: 800);
+      final time = DateTime(2031, 3, 15, 1);
+      for (var i = 0; i < 2; i++) {
+        await scrollBy(tester, -1000);
+        expect(isHourVisible(tester, 1), isFalse);
+
+        container
+            .read(homeCalendarControllerProvider.notifier)
+            .selectDate(time);
+        container.read(scrollToTimeTriggerProvider.notifier).trigger(time);
+        await tester.pumpAndSettle();
+        expect(isHourVisible(tester, 1), isTrue);
+      }
+    });
+
+    group('앱을 켠 뒤 저장된 확대 배율을 읽으면', () {
+      late Completer<SharedPreferences> preferences;
+
+      Future<void> loadPreferences(WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({
+          'hour_height_preference': 72.0,
+        });
+        preferences.complete(await SharedPreferences.getInstance());
+        await tester.pumpAndSettle();
+        expect(container.read(homeCalendarControllerProvider).hourHeight, 72);
+      }
+
+      testWidgets('오늘 버튼을 누른 것과 같은 위치로 맞춘다', (tester) async {
+        preferences = Completer();
+        await pumpHome(tester, height: 800, preferences: preferences.future);
+        await loadPreferences(tester);
+        final loaded = position(tester).pixels;
+
+        container.read(homeCalendarControllerProvider.notifier).goToToday();
+        await tester.pumpAndSettle();
+        // 그 사이 1분이 지날 수 있다
+        expect(loaded, closeTo(position(tester).pixels, 3));
+      });
+
+      testWidgets('이미 스크롤했으면 옮기지 않는다', (tester) async {
+        preferences = Completer();
+        await pumpHome(tester, height: 800, preferences: preferences.future);
+        // 어느 시각에 실행해도 처음 위치와 다르도록 양 끝을 거친다
+        await scrollBy(tester, -1000);
+        await scrollBy(tester, 100);
+        final scrolled = position(tester).pixels;
+
+        await loadPreferences(tester);
+        expect(position(tester).pixels, scrolled);
+      });
     });
   });
 

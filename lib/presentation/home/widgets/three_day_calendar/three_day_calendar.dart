@@ -20,6 +20,7 @@ import 'package:studio_chance/presentation/providers/holiday_calendar_controller
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_reservations_provider.dart';
 import 'package:studio_chance/presentation/providers/home_store_filter_controller.dart';
+import 'package:studio_chance/presentation/providers/hour_height_preference_provider.dart';
 
 /// 3일 캘린더 최상위 위젯
 /// - 좌측 고정 시간 열 (시간 레이블 + 현재 시간 캡슐)
@@ -48,8 +49,8 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
   // 첫 페이지의 날짜는 calendarStart다
   static final _pageCount = calendarEnd.difference(calendarStart).inDays;
 
-  // 오늘의 페이지 인덱스
-  static final _initialPage = _todayPageIndex();
+  // 오늘의 페이지 인덱스. 앱을 켠 채 자정을 넘길 수 있어 화면을 새로 만들 때마다 구한다
+  final int _initialPage = _todayPageIndex();
 
   static int _todayPageIndex() {
     final now = DateTime.now();
@@ -65,6 +66,9 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
 
   /// 현재 수직 스크롤 오프셋 (모든 날짜 열과 시간 열이 공유)
   double _currentVerticalOffset = 0.0;
+
+  /// 처음 현재 시간으로 스크롤한 오프셋. [_currentVerticalOffset]과 다르면 그 뒤 스크롤한 것이다
+  double? _initialVerticalOffset;
 
   /// 재진입 방지 플래그 (_syncAllScrollControllers 무한 루프 방지)
   bool _isSyncing = false;
@@ -86,7 +90,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
   bool _isAllDayExpanded = true;
 
   /// 화면 왼쪽 첫 번째 열의 페이지 인덱스. 종일 행 높이 계산 기준.
-  int _visiblePage = _initialPage;
+  late int _visiblePage = _initialPage;
 
   @override
   void initState() {
@@ -96,7 +100,10 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
       viewportFraction: 1 / 3,
     );
     _timeColumnScrollController = ScrollController();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToCurrentTime());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollToCurrentTime();
+      _initialVerticalOffset = _currentVerticalOffset;
+    });
   }
 
   @override
@@ -295,6 +302,15 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
     _syncAllScrollControllers(target);
   }
 
+  /// [scrollToTimeTriggerProvider]에 남은 시간으로 스크롤하고 값을 비운다.
+  /// 비우지 않으면 같은 시간을 다시 요청할 때 값이 바뀌지 않아 스크롤하지 않는다
+  void _consumeScrollToTime() {
+    final time = ref.read(scrollToTimeTriggerProvider);
+    if (time == null) return;
+    _scrollToTime(time);
+    ref.read(scrollToTimeTriggerProvider.notifier).clear();
+  }
+
   DateTime _dateForPage(int page) {
     return calendarStart.add(Duration(days: page));
   }
@@ -411,6 +427,27 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
       }
     });
 
+    // isContinuation 탭 → 해당 시간으로 스크롤. 페이지를 넘기는 중이면 완료 후 실행한다.
+    // 여기서 듣고 있어야 그때까지 값이 남는다 (autoDispose)
+    ref.listen(scrollToTimeTriggerProvider, (_, next) {
+      if (next == null || _isPageAnimating) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _consumeScrollToTime();
+      });
+    });
+
+    // 처음 스크롤할 때는 저장된 확대 배율을 아직 읽지 못해 기본 높이로 계산한다. 읽은 뒤의
+    // 높이로 다시 맞춘다
+    ref.listen(sharedPreferencesProvider, (prev, next) {
+      if (!next.hasValue || (prev?.hasValue ?? false)) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _currentVerticalOffset != _initialVerticalOffset) {
+          return;
+        }
+        _scrollToCurrentTime();
+      });
+    });
+
     // 외부 날짜 변경 → PageView 동기화 (애니메이션 정책 분기)
     ref.listen(
       homeCalendarControllerProvider.select((s) => s.selectedStartDate),
@@ -445,11 +482,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
                     _scrollToCurrentTime();
                   }
                   // isContinuation 탭 → 해당 시간으로 수직 스크롤
-                  final scrollToTime = ref.read(scrollToTimeTriggerProvider);
-                  if (scrollToTime != null) {
-                    _scrollToTime(scrollToTime);
-                    ref.read(scrollToTimeTriggerProvider.notifier).clear();
-                  }
+                  _consumeScrollToTime();
                 }
               });
         } else {
