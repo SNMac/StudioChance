@@ -244,7 +244,8 @@ class ReservationRepositoryImpl implements ReservationRepository {
     required String currentUid,
   }) async {
     final storeInfoFuture = _userDataSource.getStoreInfo(currentUid, storeId);
-    final writerUserModelFuture = _getWriter(model.writerId);
+    // 위 조회가 먼저 실패하면 이 결과는 기다리지 않는다. 그때 처리되지 않은 오류로 남지 않게 한다
+    final writerUserModelFuture = _getWriter(model.writerId)..ignore();
     final storeInfo = await storeInfoFuture;
     final writerUserModel = await writerUserModelFuture;
 

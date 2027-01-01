@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/data/models/reservation_model.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/repositories/reservation_repository_impl.dart';
@@ -61,6 +62,33 @@ void main() {
 
       expectLeft(result);
     });
+  });
+
+  // =========================================================================
+  // getReservation
+  // =========================================================================
+
+  // 기다리는 쪽이 없는 오류는 Crashlytics에 치명 오류로 남는다. 테스트에서는 실패가 된다
+  test('점포 항목과 작성자 조회가 모두 실패해도 처리되지 않은 오류를 남기지 않는다', () async {
+    when(() => mockReservationDs.getReservation(any(), any()))
+        .thenAnswer((_) async => fakeReservationModel);
+    when(() => mockUserDs.getStoreInfo(any(), any())).thenAnswer(
+      (_) => Future.delayed(
+        const Duration(milliseconds: 1),
+        () => throw UserNetworkException(message: '점포 항목'),
+      ),
+    );
+    when(() => mockUserDs.getUserProfile(any()))
+        .thenAnswer((_) async => throw UserNetworkException(message: '작성자'));
+
+    final result = await repository.getReservation(
+      storeId: 'store-123',
+      reservationId: 'res-001',
+      currentUid: 'user-123',
+    );
+
+    expect(expectLeft(result), isA<UserNetworkException>());
+    await pumpEventQueue();
   });
 
   // =========================================================================
