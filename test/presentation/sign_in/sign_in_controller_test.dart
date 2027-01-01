@@ -29,6 +29,7 @@ void main() {
 
   late MockAuthUseCase authUseCase;
   late ProviderContainer container;
+  late ProviderSubscription<AsyncValue<User?>> signInScreen;
 
   /// 로그인은 되지만 사용자 정보를 읽지 못할지
   late bool isFailing;
@@ -58,7 +59,7 @@ void main() {
     );
     addTearDown(container.dispose);
     container.listen(appAuthControllerProvider, (_, _) {});
-    container.listen(signInControllerProvider, (_, _) {});
+    signInScreen = container.listen(signInControllerProvider, (_, _) {});
     authStates.add(null);
     await tester.pump(const Duration(milliseconds: 10));
   }
@@ -92,5 +93,46 @@ void main() {
 
     expect(status(), AppStatus.authenticated);
     verify(() => authUseCase.fetchOrCreateUser(authInfo)).called(1);
+  });
+
+  testWidgets('로그인이 끝나기 전에 화면이 닫혀도 사용자 정보를 다시 읽고 들어간다', (tester) async {
+    isFailing = true;
+    await openSignIn(tester);
+    await signIn(tester);
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(status(), AppStatus.error);
+    final request = Completer<Either<Exception, User>>();
+    when(() => authUseCase.signInWithGoogle())
+        .thenAnswer((_) => request.future);
+
+    isFailing = false;
+    final result = container
+        .read(signInControllerProvider.notifier)
+        .signInWithGoogle();
+    signInScreen.close();
+    await tester.pump(const Duration(milliseconds: 10));
+    request.complete(right(user));
+    await result;
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(status(), AppStatus.authenticated);
+  });
+
+  testWidgets('Apple 로그인이 끝나기 전에 화면이 닫혀도 오류 없이 끝난다', (tester) async {
+    isFailing = false;
+    await openSignIn(tester);
+    final request = Completer<Either<Exception, User>>();
+    when(() => authUseCase.signInWithApple()).thenAnswer((_) => request.future);
+
+    final result = container
+        .read(signInControllerProvider.notifier)
+        .signInWithApple();
+    signInScreen.close();
+    await tester.pump(const Duration(milliseconds: 10));
+    request.complete(right(user));
+
+    await expectLater(result, completes);
   });
 }

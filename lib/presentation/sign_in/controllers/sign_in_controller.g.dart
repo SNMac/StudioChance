@@ -41,7 +41,7 @@ final class SignInControllerProvider
   }
 }
 
-String _$signInControllerHash() => r'2375cf1fdb08fd84e9d82962374cce9e69f0879d';
+String _$signInControllerHash() => r'25886566131c2f671c76d9d5b3dafe98cc2ca8ab';
 
 abstract class _$SignInController extends $Notifier<AsyncValue<User?>> {
   AsyncValue<User?> build();

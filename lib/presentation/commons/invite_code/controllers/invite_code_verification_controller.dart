@@ -27,17 +27,23 @@ class InviteCodeVerificationController
   void setMemo(String value) => state = state.copyWith(memo: value);
 
   Future<void> verifyInviteCode() async {
-    state = state.copyWith(status: const AsyncLoading());
+    // autoDispose라 요청하는 동안 화면이 닫히면 정리되고, 그 뒤 state나 ref를 쓰면 예외가 난다
+    final link = ref.keepAlive();
+    try {
+      state = state.copyWith(status: const AsyncLoading());
 
-    final storeUseCase = ref.read(storeUseCaseProvider);
-    final result = await storeUseCase.getStoreByInviteCode(state.inviteCode);
+      final storeUseCase = ref.read(storeUseCaseProvider);
+      final result = await storeUseCase.getStoreByInviteCode(state.inviteCode);
 
-    result.fold(
-      (exception) => state = state.copyWith(
-        status: AsyncError(exception, StackTrace.current),
-      ),
-      (preview) => state = state.copyWith(status: AsyncData(preview)),
-    );
+      result.fold(
+        (exception) => state = state.copyWith(
+          status: AsyncError(exception, StackTrace.current),
+        ),
+        (preview) => state = state.copyWith(status: AsyncData(preview)),
+      );
+    } finally {
+      link.close();
+    }
   }
 
   /// 가입 신청 제출 (대기열 등록)
@@ -48,26 +54,32 @@ class InviteCodeVerificationController
     // 역할은 초대 코드 단계 진입 전 역할 선택 화면에서 고른 값을 그대로 사용한다.
     final role = ref.read(roleSelectionControllerProvider);
 
-    state = state.copyWith(submitStatus: const AsyncLoading());
+    // 화면이 닫혀도 정리되지 않게 한다 ([verifyInviteCode])
+    final link = ref.keepAlive();
+    try {
+      state = state.copyWith(submitStatus: const AsyncLoading());
 
-    final storeUseCase = ref.read(storeUseCaseProvider);
-    final result = await storeUseCase.joinStore(
-      storeId: preview.storeId,
-      storeName: preview.storeName,
-      // 비워 두면 별명 없이 신청한다. 점포 이름을 미리 채우지 않는 이유는 State 주석
-      alias: state.storeAlias.trim(),
-      role: role,
-      color: state.color,
-      memo: state.memo,
-    );
-    final stackTrace = StackTrace.current;
+      final storeUseCase = ref.read(storeUseCaseProvider);
+      final result = await storeUseCase.joinStore(
+        storeId: preview.storeId,
+        storeName: preview.storeName,
+        // 비워 두면 별명 없이 신청한다. 점포 이름을 미리 채우지 않는 이유는 State 주석
+        alias: state.storeAlias.trim(),
+        role: role,
+        color: state.color,
+        memo: state.memo,
+      );
+      final stackTrace = StackTrace.current;
 
-    result.fold(
-      (exception) => state = state.copyWith(
-        submitStatus: AsyncError(exception, stackTrace),
-      ),
-      (_) => state = state.copyWith(submitStatus: const AsyncData(null)),
-    );
+      result.fold(
+        (exception) => state = state.copyWith(
+          submitStatus: AsyncError(exception, stackTrace),
+        ),
+        (_) => state = state.copyWith(submitStatus: const AsyncData(null)),
+      );
+    } finally {
+      link.close();
+    }
   }
 
   /// 신청 완료 안내를 사용자가 확인한 뒤 호출한다.
