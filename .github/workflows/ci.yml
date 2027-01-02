@@ -70,8 +70,12 @@ jobs:
       - name: Analyze
         run: dart analyze
 
+      # 서머타임 전환일의 날짜·요금 계산은 서머타임이 있는 시간대에서만 틀린 것이 드러난다.
+      # 러너의 UTC와 한국 시간대에는 서머타임이 없어 그 테스트들이 늘 통과한다
       - name: Test
         run: flutter test
+        env:
+          TZ: America/New_York
 
   functions:
     name: Functions & Rules
