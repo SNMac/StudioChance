@@ -72,9 +72,10 @@ abstract interface class ReservationDataSource {
   /// [fromStoreId] 점포의 문서를 지우고 [reservation].storeId 점포에 같은 id로 새로 만든다.
   /// 생성 시각은 원래 값을 유지한다.
   ///
-  /// 원래 문서가 없고 옮길 점포에 있으면, 옮겼는데 응답만 받지 못해 다시 부른 것으로 보고
-  /// 새 내용만 저장한다. 다만 옮긴 사람(작성자)이 다르면 다른 멤버가 먼저 옮긴 것이므로
-  /// [ReservationUpdateConflictException]을 던진다. 둘 다 없으면 [ReservationNotFoundException]을 던진다.
+  /// 원래 문서가 없고 옮길 점포에 있으면 이미 옮겨진 것이다. 작성자와 입력한 내용이
+  /// [reservation]과 같을 때만, 옮겼는데 응답만 받지 못해 다시 부른 것으로 보고 통과시킨다.
+  /// 다르면 다른 멤버가 먼저 옮겼거나 옮긴 뒤에 고친 것이므로 [ReservationUpdateConflictException]을
+  /// 던진다. 둘 다 없으면 [ReservationNotFoundException]을 던진다.
   ///
   /// [canOverwrite]는 [updateReservation]과 같고, 원래 문서가 있을 때만 확인한다.
   Future<void> moveReservation(
@@ -355,8 +356,12 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
           currentDoc,
           fromDoc.exists
               ? canOverwrite
-              // Rules는 작성자를 바꾸는 저장을 거부하므로 권한 오류가 나기 전에 확인한다
-              : (moved) => moved.writerId == reservation.writerId,
+              // Rules는 작성자를 바꾸는 저장을 거부하므로 권한 오류가 나기 전에 확인한다.
+              // canOverwrite는 창을 열 때의 내용과 같아도 받아들이는데, 옮긴 뒤에 그 내용이면
+              // 다른 멤버가 되돌린 것일 수 있어 쓰지 않는다
+              : (moved) =>
+                    moved.writerId == reservation.writerId &&
+                    moved.hasSameInputAs(reservation),
         );
 
         final json = reservation.toJson();

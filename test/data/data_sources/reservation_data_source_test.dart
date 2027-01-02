@@ -455,57 +455,106 @@ void main() {
     });
 
     // 서버에서는 옮겼는데 응답만 받지 못하면 앱은 실패로 알고 다시 옮긴다
-    test('이미 옮긴 예약을 다시 옮기면 생성 시각은 두고 새 내용을 저장한다', () async {
-      final created = await dataSource.createReservation(
-        _testReservation(storeId: storeId),
-      );
-      final originalCreatedAt = (await docRef(
-        storeId,
-        created.id,
-      ).get()).data()!['createdAt'];
-      final moving = created.copyWith(storeId: toStoreId);
-      await dataSource.moveReservation(
-        storeId,
-        moving,
-        canOverwrite: (_) => true,
-      );
+    group('이미 옮긴 예약을 다시 옮길 때', () {
+      late ReservationModel created;
+      late ReservationModel moving;
 
-      await dataSource.moveReservation(
-        storeId,
-        moving.copyWith(memo: '다시 저장한 메모'),
-        // 옮긴 뒤에는 원래 문서가 없어 확인하지 않는다
-        canOverwrite: (_) => false,
-      );
+      setUp(() async {
+        created = await dataSource.createReservation(
+          _testReservation(storeId: storeId),
+        );
+        moving = created.copyWith(storeId: toStoreId, memo: '옮기며 고친 메모');
+        await dataSource.moveReservation(
+          storeId,
+          moving,
+          canOverwrite: (_) => true,
+        );
+      });
 
-      expect((await docRef(storeId, created.id).get()).exists, false);
-      final moved = (await docRef(toStoreId, created.id).get()).data()!;
-      expect(moved['memo'], '다시 저장한 메모');
-      expect(moved['createdAt'], originalCreatedAt);
+      test('옮긴 내용 그대로면 성공하고 예약은 그대로다', () async {
+        final moved = await dataSource.getReservation(toStoreId, created.id);
+
+        await dataSource.moveReservation(
+          storeId,
+          moving,
+          // 원래 문서가 있을 때만 쓰는 판단이다
+          canOverwrite: (_) => false,
+        );
+
+        expect((await docRef(storeId, created.id).get()).exists, false);
+        // 생성 시각도 같아야 한다
+        expect(await dataSource.getReservation(toStoreId, created.id), moved);
+      });
+
+      // 수정해도 작성자는 그대로라 작성자만 보면 알 수 없다
+      test('그 사이 다른 멤버가 고쳤으면 덮어쓰지 않고 알린다', () async {
+        await dataSource.updateReservation(toStoreId, created.id, {
+          'memo': '다른 멤버가 고친 메모',
+        });
+
+        await expectLater(
+          dataSource.moveReservation(
+            storeId,
+            moving,
+            canOverwrite: (_) => false,
+          ),
+          throwsA(isA<ReservationUpdateConflictException>()),
+        );
+
+        final kept = await dataSource.getReservation(toStoreId, created.id);
+        expect(kept?.memo, '다른 멤버가 고친 메모');
+      });
+
+      // 원래 문서가 있을 때는 창을 열 때의 내용과 같으면 덮어쓴다. 옮긴 뒤에는 누가 되돌린 것이다
+      test('다른 멤버가 옮기기 전 내용으로 되돌렸어도 덮어쓰지 않고 알린다', () async {
+        await dataSource.updateReservation(toStoreId, created.id, {
+          'memo': created.memo,
+        });
+
+        await expectLater(
+          dataSource.moveReservation(
+            storeId,
+            moving,
+            canOverwrite: (_) => true,
+          ),
+          throwsA(isA<ReservationUpdateConflictException>()),
+        );
+
+        final kept = await dataSource.getReservation(toStoreId, created.id);
+        expect(kept?.memo, created.memo);
+      });
+
+      // 남이 고친 것과 구별할 수 없다. 같은 점포에서 고칠 때도 충돌로 알린다
+      test('내용을 더 고쳤으면 저장하지 않고 알린다', () async {
+        await expectLater(
+          dataSource.moveReservation(
+            storeId,
+            moving.copyWith(memo: '더 고친 메모'),
+            canOverwrite: (_) => false,
+          ),
+          throwsA(isA<ReservationUpdateConflictException>()),
+        );
+
+        final kept = await dataSource.getReservation(toStoreId, created.id);
+        expect(kept?.memo, moving.memo);
+      });
     });
 
     // Rules는 작성자를 바꾸는 저장을 거부한다. 권한 오류 대신 먼저 바뀐 것을 알린다
-    test('다른 멤버가 먼저 옮긴 예약이면 덮어쓰지 않고 알린다', () async {
+    test('다른 멤버가 먼저 옮긴 예약이면 내용이 같아도 덮어쓰지 않고 알린다', () async {
       final created = await dataSource.createReservation(
         _testReservation(storeId: storeId),
       );
       await dataSource.moveReservation(
         storeId,
-        created.copyWith(
-          storeId: toStoreId,
-          writerId: 'user-first',
-          memo: '먼저 옮긴 메모',
-        ),
+        created.copyWith(storeId: toStoreId, writerId: 'user-first'),
         canOverwrite: (_) => true,
       );
 
       await expectLater(
         dataSource.moveReservation(
           storeId,
-          created.copyWith(
-            storeId: toStoreId,
-            writerId: 'user-second',
-            memo: '나중에 옮긴 메모',
-          ),
+          created.copyWith(storeId: toStoreId, writerId: 'user-second'),
           canOverwrite: (_) => true,
         ),
         throwsA(isA<ReservationUpdateConflictException>()),
@@ -513,7 +562,6 @@ void main() {
 
       final kept = await dataSource.getReservation(toStoreId, created.id);
       expect(kept?.writerId, 'user-first');
-      expect(kept?.memo, '먼저 옮긴 메모');
     });
 
     test('덮어쓰면 안 되는 예약이면 옮기지 않고 알린다', () async {
