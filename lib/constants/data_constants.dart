@@ -56,3 +56,8 @@ final DateTime calendarLastDay = DateTime(calendarMaxYear, 12, 31);
 ///   (계약 테스트 `functions/src/contract/shared_constants.test.ts`가 검사한다)
 /// - `stores`로 짓지 않는다. TTL 정책(`stores.expiresAt`)이 컬렉션 그룹 단위라 이 문서까지 범위에 든다
 const String userStoreInfosCollection = 'storeInfos';
+
+/// 쓰이고 있거나 아직 정리되지 않은 점포 ID의 표식: `storeIds/{storeId}` = 빈 문서 (ADR-0013)
+/// - Functions의 `STORE_IDS_COLLECTION`·firestore.rules와 같아야 한다
+///   (계약 테스트 `functions/src/contract/shared_constants.test.ts`가 검사한다)
+const String storeIdsCollection = 'storeIds';

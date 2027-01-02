@@ -357,7 +357,7 @@ test('승인 대기 명단 필드가 없는 점포에서도 관리자는 멤버�
 
 // ─── 앱이 점포 문서와 한 트랜잭션으로 쓰는 경로 (StoreFirestoreDataSource) ───
 
-test('점포 생성: 점포와 본인의 점포 항목을 함께 만든다', async () => {
+test('점포 생성: 점포와 표식, 본인의 점포 항목을 함께 만든다', async () => {
   const db = dbOf('newbie');
   await assertSucceeds(
     runTransaction(db, async (tx) => {
@@ -367,6 +367,7 @@ test('점포 생성: 점포와 본인의 점포 항목을 함께 만든다', asy
         waitingMemberById: {},
         inviteInfo: null,
       });
+      tx.set(doc(db, 'storeIds/new'), {});
       tx.set(infoRef(db, 'newbie', 'new'), {
         ...storeInfo('ADMIN'),
         updatedAt: serverTimestamp(),

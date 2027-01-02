@@ -186,6 +186,23 @@ void main() {
       expect(info?['role'], 'ADMIN');
       expect(info?['memo'], '메모');
     });
+
+    test('점포 ID의 표식을 빈 문서로 함께 저장한다', () async {
+      final uid = FakeFirestoreHelper.generateId();
+      await fakeFirestore.seedUser(uid);
+
+      final created = await dataSource.createStore(
+        _testStore(),
+        uid,
+        _creatorInfo,
+      );
+
+      final markers = await fakeFirestore.collection(storeIdsCollection).get();
+      expect(
+        {for (final doc in markers.docs) doc.id: doc.data()},
+        {created.id: isEmpty},
+      );
+    });
   });
 
   // =========================================================================

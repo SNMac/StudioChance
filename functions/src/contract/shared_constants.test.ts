@@ -25,7 +25,7 @@ import {
   STORE_RESTORED_TYPE,
 } from '../notifications/membership_change.js';
 import { ANDROID_CHANNEL_ID } from '../notifications/fid_message.js';
-import { USER_STORE_INFOS_COLLECTION } from '../stores/cascade_store_delete.js';
+import { STORE_IDS_COLLECTION, USER_STORE_INFOS_COLLECTION } from '../stores/cascade_store_delete.js';
 import { STORE_SOFT_DELETE_DAYS } from '../stores/store_deletion.js';
 
 /**
@@ -114,6 +114,30 @@ test('사용자의 점포 항목 컬렉션 이름이 Functions·앱·Rules에서
   assert.ok(
     read('firestore.rules').includes(`match /${USER_STORE_INFOS_COLLECTION}/{storeId} {`),
     'firestore.rules에 점포 항목 규칙이 없다',
+  );
+});
+
+test('점포 ID 표식의 컬렉션 이름이 Functions·앱·Rules에서 같다', () => {
+  const dartCollection = capture(
+    read('lib/constants/data_constants.dart'),
+    /const String storeIdsCollection = '(\w+)';/,
+    'storeIdsCollection',
+  );
+  const rules = read('firestore.rules');
+
+  assert.equal(dartCollection, STORE_IDS_COLLECTION);
+  assert.ok(
+    rules.includes(`match /${STORE_IDS_COLLECTION}/{storeId} {`),
+    'firestore.rules에 표식 규칙이 없다',
+  );
+  // 점포 생성 규칙이 다른 컬렉션을 보면 표식이 있어도 같은 ID로 다시 만들 수 있다
+  assert.equal(
+    capture(
+      rules,
+      /return !exists\(\/databases\/\$\(database\)\/documents\/(\w+)\/\$\(storeId\)\)/,
+      'firestore.rules의 점포 생성 규칙이 보는 표식',
+    ),
+    STORE_IDS_COLLECTION,
   );
 });
 

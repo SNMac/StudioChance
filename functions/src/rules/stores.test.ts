@@ -10,6 +10,7 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  type DocumentData,
   getDoc,
   getDocs,
   query,
@@ -45,6 +46,13 @@ const requestJoin = (
     [`waitingMemberById.${uid}`]: { role },
     updatedAt,
   });
+
+/** store_data_source.dart의 createStore처럼 점포 문서와 점포 ID의 표식을 함께 쓴다 (ADR-0013) */
+const createStore = (db: ReturnType<typeof dbOf>, store: DocumentData, storeId = 'new1') =>
+  writeBatch(db)
+    .set(doc(db, `stores/${storeId}`), store)
+    .set(doc(db, `storeIds/${storeId}`), {})
+    .commit();
 
 before(async () => {
   env = await createTestEnv('stores');
@@ -367,7 +375,7 @@ test('STAFF는 삭제 예정 점포를 영구 삭제하지 못한다', async () 
 test('inviteInfo를 넣어 점포를 만들면 거부된다', async () => {
   const db = dbOf('creator1');
   await assertFails(
-    setDoc(doc(collection(db, 'stores')), {
+    createStore(db, {
       name: '새 점포',
       memberById: { creator1: { role: 'ADMIN' } },
       inviteInfo: { inviteCode: 'AB3D9F', createdAt: new Date(2099, 0, 1) },
@@ -379,7 +387,7 @@ test('inviteInfo를 넣어 점포를 만들면 거부된다', async () => {
 test('inviteInfo가 null이면 점포를 만들 수 있다', async () => {
   const db = dbOf('creator1');
   await assertSucceeds(
-    setDoc(doc(collection(db, 'stores')), {
+    createStore(db, {
       name: '새 점포',
       memberById: { creator1: { role: 'ADMIN' } },
       inviteInfo: null,
@@ -390,7 +398,7 @@ test('inviteInfo가 null이면 점포를 만들 수 있다', async () => {
 // 저장됐는데 응답만 받지 못하면 앱은 같은 ID로 다시 저장한다. 두 번째 쓰기는 수정으로 판정된다
 test('방금 만든 점포를 같은 ID로 다시 저장할 수 있다 (createStore 재시도)', async () => {
   const db = dbOf('creator1');
-  const createStore = (name: string) =>
+  const saveStore = (name: string) =>
     writeBatch(db)
       .set(doc(db, 'stores/new1'), {
         name,
@@ -400,6 +408,7 @@ test('방금 만든 점포를 같은 ID로 다시 저장할 수 있다 (createSt
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       })
+      .set(doc(db, 'storeIds/new1'), {})
       .set(doc(db, 'users/creator1/storeInfos/new1'), {
         name,
         role: 'ADMIN',
@@ -409,8 +418,8 @@ test('방금 만든 점포를 같은 ID로 다시 저장할 수 있다 (createSt
       })
       .commit();
 
-  await assertSucceeds(createStore('새 점포'));
-  await assertSucceeds(createStore('바꾼 이름'));
+  await assertSucceeds(saveStore('새 점포'));
+  await assertSucceeds(saveStore('바꾼 이름'));
 });
 
 test('비멤버는 waitingMemberById에 자기 항목을 추가할 수 있다 (가입 신청)', async () => {
@@ -445,7 +454,7 @@ test('가입 신청과 함께 다른 필드를 바꾸면 거부된다', async ()
 test('생성자를 ADMIN으로 포함한 문서 생성은 성공한다', async () => {
   const db = dbOf('creator1');
   await assertSucceeds(
-    setDoc(doc(collection(db, 'stores')), {
+    createStore(db, {
       name: '새 점포',
       memberById: { creator1: { role: 'ADMIN' } },
     }),
@@ -455,7 +464,7 @@ test('생성자를 ADMIN으로 포함한 문서 생성은 성공한다', async (
 test('memberById에 자신이 없으면 점포 생성이 거부된다', async () => {
   const db = dbOf('creator1');
   await assertFails(
-    setDoc(doc(collection(db, 'stores')), {
+    createStore(db, {
       name: '새 점포',
       memberById: { someoneElse: { role: 'ADMIN' } },
     }),
@@ -465,7 +474,7 @@ test('memberById에 자신이 없으면 점포 생성이 거부된다', async ()
 test('자신이 있지만 role이 ADMIN이 아니면 점포 생성이 거부된다', async () => {
   const db = dbOf('creator1');
   await assertFails(
-    setDoc(doc(collection(db, 'stores')), {
+    createStore(db, {
       name: '새 점포',
       memberById: { creator1: { role: 'STAFF' } },
     }),
@@ -475,14 +484,14 @@ test('자신이 있지만 role이 ADMIN이 아니면 점포 생성이 거부된�
 test('memberById 필드가 없으면 점포 생성이 거부된다', async () => {
   const db = dbOf('creator1');
   await assertFails(
-    setDoc(doc(collection(db, 'stores')), { name: '새 점포' }),
+    createStore(db, { name: '새 점포' }),
   );
 });
 
 test('타인을 함께 멤버로 넣으면 역할과 무관하게 거부된다', async () => {
   const db = dbOf('creator1');
   await assertFails(
-    setDoc(doc(collection(db, 'stores')), {
+    createStore(db, {
       name: '새 점포',
       memberById: {
         creator1: { role: 'ADMIN' },
@@ -491,7 +500,7 @@ test('타인을 함께 멤버로 넣으면 역할과 무관하게 거부된다',
     }),
   );
   await assertFails(
-    setDoc(doc(collection(db, 'stores')), {
+    createStore(db, {
       name: '새 점포',
       memberById: {
         creator1: { role: 'ADMIN' },
@@ -504,11 +513,104 @@ test('타인을 함께 멤버로 넣으면 역할과 무관하게 거부된다',
 test('비로그인 사용자는 점포를 만들지 못한다', async () => {
   const db = env.unauthenticatedContext().firestore();
   await assertFails(
-    setDoc(doc(collection(db, 'stores')), {
+    createStore(db, {
       name: '새 점포',
       memberById: { creator1: { role: 'ADMIN' } },
     }),
   );
+});
+
+// ─── 점포 ID의 표식 (ADR-0013) ─────────────────────────────────────────
+
+const newStore = (uid: string) => ({
+  name: '새 점포',
+  memberById: { [uid]: { role: 'ADMIN' } },
+});
+
+/** 점포 문서만 지워지고 cascadeStoreDelete가 아직 정리하지 않은 상태. 예약과 표식이 남아 있다 */
+async function seedDeletedStoreWithReservation(): Promise<void> {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'storeIds/s1'), {});
+    await setDoc(doc(db, 'stores/s1/reservations/r1'), { name: '홍길동', writerId: 'admin1' });
+    await deleteDoc(doc(db, 'stores/s1'));
+  });
+}
+
+test('예약이 남은 지워진 점포의 ID로 점포를 다시 만들어 예약을 읽지 못한다', async () => {
+  await seedDeletedStoreWithReservation();
+  const db = dbOf('outsider');
+
+  await assertFails(setDoc(doc(db, 'stores/s1'), newStore('outsider')));
+  await assertFails(createStore(db, newStore('outsider'), 's1'));
+  await assertFails(getDoc(doc(db, 'stores/s1/reservations/r1')));
+});
+
+test('지워진 점포의 표식을 지우고 다시 만들지 못한다', async () => {
+  await seedDeletedStoreWithReservation();
+  const db = dbOf('outsider');
+
+  await assertFails(deleteDoc(doc(db, 'storeIds/s1')));
+  await assertFails(
+    writeBatch(db)
+      .delete(doc(db, 'storeIds/s1'))
+      .set(doc(db, 'stores/s1'), newStore('outsider'))
+      .commit(),
+  );
+});
+
+test('정리가 끝나 표식이 지워진 ID로는 점포를 다시 만들 수 있다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await deleteDoc(doc(ctx.firestore(), 'stores/s1'));
+  });
+  await assertSucceeds(createStore(dbOf('outsider'), newStore('outsider'), 's1'));
+});
+
+test('표식 없이 점포만 만들면 거부된다', async () => {
+  const db = dbOf('creator1');
+  await assertFails(setDoc(doc(db, 'stores/new1'), newStore('creator1')));
+});
+
+test('점포 없이 표식만 만들면 거부된다', async () => {
+  const db = dbOf('creator1');
+  await assertFails(setDoc(doc(db, 'storeIds/new1'), {}));
+});
+
+test('이미 있는 점포의 ID로 표식을 만들지 못한다', async () => {
+  // 표식을 쓰기 전에 만든 점포에는 표식이 없다
+  for (const uid of ['outsider', 'admin1']) {
+    await assertFails(setDoc(doc(dbOf(uid), 'storeIds/s1'), {}));
+  }
+});
+
+test('표식에 내용을 담으면 점포를 만들지 못한다', async () => {
+  const db = dbOf('creator1');
+  await assertFails(
+    writeBatch(db)
+      .set(doc(db, 'stores/new1'), newStore('creator1'))
+      .set(doc(db, 'storeIds/new1'), { uid: 'creator1' })
+      .commit(),
+  );
+});
+
+test('점포의 관리자도 표식을 읽거나 지우거나 내용을 담지 못한다', async () => {
+  const db = dbOf('creator1');
+  await assertSucceeds(createStore(db, newStore('creator1')));
+
+  await assertFails(getDoc(doc(db, 'storeIds/new1')));
+  await assertFails(getDocs(collection(db, 'storeIds')));
+  await assertFails(deleteDoc(doc(db, 'storeIds/new1')));
+  await assertFails(updateDoc(doc(db, 'storeIds/new1'), { memo: '내용' }));
+});
+
+test('관리자가 아니면 표식을 빈 문서로도 다시 쓰지 못한다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'storeIds/s1'), {});
+  });
+  for (const uid of ['outsider', 'staff1']) {
+    await assertFails(setDoc(doc(dbOf(uid), 'storeIds/s1'), {}));
+  }
+  await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'storeIds/s1'), {}));
 });
 
 // ─── 관리자 1명 불변식 (ADR-0004) ─────────────────────────────────────
@@ -552,7 +654,7 @@ test('ADMIN은 승인 대기 명단에 다른 사용자를 넣지 못한다', as
 test('승인 대기자가 있는 점포는 만들지 못한다', async () => {
   const db = dbOf('creator');
   await assertFails(
-    setDoc(doc(db, 'stores/with-waiting'), {
+    createStore(db, {
       name: '새 점포',
       memberById: { creator: { role: 'ADMIN' } },
       waitingMemberById: { outsider: { role: 'STAFF' } },

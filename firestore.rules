@@ -180,6 +180,9 @@ service cloud.firestore {
     //      (역할 불문 — STAFF로 끼워넣는 것도 거부된다)
     //      (UseCase(createStore)도 이미 생성자를 ADMIN으로 강제하므로 앱 동작에는
     //      영향이 없다)
+    //   → 표식(storeIds/{storeId})이 없는 ID로만, 표식과 함께 만들 수 있다 (ADR-0013).
+    //      지워진 점포의 예약은 cascadeStoreDelete가 지울 때까지 남아 있어, 그 전에 같은 ID로
+    //      다시 만들 수 있으면 만든 사람이 멤버로 판정돼 남은 예약을 읽는다
     // 수정/삭제: ADMIN 역할 보유자만 허용
     //   → 수정 후에도 ADMIN이 정확히 1명이어야 한다 (ADR-0004)
     //   → 멤버로 추가할 수 있는 사람은 가입을 신청한 승인 대기자뿐이다
@@ -210,6 +213,13 @@ service cloud.firestore {
             // 같은 결과라 막는다. 앱은 생성 시 항상 생성자 1명만 쓴다.
             && request.resource.data.memberById.keys().hasOnly([request.auth.uid])
             && request.resource.data.get('waitingMemberById', {}).size() == 0;
+      }
+
+      // 쓰기 전에는 표식이 없고 쓰기 뒤에는 있어야 한다. Rules는 예약이 남아 있는지 볼 수 없어
+      // 표식으로 대신한다
+      function claimsUnusedStoreId() {
+        return !exists(/databases/$(database)/documents/storeIds/$(storeId))
+            && existsAfter(/databases/$(database)/documents/storeIds/$(storeId));
       }
 
       // 멤버는 본인이 가입 신청을 해야만 들어온다. 관리자는 쓰기 전에 승인 대기 중이던 사람만
@@ -305,7 +315,7 @@ service cloud.firestore {
       }
 
       allow read:   if isMember();
-      allow create: if isCreatorAdmin() && inviteInfoCleared();
+      allow create: if isCreatorAdmin() && inviteInfoCleared() && claimsUnusedStoreId();
       // 승인·역할 변경·추방·관리자 위임·점포 정보 수정이 모두 이 규칙을 거친다.
       // ADMIN으로 승인·승격, 관리자 강등·본인 추방은 관리자 수가 1이 아니게 되어 거부된다.
       // 삭제 예정 점포에서는 막고, 삭제 표시 필드는 아래 두 규칙으로만 바꾼다
@@ -407,6 +417,35 @@ service cloud.firestore {
             && request.resource.data.writerId == resource.data.writerId;
         allow delete: if canWrite();
       }
+    }
+
+    // ─── storeIds 컬렉션 (쓰이고 있는 점포 ID의 표식) ─────────────────────────
+    // 경로: storeIds/{storeId} = {} (빈 문서)
+    //
+    // 점포가 있거나, 점포는 지워졌지만 예약이 아직 정리되지 않은 ID라는 표식이다 (ADR-0013)
+    //
+    // 읽기: 금지. 앱이 읽을 일이 없고, 열면 어떤 점포 ID가 쓰이는지 알 수 있다
+    // 생성: 같은 쓰기에서 그 점포를 새로 만들 때만 허용
+    //   → 점포 없이 표식만 만들 수 있으면 다른 사람이 그 ID로 점포를 만들지 못하게 막을 수 있다
+    // 수정: 그 점포의 관리자가 빈 문서를 다시 쓰는 것만 허용. 바뀌는 것은 없다
+    //   → 앱은 저장 응답을 받지 못하면 같은 점포를 다시 저장하고(createStore), 이때 표식 쓰기는
+    //      수정으로 판정된다. 막으면 이미 저장된 점포의 저장이 계속 실패한다
+    // 삭제: 금지. cascadeStoreDelete(Admin SDK)가 예약을 모두 지운 뒤에 지운다
+    match /storeIds/{storeId} {
+      function isEmptyDocument() {
+        return request.resource.data.keys().size() == 0;
+      }
+
+      function isStoreAdmin() {
+        let members = get(/databases/$(database)/documents/stores/$(storeId)).data.memberById;
+        return request.auth.uid in members && members[request.auth.uid].role == 'ADMIN';
+      }
+
+      allow create: if request.auth != null
+          && isEmptyDocument()
+          && !exists(/databases/$(database)/documents/stores/$(storeId))
+          && existsAfter(/databases/$(database)/documents/stores/$(storeId));
+      allow update: if request.auth != null && isEmptyDocument() && isStoreAdmin();
     }
 
     // ─── holidays 컬렉션 (공휴일 달력) ──────────────────────────────────────

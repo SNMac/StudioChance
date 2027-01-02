@@ -21,6 +21,9 @@ abstract interface class StoreDataSource {
   ///
   /// [store].id를 문서 ID로 쓴다. 저장됐는데 응답만 받지 못해 다시 저장해도
   /// 같은 문서에 쓰므로 점포가 두 개가 되지 않는다.
+  ///
+  /// 점포 ID의 표식(`storeIds/{storeId}`)을 함께 쓴다. Rules가 표식 없는 점포 생성을 거부하고,
+  /// 점포가 지워지면 Functions의 `cascadeStoreDelete`가 표식을 지운다 (ADR-0013).
   Future<StoreModel> createStore(
     StoreModel store,
     String uid,
@@ -177,6 +180,10 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
 
       await writeToServer(_firestore, (tx) {
         tx.set(docRef, json);
+        tx.set(
+          _firestore.collection(storeIdsCollection).doc(store.id),
+          <String, dynamic>{},
+        );
         tx.set(_storeInfoRef(uid, store.id), {
           ...creatorInfo.toJson(),
           'updatedAt': FieldValue.serverTimestamp(),
