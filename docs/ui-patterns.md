@@ -40,10 +40,10 @@ Pretendard의 숫자는 기본으로 글자마다 폭이 다르다(`1`이 `4`보
 
 ## 화면 전환 전 데이터 로딩 패턴
 
-화면/모달을 열기 전에 데이터를 조회할 때 (구현 예시: `home_screen.dart` `_onAddReservation`):
-- 탭 즉시 `_isLoading = true`로 중복 호출을 막고, fetch와 동시에 1초 `Timer`를 시작해 만료되면 `_showOverlay = true`로 `LoadingOverlay`(Stack 최상단, Scaffold 전체를 덮음)를 띄운다
+화면/모달을 열기 전에 데이터를 조회할 때 (구현 예시: `home_screen.dart` `_loadSpaceOptionsForModal`):
+- 탭 즉시 `_isLoadingForModal = true`로 두고(부르는 쪽이 이 값을 먼저 보고 중복 호출을 막는다), fetch와 동시에 1초 `Timer`를 시작해 만료되면 `_showLoadingOverlay = true`로 `LoadingOverlay`(Stack 최상단, Scaffold 전체를 덮음)를 띄운다
 - 1초를 기다리는 이유: 바로 띄우면 캐시 히트처럼 빠른 응답에서도 오버레이가 깜빡인다. 느릴 때만 보이게 한다
-- 완료·오류 모두 `finally`에서 타이머 취소와 두 플래그 reset. 화면 전환은 `finally` 이후에 한다
+- 완료·오류 모두 `finally`에서 타이머 취소와 두 플래그 reset. 화면 전환은 그 뒤에 부르는 쪽(`_onOpenDetailModal`·`_onAddReservation`)이 한다
 - `dispose()`에서 타이머를 취소한다
 
 ## 불러오지 못했을 때
