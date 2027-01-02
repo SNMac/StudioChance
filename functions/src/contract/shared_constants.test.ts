@@ -198,6 +198,26 @@ test('초대 코드 길이와 문자 규칙이 Functions와 앱에서 같다', (
   assert.equal(`^${dartCharClass}{${dartLength}}$`, INVITE_CODE_PATTERN.source);
 });
 
+test('닉네임 길이와 문자 규칙이 앱과 Rules에서 같다', () => {
+  const dartCharClass = capture(
+    read('lib/presentation/commons/nickname_input/controllers/states/nickname_form_state.dart'),
+    /RegExp\(r'\^(\[[^\]]+\])\+\$'\)/,
+    'NicknameFormState.isValid의 문자 규칙',
+  );
+  const dartMaxLength = capture(
+    read('lib/constants/data_constants.dart'),
+    /const int maxNicknameCharCount = (\d+);/,
+    'maxNicknameCharCount',
+  );
+  const rulesPattern = capture(
+    read('firestore.rules'),
+    /nickname\.matches\('([^']+)'\)/,
+    'firestore.rules의 닉네임 규칙',
+  );
+
+  assert.equal(rulesPattern, `^${dartCharClass}{1,${dartMaxLength}}$`);
+});
+
 test('초대 코드 조회 실패 사유가 Functions와 앱에서 같다', () => {
   const storeDataSource = read('lib/data/data_sources/store_data_source.dart');
   const failureBlock = capture(

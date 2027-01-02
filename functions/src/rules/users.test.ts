@@ -104,13 +104,13 @@ test('사용자 목록은 누구도 조회하지 못한다', async () => {
 test('본인은 문서를 만들고 닉네임을 바꿀 수 있다', async () => {
   const db = dbOf('newbie');
   await assertSucceeds(setDoc(doc(db, 'users/newbie'), { nickname: null }));
-  await assertSucceeds(updateDoc(doc(db, 'users/newbie'), { nickname: '새 닉네임' }));
+  await assertSucceeds(updateDoc(doc(db, 'users/newbie'), { nickname: '새닉네임' }));
 });
 
 test('본인은 계정 삭제 모양으로 덮어쓸 수 있다 (ADR-0005)', async () => {
   await assertSucceeds(
     setDoc(doc(dbOf('staff1'), 'users/staff1'), {
-      nickname: '떠난 직원',
+      nickname: '떠난직원',
       deletedAt: serverTimestamp(),
     }),
   );
@@ -123,11 +123,60 @@ test('본인도 서로 읽는 문서에 개인정보를 넣지 못한다', async
   await assertFails(setDoc(doc(db, 'users/staff1'), { nickname: '닉네임', name: '홍길동' }));
 });
 
-test('닉네임은 문자열이나 null이어야 하고 지나치게 길 수 없다', async () => {
+test('닉네임은 문자열이나 null이어야 하고 지울 수 없다', async () => {
   const ref = doc(dbOf('staff1'), 'users/staff1');
+  await assertSucceeds(updateDoc(ref, { nickname: null }));
   await assertFails(updateDoc(ref, { nickname: 1 }));
   await assertFails(updateDoc(ref, { nickname: deleteField() }));
-  await assertFails(updateDoc(ref, { nickname: '가'.repeat(201) }));
+});
+
+test('닉네임은 한글·영문·숫자 10자까지만 만들고 바꿀 수 있다', async () => {
+  const createWith = async (nickname: string) => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore(), 'users/newbie'));
+    });
+    return setDoc(doc(dbOf('newbie'), 'users/newbie'), { nickname });
+  };
+  const changeTo = (nickname: string) =>
+    updateDoc(doc(dbOf('staff1'), 'users/staff1'), { nickname });
+
+  for (const valid of ['힣', '가'.repeat(10), 'azAZ09', '가힣azAZ0189']) {
+    await assertSucceeds(createWith(valid));
+    await assertSucceeds(changeTo(valid));
+  }
+
+  const invalid = [
+    '',
+    '가'.repeat(11),
+    'a'.repeat(11),
+    '홍 길동',
+    '홍길동 ',
+    '홍길동😀',
+    '홍\n길동',
+    '홍길동\n',
+    '홍길동!',
+    // 조합이 끝나지 않은 자모. 앱도 저장하지 않는다 (NicknameFormState.isValid)
+    'ㄱ',
+    'ㅏ',
+    'ㆍ',
+    '\u1112\u1169\u11bc',
+  ];
+  for (const nickname of invalid) {
+    await assertFails(createWith(nickname));
+    await assertFails(changeTo(nickname));
+  }
+});
+
+test('닉네임을 바꾸지 않는 수정은 기존 닉네임이 형식에 맞지 않아도 막지 않는다', async () => {
+  const nickname = '예전 형식의 아주 긴 닉네임 😀';
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users/staff1'), { nickname });
+  });
+  const ref = doc(dbOf('staff1'), 'users/staff1');
+  await assertSucceeds(updateDoc(ref, { deletedAt: serverTimestamp() }));
+  // 계정 삭제는 지금 닉네임을 담아 문서를 통째로 덮어쓴다
+  await assertSucceeds(setDoc(ref, { nickname, deletedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { nickname: `${nickname}!` }));
 });
 
 test('다른 사용자의 문서는 만들거나 고치지 못한다', async () => {

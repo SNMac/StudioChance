@@ -18,7 +18,8 @@ service cloud.firestore {
     //   → 이메일 같은 값이 앱 버그로 이 문서에 다시 들어오는 것을 막는다
     // 삭제: 금지. 계정을 삭제해도 닉네임을 남기고, 정리는 purgeDeletedUsers(Admin SDK)가 한다 (ADR-0005)
     //
-    // 아래 글자 수 제한은 거대한 문서를 막는 용도라 앱의 입력 제한보다 넉넉하다
+    // 닉네임은 다른 멤버의 화면과 알림 문구에 그대로 나오므로 앱과 같은 형식만 받는다.
+    // 나머지 글자 수 제한은 거대한 문서를 막는 용도라 앱의 입력 제한보다 넉넉하다
     match /users/{uid} {
       function isSelf() {
         return request.auth != null && request.auth.uid == uid;
@@ -31,12 +32,25 @@ service cloud.firestore {
       function isValidProfile(data) {
         return data.keys().hasOnly(['nickname', 'deletedAt'])
             && 'nickname' in data
-            && (data.nickname == null || isText(data.nickname, 200))
             && (!('deletedAt' in data) || data.deletedAt is timestamp);
       }
 
+      // 닉네임을 정하기 전에는 null이다. 형식은 앱의 NicknameFormState.isValid,
+      // maxNicknameCharCount와 같아야 한다 (계약 테스트가 검사한다)
+      function isValidNickname(nickname) {
+        return nickname == null
+            || (nickname is string && nickname.matches('^[a-zA-Z0-9가-힣]{1,10}$'));
+      }
+
       allow get: if request.auth != null;
-      allow create, update: if isSelf() && isValidProfile(request.resource.data);
+      allow create: if isSelf()
+          && isValidProfile(request.resource.data)
+          && isValidNickname(request.resource.data.nickname);
+      // 닉네임을 그대로 두는 수정은 형식을 보지 않는다. 형식이 바뀌어도 계정 삭제가 막히지 않는다
+      allow update: if isSelf()
+          && isValidProfile(request.resource.data)
+          && (request.resource.data.nickname == resource.data.get('nickname', null)
+              || isValidNickname(request.resource.data.nickname));
 
       // 경로: users/{uid}/private/account
       // 이메일·소셜 계정 이름·로그인 수단·가입 수단·전송과 수집 동의(ADR-0010). 본인만 읽고 쓴다
@@ -151,6 +165,8 @@ service cloud.firestore {
     //      이전 계정의 알림이 지금 쓰는 사람에게 가지 않기 때문이다
     //   → 그래서 남의 FID를 아는 사람은 그 기기로 가는 알림을 끊을 수 있다. FID는 본인만 읽을 수
     //      있고, 끊더라도 알림 내용이 그 사람에게 가지는 않는다. 앱을 다시 켜면 소유자가 돌아온다
+    //   → 문서 ID는 FID 형식(22자 base64url)만 받는다. 아무 ID로나 문서를 만들지 못하게 한다.
+    //      SDK가 만드는 FID는 c~f로 시작하지만, 서버가 다른 FID를 줄 수도 있어 첫 글자는 보지 않는다
     // Cloud Functions는 Admin SDK라 이 규칙을 우회한다.
     match /fcmInstallations/{fid} {
       function isOwner() {
@@ -164,7 +180,9 @@ service cloud.firestore {
       }
 
       allow read, delete: if isOwner();
-      allow create, update: if request.auth != null && isValidInstallation();
+      allow create, update: if request.auth != null
+          && fid.matches('^[A-Za-z0-9_-]{22}$')
+          && isValidInstallation();
     }
 
     // ─── stores 컬렉션 ───────────────────────────────────────────────────
