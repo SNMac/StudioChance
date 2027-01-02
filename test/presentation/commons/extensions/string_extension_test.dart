@@ -53,6 +53,18 @@ void main() {
     });
   });
 
+  test("toZwjSpan은 '주세요' 앞의 공백만 줄바꿈 없는 공백으로 바꾼다", () {
+    String spacesOf(String text) =>
+        text.toZwjSpan().toPlainText().replaceAll('\u200D', '');
+
+    expect(
+      spacesOf('잠시 후 다시 시도해 주세요.\n코드를 확인해 주세요'),
+      '잠시 후 다시 시도해\u00A0주세요.\n코드를 확인해\u00A0주세요',
+    );
+    expect(spacesOf('[값] 주세요'), '[값] 주세요');
+    expect(spacesOf('예약 주소를 확인합니다'), '예약 주소를 확인합니다');
+  });
+
   group('withObjectParticle', () {
     test('받침이 있으면 을을 붙인다', () {
       expect('수원아주대점'.withObjectParticle(), '수원아주대점을');
