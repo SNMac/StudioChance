@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/store.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/phone_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/reservation_period_formatter.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_providers.dart';
+import 'package:studio_chance/presentation/commons/widgets/app_text.dart';
 import 'package:studio_chance/presentation/commons/widgets/store_load_failure.dart';
 import 'package:studio_chance/presentation/home/widgets/notice_scaffold.dart';
 import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
@@ -36,11 +39,15 @@ class PaymentInstructionScreen extends ConsumerWidget {
     final storeAsync = ref.watch(storeDetailProvider(storeId));
     final store = storeAsync.value;
 
-    // 계좌가 빠진 안내문을 고객에게 보내지 않도록 점포를 읽었을 때만 안내문을 보여 준다
+    // 계좌가 빠진 안내문을 고객에게 보내지 않도록 점포에서 계좌번호를 읽었을 때만 안내문을 보여 준다
     return NoticeScaffold(
       title: _title,
-      text: store == null ? null : _buildText(reservation!, store),
+      text: store == null || _isBlank(store.bankAccountNumber)
+          ? null
+          : _buildText(reservation!, store),
       placeholder: switch (storeAsync) {
+        // 다시 읽지 못했어도 이전에 읽은 점포가 있으면 그 값으로 판단한다
+        AsyncValue(value: Store()) => const _AccountNotRegistered(),
         AsyncValue(hasError: true) => StoreLoadFailure(
           storeId: storeId,
           title: '점포 정보를 불러오지 못했습니다',
@@ -76,6 +83,15 @@ class PaymentInstructionScreen extends ConsumerWidget {
     );
   }
 
+  bool _isBlank(String? value) => value == null || value.trim().isEmpty;
+
+  /// 은행과 예금주는 입력하지 않았을 수 있어 입력한 것만 이어 붙인다
+  String _buildAccount(Store store) => [
+    if (!_isBlank(store.bankName)) store.bankName,
+    store.bankAccountNumber,
+    if (!_isBlank(store.bankAccountHolder)) '(${store.bankAccountHolder})',
+  ].join(' ');
+
   String _buildText(Reservation r, Store store) => _buildTemplate(
     storeName: r.storeSummary.name,
     customerName: r.customerName,
@@ -83,8 +99,7 @@ class PaymentInstructionScreen extends ConsumerWidget {
     period: r.noticePeriod,
     headCount: '${r.headCount}',
     price: r.totalPrice.formattedAmount,
-    account:
-        '${store.bankName ?? ''} ${store.bankAccountNumber ?? ''} (${store.bankAccountHolder ?? ''})',
+    account: _buildAccount(store),
     notes: store.paymentNotes ?? '',
   );
 
@@ -119,5 +134,39 @@ class PaymentInstructionScreen extends ConsumerWidget {
         '입금 확인 후 예약 확정 안내를 드리겠습니다.\n'
         '\n'
         '감사합니다.';
+  }
+}
+
+/// 계좌번호를 등록하지 않은 점포의 안내. 스태프와 뷰어도 보므로 누가 어디서 등록하는지 알린다
+class _AccountNotRegistered extends StatelessWidget {
+  const _AccountNotRegistered();
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: horizontalPadding,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          AppText(
+            '입금 정보를 먼저 등록해주세요',
+            style: textTheme.bodyLarge,
+            textAlign: TextAlign.center,
+          ),
+          AppText(
+            '점포 정보 수정의 입금 정보에서 관리자가 등록할 수 있습니다',
+            style: textTheme.labelLarge?.copyWith(
+              color: context.secondaryLabel,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
   }
 }
