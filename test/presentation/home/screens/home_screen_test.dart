@@ -22,6 +22,7 @@ import 'package:studio_chance/presentation/commons/widgets/store_color_dot.dart'
 import 'package:studio_chance/presentation/home/screens/payment_instruction_screen.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/home/widgets/monthly_calendar/monthly_calendar.dart';
+import 'package:studio_chance/presentation/home/widgets/three_day_calendar/current_time_indicator.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_create_modal.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/three_day_calendar.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/time_grid.dart';
@@ -494,6 +495,46 @@ void main() {
         container.read(scrollToTimeTriggerProvider.notifier).trigger(time);
         await tester.pumpAndSettle();
         expect(isHourVisible(tester, 1), isTrue);
+      }
+    });
+
+    group('끝을 넘겨 튕기는 동안', () {
+      late StreamController<List<Reservation>> reservations;
+
+      setUp(() {
+        reservations = StreamController.broadcast();
+        watchReservations = (_, _) => reservations.stream;
+      });
+      tearDown(() => reservations.close());
+
+      for (final (name, rebuild) in <(String, void Function(WidgetTester))>[
+        (
+          '분이 바뀌어도',
+          // 분 타이머는 실제 시각에 맞춰 만료돼, 타이머가 하는 재빌드만 직접 일으킨다
+          (tester) {
+            for (final line in find.byType(CurrentTimeLine).evaluate()) {
+              line.markNeedsBuild();
+            }
+          },
+        ),
+        ('예약이 새로 와도', (_) => reservations.add([fakeReservation])),
+      ]) {
+        for (final (edge, dy) in [('맨 아래', -1000.0), ('맨 위', 1000.0)]) {
+          testWidgets('$name $edge에 멈춘다', (tester) async {
+            await pumpHome(tester, height: 800);
+            await tester.drag(find.byType(TimeGrid).first, Offset(0, dy));
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 100));
+            expect(position(tester).outOfRange, isTrue);
+
+            rebuild(tester);
+            await tester.pumpAndSettle();
+
+            final ScrollPosition(:pixels, :minScrollExtent, :maxScrollExtent) =
+                position(tester);
+            expect(pixels, dy < 0 ? maxScrollExtent : minScrollExtent);
+          });
+        }
       }
     });
 

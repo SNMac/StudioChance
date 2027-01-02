@@ -683,7 +683,10 @@ class _TimeLabelColumn extends ConsumerWidget {
     final hourHeight = ref.watch(
       homeCalendarControllerProvider.select((s) => s.hourHeight),
     );
+    // 폭까지 고정하지 않으면 튕기는 중에 분이 바뀔 때 시간 레이블이 한 프레임 동안 날짜 열과
+    // 어긋난다 (이유는 [TimeGrid]의 주석)
     return SizedBox(
+      width: double.infinity,
       height: hourHeight * 24,
       child: Stack(
         clipBehavior: Clip.none,

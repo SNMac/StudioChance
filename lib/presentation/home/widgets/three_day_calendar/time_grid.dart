@@ -325,7 +325,11 @@ class _TimeGridState extends ConsumerState<TimeGrid> {
       child: SingleChildScrollView(
         controller: widget.scrollController,
         physics: const BouncingScrollPhysics(),
+        // 폭까지 고정해야 안쪽이 바뀔 때(분마다 옮기는 현재 시간선, 새 예약) 스크롤 영역은 다시
+        // 레이아웃되지 않는다. 끝을 넘겨 튕기는 중에 다시 레이아웃되면 Flutter가 위치만 끝으로
+        // 맞추고 되돌아오던 속도는 남겨, 반대쪽 끝까지 미끄러진다
         child: SizedBox(
+          width: double.infinity,
           height: totalHeight,
           child: LayoutBuilder(
             builder: (context, constraints) {
