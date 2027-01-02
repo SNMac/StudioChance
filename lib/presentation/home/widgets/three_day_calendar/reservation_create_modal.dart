@@ -20,7 +20,6 @@ import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_navigation_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_popup_button.dart';
-import 'package:studio_chance/presentation/commons/widgets/input_form/title_text_field.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_text_label.dart';
 import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart';
 import 'package:studio_chance/presentation/commons/widgets/modal_grabber.dart';
@@ -118,7 +117,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
   int get _headCount => int.tryParse(_headCountController.text) ?? 0;
 
   int get _adjustment =>
-      int.tryParse(_adjustmentController.text.replaceAll(',', '')) ?? 0;
+      ReservationAdjustmentField.amountOf(_adjustmentController);
 
   // ── 유효성 ───────────────────────────────────────────────────────────────
   bool get _isValid {
@@ -189,7 +188,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
     );
     _memoController = TextEditingController(text: r.memo);
     _adjustmentController = TextEditingController(
-      text: r.priceAdjustment != 0 ? r.priceAdjustment.formattedAmount : '',
+      text: ReservationAdjustmentField.textOf(r.priceAdjustment),
     );
   }
 
@@ -780,13 +779,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
           useTabularFigures: true,
           onPressed: _onPricePressed,
         ),
-        TitleTextField(
-          title: '추가 요금/할인',
-          controller: _adjustmentController,
-          useTabularFigures: true,
-          keyboardType: const TextInputType.numberWithOptions(signed: true),
-          inputFormatters: [const PriceInputFormatter(allowNegative: true)],
-        ),
+        ReservationAdjustmentField(controller: _adjustmentController),
       ],
     );
   }

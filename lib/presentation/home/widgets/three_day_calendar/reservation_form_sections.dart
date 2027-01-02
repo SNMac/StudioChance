@@ -5,6 +5,7 @@ import 'package:studio_chance/common/utils/date_time_calendar_days.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/presentation/commons/extensions/phone_formatter.dart';
+import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/time_formatter.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/memo_text_field.dart';
@@ -139,6 +140,76 @@ class ReservationPeriodSection extends StatelessWidget {
           onDateTimeChanged: onEndPicked,
         ),
       ],
+    );
+  }
+}
+
+/// 추가 요금/할인 입력 — 예약 등록 창과 예약 수정 창이 공유한다.
+///
+/// 입력하는 동안에는 '원'을 떼고, 마치면 붙인다. 금액은 [amountOf]로 읽는다.
+class ReservationAdjustmentField extends StatefulWidget {
+  const ReservationAdjustmentField({
+    super.key,
+    required this.controller,
+    this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback? onChanged;
+
+  /// 입력란에 처음 넣을 글. 금액이 없으면 비워 둔다
+  static String textOf(int amount) => amount != 0 ? amount.formattedPrice : '';
+
+  static int amountOf(TextEditingController controller) =>
+      int.tryParse(unformatPrice(controller.text)) ?? 0;
+
+  @override
+  State<ReservationAdjustmentField> createState() =>
+      _ReservationAdjustmentFieldState();
+}
+
+class _ReservationAdjustmentFieldState
+    extends State<ReservationAdjustmentField> {
+  final _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _onFocusChanged() {
+    final controller = widget.controller;
+    final String text;
+    if (_focusNode.hasFocus) {
+      text = controller.text.replaceAll('원', '');
+    } else {
+      final amount = ReservationAdjustmentField.amountOf(controller);
+      if (amount == 0) return;
+      text = amount.formattedPrice;
+    }
+    controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TitleTextField(
+      title: '추가 요금/할인',
+      controller: widget.controller,
+      focusNode: _focusNode,
+      onChanged: (_) => widget.onChanged?.call(),
+      useTabularFigures: true,
+      keyboardType: const TextInputType.numberWithOptions(signed: true),
+      inputFormatters: [const PriceInputFormatter(allowNegative: true)],
     );
   }
 }

@@ -27,6 +27,7 @@ import 'package:studio_chance/domain/use_cases/holiday_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/reservation_use_case_provider.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/memo_text_field.dart';
+import 'package:studio_chance/presentation/commons/widgets/input_form/title_text_field.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_create_modal.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_detail_modal.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
@@ -280,6 +281,12 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  /// 포커스에 따라 글이 달라지므로 제목으로 찾는다
+  final adjustmentField = find.descendant(
+    of: find.widgetWithText(TitleTextField, '추가 요금/할인'),
+    matching: find.byType(TextField),
+  );
 
   group('예약 등록', () {
     Future<void> openAndSave(WidgetTester tester) async {
@@ -631,7 +638,7 @@ void main() {
           onSaved: actions.createReservation,
         ),
       );
-      final field = find.widgetWithText(TextField, '-5,000');
+      final field = adjustmentField;
       const keyboardHeight = 800.0;
       final keyboardTop = tester.view.physicalSize.height - keyboardHeight;
       expect(tester.getRect(field).top, greaterThan(keyboardTop));
@@ -1556,6 +1563,33 @@ void main() {
           expect(find.text('60,000원'), findsOneWidget);
         },
       );
+    }
+
+    for (final (typed, shown, saved) in [
+      ('-3000', '-3,000원', -3000),
+      ('12000', '12,000원', 12000),
+    ]) {
+      testWidgets("$name 창의 추가 요금/할인에 $typed을 쓰고 나오면 '원'을 붙이고 그 금액으로 저장한다", (
+        tester,
+      ) async {
+        await open(tester, fakeReservation);
+        final field = adjustmentField;
+        String text() => tester.widget<TextField>(field).controller!.text;
+        expect(text(), '-5,000원');
+        await tester.tap(field);
+        await tester.pumpAndSettle();
+        expect(text(), '-5,000');
+
+        await tester.enterText(field, typed);
+        await tester.tap(find.text('홍길동'));
+        await tester.pumpAndSettle();
+        expect(text(), shown);
+
+        result.complete(true);
+        await tester.tap(find.text(saveLabel));
+        await tester.pumpAndSettle();
+        expect(sentReservation?.priceAdjustment, saved);
+      });
     }
   }
 }

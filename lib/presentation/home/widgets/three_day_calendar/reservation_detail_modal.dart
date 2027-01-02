@@ -40,7 +40,6 @@ import 'package:studio_chance/presentation/commons/widgets/input_form/text_actio
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_navigation_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_popup_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_switch_button.dart';
-import 'package:studio_chance/presentation/commons/widgets/input_form/title_text_field.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_text_label.dart';
 import 'package:studio_chance/presentation/commons/widgets/modal_grabber.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
@@ -146,7 +145,6 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
   late final TextEditingController _phoneController;
   late final TextEditingController _memoController;
   late final TextEditingController _adjustmentController;
-  late final FocusNode _adjustmentFocusNode;
 
   // ── 공간 옵션 / 가격 설정 ──────────────────────────────────────────────────
   List<SpaceOption>? _spaceOptions;
@@ -177,10 +175,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
   int get _headCount => int.tryParse(_headCountController.text) ?? 0;
 
   int get _adjustment =>
-      int.tryParse(
-        _adjustmentController.text.replaceAll(',', '').replaceAll('원', ''),
-      ) ??
-      0;
+      ReservationAdjustmentField.amountOf(_adjustmentController);
 
   // ── 유효성 ───────────────────────────────────────────────────────────────
   bool get _isValid {
@@ -227,8 +222,6 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     );
     _readOnlyController = ScrollController();
     _editController = ScrollController();
-    _adjustmentFocusNode = FocusNode();
-    _adjustmentFocusNode.addListener(_onAdjustmentFocusChanged);
     _saved = widget.reservation;
     _initFields(widget.reservation);
     _spaceOptionId = widget.reservation.spaceOptionId;
@@ -258,7 +251,6 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     _sheetController.dispose();
     _readOnlyController.dispose();
     _editController.dispose();
-    _adjustmentFocusNode.dispose();
     _nameController.dispose();
     _headCountController.dispose();
     _phoneController.dispose();
@@ -288,7 +280,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     _memoController = TextEditingController(text: r.memo);
     _calculatedPrice = r.calculatedPrice;
     _adjustmentController = TextEditingController(
-      text: r.priceAdjustment != 0 ? r.priceAdjustment.formattedPrice : '',
+      text: ReservationAdjustmentField.textOf(r.priceAdjustment),
     );
   }
 
@@ -311,9 +303,9 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     _phoneController.text = r.customerPhone.formattedPhone;
     _memoController.text = r.memo;
     _calculatedPrice = r.calculatedPrice;
-    _adjustmentController.text = r.priceAdjustment != 0
-        ? r.priceAdjustment.formattedPrice
-        : '';
+    _adjustmentController.text = ReservationAdjustmentField.textOf(
+      r.priceAdjustment,
+    );
     _spaceOptionId = r.spaceOptionId;
 
     // 모달을 열 때와 같은 규칙으로 가격을 맞춘다 — 그대로 두면 화면 가격과 저장 가격이 어긋난다
@@ -358,25 +350,6 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
         _loadSpaceOptions(store.id);
       },
     );
-  }
-
-  void _onAdjustmentFocusChanged() {
-    final raw = _adjustmentController.text.replaceAll('원', '');
-    if (_adjustmentFocusNode.hasFocus) {
-      _adjustmentController.value = TextEditingValue(
-        text: raw,
-        selection: TextSelection.collapsed(offset: raw.length),
-      );
-    } else {
-      final price = int.tryParse(raw.replaceAll(',', ''));
-      if (price != null && price != 0) {
-        final formatted = price.formattedPrice;
-        _adjustmentController.value = TextEditingValue(
-          text: formatted,
-          selection: TextSelection.collapsed(offset: formatted.length),
-        );
-      }
-    }
   }
 
   // ── 스크롤 위치 동기화 ────────────────────────────────────────────────────
@@ -1361,14 +1334,9 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
           useTabularFigures: true,
           onPressed: _onPricePressed,
         ),
-        TitleTextField(
-          title: '추가 요금/할인',
+        ReservationAdjustmentField(
           controller: _adjustmentController,
-          useTabularFigures: true,
-          focusNode: _adjustmentFocusNode,
-          onChanged: (_) => setState(() {}),
-          keyboardType: const TextInputType.numberWithOptions(signed: true),
-          inputFormatters: [const PriceInputFormatter(allowNegative: true)],
+          onChanged: () => setState(() {}),
         ),
         TitleTextLabel(
           title: '최종 요금',
