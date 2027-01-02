@@ -8,6 +8,8 @@ const int maxStoreNameCharCount = 15;
 const int maxSpaceNameCharCount = 20;
 
 /// 닉네임 최대 글자 수
+/// - firestore.rules의 `isValidNickname()`과 같아야 한다
+///   (계약 테스트 `functions/src/contract/shared_constants.test.ts`가 검사한다)
 const int maxNicknameCharCount = 10;
 
 /// 입금 안내문과 확정 안내문에 점포가 직접 써넣는 내용의 최대 글자 수 (안내문마다)

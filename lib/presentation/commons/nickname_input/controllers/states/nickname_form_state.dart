@@ -11,6 +11,8 @@ abstract class NicknameFormState with _$NicknameFormState {
   const factory NicknameFormState({@Default('') String nickname}) =
       _NicknameFormState;
 
+  /// 길이와 문자 규칙이 firestore.rules의 `isValidNickname()`과 같아야 한다
+  /// (계약 테스트 `functions/src/contract/shared_constants.test.ts`가 검사한다).
   bool get isValid {
     final text = nickname.trim();
     if (text.isEmpty) return false;
