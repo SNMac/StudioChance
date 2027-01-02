@@ -54,4 +54,17 @@ void main() {
       '2026년 05월 01일 (금) ~ 2026년 05월 03일 (일)',
     );
   });
+
+  // 미국 동부의 서머타임 전환일로 하루가 23·25시간이다.
+  // `TZ=America/New_York fvm flutter test <이 파일>`로 확인한다
+  test('하루종일 예약이 서머타임 전환일에 끝나도 마지막으로 쓰는 날까지 쓴다', () {
+    expect(
+      period(DateTime(2027, 3, 12), DateTime(2027, 3, 15), isAllDay: true),
+      '2027년 03월 12일 (금) ~ 2027년 03월 14일 (일)',
+    );
+    expect(
+      period(DateTime(2027, 11, 7), DateTime(2027, 11, 8), isAllDay: true),
+      '2027년 11월 07일 (일) 하루종일',
+    );
+  });
 }

@@ -58,6 +58,9 @@ void main() {
   /// 있으면 화면이 보낸 예약 대신 이것을 저장한다 — 저장할 때 요금을 다시 계산한 것
   Reservation Function(Reservation sent)? savedAs;
 
+  /// 화면이 마지막으로 저장을 요청한 예약
+  Reservation? sentReservation;
+
   /// 점포마다 공간 목록을 받는 요청. 요청할 때마다 하나씩 늘어난다
   late Map<String, List<Completer<List<SpaceOption>?>>> spaceRequests;
 
@@ -65,6 +68,7 @@ void main() {
     overlap = null;
     checkingOverlap = null;
     savedAs = null;
+    sentReservation = null;
     spaceRequests = {};
   });
 
@@ -98,6 +102,7 @@ void main() {
     Future<Either<Exception, T>> respond<T>(T value) async =>
         await result.future ? right(value) : left(Exception('저장 실패'));
     Future<Either<Exception, T>> save<T>(Invocation invocation, T value) async {
+      sentReservation = invocation.namedArguments[#reservation] as Reservation;
       final overlapException = overlap;
       if (overlapException != null &&
           invocation.namedArguments[#allowOverlap] == false) {
@@ -823,6 +828,25 @@ void main() {
             ).captured.single
             as Reservation;
 
+    // 미국 동부의 서머타임 전환일로 하루가 23시간이다.
+    // `TZ=America/New_York fvm flutter test <이 파일>`로 확인한다
+    testWidgets('예약 정보는 하루종일 예약이 서머타임 전환일에 끝나도 마지막으로 쓰는 날을 보여준다', (
+      tester,
+    ) async {
+      await openWithSpaces(
+        tester,
+        reservation: fakeReservation.copyWith(
+          startTime: DateTime(2027, 3, 12),
+          endTime: DateTime(2027, 3, 15),
+          isAllDay: true,
+        ),
+        initialSpaceOptions: fakeStore.spaceOptions,
+      );
+
+      expect(find.text('2027. 03. 12. (금)'), findsOneWidget);
+      expect(find.text('2027. 03. 14. (일)'), findsOneWidget);
+    });
+
     group('작성자', () {
       Reservation writtenBy(User user) => fakeReservation.copyWith(
         writer: StoreMemberInfo(user: user, role: UserRole.staff),
@@ -1226,9 +1250,10 @@ void main() {
   });
 
   // 달력에서 볼 수 없는 날짜에 예약이 저장되면 찾을 수 없다
-  for (final (name, open) in [
+  for (final (name, saveLabel, open) in [
     (
       '예약 등록',
+      '저장',
       (WidgetTester tester, Reservation reservation) => openModal(
         tester,
         (context, actions) => showReservationCreateModal(
@@ -1241,6 +1266,7 @@ void main() {
     ),
     (
       '예약 수정',
+      '완료',
       (WidgetTester tester, Reservation reservation) async {
         await openModal(
           tester,
@@ -1267,33 +1293,33 @@ void main() {
       },
     ),
   ]) {
+    Reservation between(DateTime start, DateTime end) =>
+        fakeReservation.copyWith(startTime: start, endTime: end);
+
+    /// [label] 휠을 펼치고 [wheel]번째 열(날짜·시·분)을 [items]칸 돌린다
+    Future<void> turnWheel(
+      WidgetTester tester,
+      String label, {
+      required int wheel,
+      required int items,
+    }) async {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find
+            .descendant(
+              of: find.byType(CupertinoDatePicker),
+              matching: find.byType(CupertinoPicker),
+            )
+            .at(wheel),
+        Offset(0, -32.0 * items),
+        touchSlopY: 0,
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+    }
+
     group('$name 창의 날짜는 달력이 다루는 범위까지만 고를 수 있다', () {
-      Reservation between(DateTime start, DateTime end) =>
-          fakeReservation.copyWith(startTime: start, endTime: end);
-
-      /// [label] 휠을 펼치고 [wheel]번째 열(날짜·시·분)을 [items]칸 돌린다
-      Future<void> turnWheel(
-        WidgetTester tester,
-        String label, {
-        required int wheel,
-        required int items,
-      }) async {
-        await tester.tap(find.text(label));
-        await tester.pumpAndSettle();
-        await tester.drag(
-          find
-              .descendant(
-                of: find.byType(CupertinoDatePicker),
-                matching: find.byType(CupertinoPicker),
-              )
-              .at(wheel),
-          Offset(0, -32.0 * items),
-          touchSlopY: 0,
-          warnIfMissed: false,
-        );
-        await tester.pumpAndSettle();
-      }
-
       testWidgets('퇴실은 마지막 날의 자정까지 고를 수 있다', (tester) async {
         await open(
           tester,
@@ -1407,6 +1433,44 @@ void main() {
           expect(find.byType(CupertinoDatePicker), findsNothing);
         });
       }
+    });
+
+    // 미국 동부의 서머타임 전환일로 하루가 23·25시간이다.
+    // `TZ=America/New_York fvm flutter test <이 파일>`로 확인한다
+    testWidgets('$name 창은 하루종일 예약이 서머타임 전환일에 끝나도 마지막으로 쓰는 날을 보여준다', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        between(
+          DateTime(2027, 3, 12),
+          DateTime(2027, 3, 15),
+        ).copyWith(isAllDay: true),
+      );
+
+      expect(find.text('2027. 03. 12. (금)'), findsOneWidget);
+      expect(find.text('2027. 03. 14. (일)'), findsOneWidget);
+    });
+
+    testWidgets('$name 창에서 하루종일 예약의 퇴실 일을 서머타임 전환일로 바꾸면 다음 날 자정까지로 저장한다', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        between(
+          DateTime(2027, 11, 5),
+          DateTime(2027, 11, 7),
+        ).copyWith(isAllDay: true),
+      );
+      await turnWheel(tester, '퇴실 일', wheel: 1, items: 1);
+      expect(find.text('2027. 11. 07. (일)'), findsOneWidget);
+
+      result.complete(true);
+      await tester.tap(find.text(saveLabel));
+      await tester.pumpAndSettle();
+
+      expect(sentReservation?.startTime, DateTime(2027, 11, 5));
+      expect(sentReservation?.endTime, DateTime(2027, 11, 8));
     });
 
     testWidgets('$name 창에 자동 입력한 메모는 입력할 수 있는 글자 수까지만 들어간다', (tester) async {

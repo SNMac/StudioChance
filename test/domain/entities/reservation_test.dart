@@ -311,6 +311,28 @@ void main() {
     expect(yearEnd.pricedYears, {2026, 2027});
   });
 
+  group('입실·퇴실이 함께 밀릴 때', () {
+    for (final (name, start, end) in [
+      ('연말', DateTime(2026, 12, 31), DateTime(2027)),
+      // 아래 두 날짜는 미국 동부의 서머타임 전환일로 하루가 23·25시간이다.
+      // `TZ=America/New_York fvm flutter test <이 파일>`로 확인한다
+      ('서머타임이 시작하는 날', DateTime(2027, 3, 14), DateTime(2027, 3, 15)),
+      ('서머타임이 끝나는 날', DateTime(2027, 11, 7), DateTime(2027, 11, 8)),
+    ]) {
+      test('하루종일이면 $name에도 자정부터 다음 날 자정까지다', () {
+        expect(pushedReservationEnd(start, isAllDay: true), end);
+        expect(pushedReservationStart(end, isAllDay: true), start);
+      });
+    }
+
+    test('하루종일이 아니면 한 시간 간격이다', () {
+      final start = DateTime(2026, 5, 31, 23, 30);
+      final end = DateTime(2026, 6, 1, 0, 30);
+      expect(pushedReservationEnd(start, isAllDay: false), end);
+      expect(pushedReservationStart(end, isAllDay: false), start);
+    });
+  });
+
   group('allDayRangeOf', () {
     final day = DateTime(2026, 5, 31);
     final nextDay = DateTime(2026, 6, 1);

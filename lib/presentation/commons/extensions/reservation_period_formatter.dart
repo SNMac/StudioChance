@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_chance/common/utils/date_time_calendar_days.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/presentation/commons/extensions/time_formatter.dart';
 
@@ -8,7 +9,7 @@ extension ReservationPeriodFormatter on Reservation {
   String get noticePeriod {
     if (isAllDay) {
       // iCal 관례: 종일 endTime = 다음날 자정(exclusive) → -1일 보정
-      final lastDay = endTime.subtract(const Duration(days: 1));
+      final lastDay = endTime.addCalendarDays(-1);
       return DateUtils.isSameDay(startTime, lastDay)
           ? '${_date(startTime)} 하루종일'
           : '${_date(startTime)} ~ ${_date(lastDay)}';

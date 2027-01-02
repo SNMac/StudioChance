@@ -9,6 +9,7 @@ import 'package:studio_chance/domain/entities/store_summary.dart';
 import 'package:studio_chance/common/enums/payment_method.dart';
 import 'package:studio_chance/common/enums/reservation_platform.dart';
 import 'package:studio_chance/common/enums/reservation_status.dart';
+import 'package:studio_chance/common/utils/date_time_calendar_days.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/phone_formatter.dart';
@@ -708,7 +709,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
       },
       // 종일 이벤트: 사용자가 선택한 날짜에 +1일하여 iCal 관례(exclusive) 유지
       onEndPicked: (dt) {
-        final newEnd = _isAllDay ? dt.add(const Duration(days: 1)) : dt;
+        final newEnd = _isAllDay ? dt.addCalendarDays(1) : dt;
         setState(() {
           _endTime = newEnd;
           // 퇴실이 입실과 같거나 이전이면 입실을 퇴실 1시간/1일 앞으로 밀어냄

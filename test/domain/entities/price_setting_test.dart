@@ -587,6 +587,45 @@ void main() {
     });
   });
 
+  // 미국 동부의 서머타임 전환일로 하루가 23·25시간이다.
+  // `TZ=America/New_York fvm flutter test <이 파일>`로 확인한다
+  group('서머타임 전환일을 낀 하루종일 예약', () {
+    for (final (name, dates, end) in [
+      (
+        '시작',
+        [DateTime(2027, 3, 13), DateTime(2027, 3, 14), DateTime(2027, 3, 15)],
+        DateTime(2027, 3, 16),
+      ),
+      (
+        '끝',
+        [DateTime(2027, 11, 6), DateTime(2027, 11, 7), DateTime(2027, 11, 8)],
+        DateTime(2027, 11, 9),
+      ),
+    ]) {
+      test('서머타임 $name: 예약한 날짜를 빠짐없이 자정으로 돌려준다', () {
+        expect(
+          pricedDatesOf(start: dates.first, end: end, isAllDay: true),
+          dates,
+        );
+      });
+
+      test('서머타임 $name: 토·일·월 요금을 하루씩 받는다', () {
+        final price =
+            _makeWeekendSplitSetting(
+              weekdayPrice: 50000,
+              weekendPrice: 80000,
+            ).calculatePrice(
+              start: dates.first,
+              end: end,
+              headCount: 1,
+              isAllDay: true,
+            );
+
+        expect(price, 210000); // 80,000 × 2 + 50,000
+      });
+    }
+  });
+
   group('calculatePrice — isHoliday 콜백', () {
     test('isHoliday를 생략하면 모든 날짜가 공휴일이 아닌 것으로 처리된다', () {
       final setting = _makeHolidaySplitSetting(

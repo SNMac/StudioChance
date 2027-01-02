@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'package:studio_chance/common/utils/date_time_calendar_days.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/presentation/commons/extensions/phone_formatter.dart';
@@ -102,9 +103,7 @@ class ReservationPeriodSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 종일 이벤트 picker 표시용: endTime은 다음날 자정(exclusive)이므로 -1일 보정
-    final displayEndTime = isAllDay
-        ? endTime.subtract(const Duration(days: 1))
-        : endTime;
+    final displayEndTime = isAllDay ? endTime.addCalendarDays(-1) : endTime;
 
     return GroupedFormContainer(
       children: [

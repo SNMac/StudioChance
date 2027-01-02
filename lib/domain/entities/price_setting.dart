@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'package:studio_chance/common/utils/date_time_calendar_days.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/day_group.dart';
 import 'package:studio_chance/domain/entities/headcount_rule.dart';
@@ -35,10 +36,10 @@ List<DateTime> pricedDatesOf({
   return [
     for (
       int dayOffset = 0;
-      dayOffset < end.difference(start).inDays;
+      dayOffset < start.calendarDaysUntil(end);
       dayOffset++
     )
-      startDate.add(Duration(days: dayOffset)),
+      startDate.addCalendarDays(dayOffset),
   ];
 }
 
