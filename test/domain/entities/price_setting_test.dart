@@ -626,6 +626,77 @@ void main() {
     }
   });
 
+  // 한국 시간대에서는 늘 통과한다. `TZ=America/New_York fvm flutter test <이 파일>`로 확인한다
+  group('서머타임 전환일의 시간 지정 예약은 시계 시각으로 계산한다', () {
+    TimeSlot hourlySlot(int startHour, int endHour, int price) => TimeSlot(
+      isAllDay: false,
+      startTime: startHour * 60,
+      endTime: endHour * 60,
+      price: price,
+      isHourly: true,
+      isPerPerson: false,
+    );
+    // 기준 인원 2명, 넘으면 시간당 100원
+    final setting = PriceSetting(
+      dayGroups: [
+        DayGroup(
+          days: [Weekday.saturday, Weekday.sunday],
+          headcountRule: const HeadcountRule(
+            headcountBase: 2,
+            headcountExtraPrice: 100,
+            isHeadcountHourly: true,
+            isHeadcountPerPerson: false,
+          ),
+          timeSlots: [
+            hourlySlot(0, 10, 1000),
+            hourlySlot(10, 12, 10000),
+            hourlySlot(12, 24, 2000),
+          ],
+        ),
+      ],
+    );
+
+    for (final (name, year, month, day) in [
+      ('평소 일요일', 2027, 3, 7),
+      ('서머타임이 시작하는 일요일', 2027, 3, 14),
+      ('서머타임이 끝나는 일요일', 2027, 11, 7),
+    ]) {
+      test('$name 10~12시는 그 시간대의 요금을 받는다', () {
+        final price = setting.calculatePrice(
+          start: DateTime(year, month, day, 10),
+          end: DateTime(year, month, day, 12),
+          headCount: 1,
+        );
+
+        expect(price, 20000); // 10,000 × 2시간
+      });
+
+      test('전날 22시부터 $name 12시까지는 날짜별로 나눠 받는다', () {
+        final breakdown = setting.breakdownPrice(
+          start: DateTime(year, month, day - 1, 22),
+          end: DateTime(year, month, day, 12),
+          headCount: 1,
+        );
+
+        expect(
+          [for (final pricedDay in breakdown.days) pricedDay.subtotal],
+          [4000, 30000], // 2,000 × 2시간, 1,000 × 10시간 + 10,000 × 2시간
+        );
+      });
+
+      // 전환 시각(02:00)을 걸치면 실제로 지난 시간은 3시간이나 5시간이다
+      test('$name 0~4시는 시간대 요금과 시간당 인원 추가 요금을 네 시간만큼 받는다', () {
+        final price = setting.calculatePrice(
+          start: DateTime(year, month, day),
+          end: DateTime(year, month, day, 4),
+          headCount: 3,
+        );
+
+        expect(price, 4400); // (1,000 + 100) × 4시간
+      });
+    }
+  });
+
   group('calculatePrice — isHoliday 콜백', () {
     test('isHoliday를 생략하면 모든 날짜가 공휴일이 아닌 것으로 처리된다', () {
       final setting = _makeHolidaySplitSetting(

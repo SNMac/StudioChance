@@ -97,6 +97,8 @@ abstract class PriceSetting with _$PriceSetting {
   /// 예약 구간과 겹치는 모든 슬롯을 겹친 시간만큼 계산해 더한다. 하루종일 예약은 날짜마다
   /// 00:00~24:00을 예약한 것으로 보고, 시간 지정 예약이 자정을 넘으면 날짜별로 나눠 각 날짜의
   /// 요일 그룹으로 계산한다.
+  /// 슬롯이 시계 시각이라 예약 시간도 자정부터 지난 시간이 아니라 시계 시각으로 잰다. 서머타임
+  /// 전환일에는 둘이 한 시간 다르다.
   /// 요일 그룹이나 슬롯이 없는 날짜·시간대는 0원 항목([UnpricedRange])으로 남긴다.
   PriceBreakdown breakdownPrice({
     required DateTime start,
@@ -121,10 +123,10 @@ abstract class PriceSetting with _$PriceSetting {
     for (final date in dates) {
       final nextDate = DateTime(date.year, date.month, date.day + 1);
       final startMinute = start.isAfter(date)
-          ? start.difference(date).inMinutes
+          ? start.hour * 60 + start.minute
           : 0;
       final endMinute = end.isBefore(nextDate)
-          ? end.difference(date).inMinutes
+          ? end.hour * 60 + end.minute
           : minutesPerDay;
       final dayIsHoliday = holidayChecker(date);
       final group = _dayGroupFor(date, isHoliday: dayIsHoliday);
