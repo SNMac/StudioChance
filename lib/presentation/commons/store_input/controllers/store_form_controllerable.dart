@@ -125,11 +125,14 @@ mixin StoreFormMixin {
 
   /// 복사한 공간의 이름. 입력칸의 글자 수 제한을 넘지 않게 원래 이름의 뒤쪽을 자른다
   String _copiedSpaceName(String name) {
-    if (name.isEmpty) return '';
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return '';
     const suffix = ' (복사)';
-    final kept = name.characters.take(
-      maxSpaceNameCharCount - suffix.characters.length,
-    );
+    // 자른 자리가 공백이면 접미사의 공백과 겹친다
+    final kept = trimmed.characters
+        .take(maxSpaceNameCharCount - suffix.characters.length)
+        .string
+        .trimRight();
     return '$kept$suffix';
   }
 
@@ -191,26 +194,32 @@ mixin StoreFormMixin {
   // ── 저장 ──────────────────────────────────────────────────────────────────
 
   /// [base]에 입력한 값을 채운 점포
+  ///
+  /// 안내 문구를 뺀 입력은 앞뒤 공백을 떼고 저장한다. 그대로 저장하면 알림·안내문에서 공백이
+  /// 겹치고, 스크린샷 자동 입력이 읽은 공간명과 맞지 않는다. 필수 입력과 이름 중복도 공백을 뗀
+  /// 값으로 검사한다. 안내 문구는 줄바꿈까지 쓴 그대로 보여 주므로 떼지 않는다
   Store applyFormTo(Store base) => base.copyWith(
-    // 사용자가 끝에 친 공백이 그대로 저장되면 알림 문구 등에서 공백이
-    // 겹친다. 중복 검사도 trim한 값으로 하므로 저장도 맞춘다.
     name: state.name.trim(),
-    address: state.address,
-    addressDetail: state.addressDetail,
-    addressGuide: state.addressGuide,
-    spaceOptions: state.spaceOptions,
-    bankName: state.bankName.isEmpty ? null : state.bankName,
-    bankAccountNumber: state.bankAccountNumber.isEmpty
-        ? null
-        : state.bankAccountNumber,
-    bankAccountHolder: state.bankAccountHolder.isEmpty
-        ? null
-        : state.bankAccountHolder,
+    address: state.address.trim(),
+    addressDetail: state.addressDetail.trim(),
+    addressGuide: state.addressGuide.trim(),
+    spaceOptions: [
+      for (final space in state.spaceOptions)
+        space.copyWith(name: space.name.trim()),
+    ],
+    bankName: _trimmedOrNull(state.bankName),
+    bankAccountNumber: _trimmedOrNull(state.bankAccountNumber),
+    bankAccountHolder: _trimmedOrNull(state.bankAccountHolder),
     paymentNotes: state.paymentNotes.isEmpty ? null : state.paymentNotes,
     confirmationNotes: state.confirmationNotes.isEmpty
         ? null
         : state.confirmationNotes,
   );
+
+  String? _trimmedOrNull(String value) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
 
   /// 입력한 값을 [save]로 저장한다. [label]은 오류 보고에 남길 액션 이름이고, [onSaved]는
   /// 저장에 성공했을 때 상태를 바꾸기 전에 부른다
