@@ -39,7 +39,6 @@ enum SCRoute {
   // ---------------------------------------------------------------------------
   nickname,
   role,
-  adminStoreRegistration,
   storeCreation,
   storeColor,
   storeAddress,
@@ -97,8 +96,6 @@ enum SCRoute {
         return 'nickname';
       case SCRoute.role:
         return 'role';
-      case SCRoute.adminStoreRegistration:
-        return 'admin-store-registration';
       case SCRoute.storeCreation:
         return 'store-creation';
       case SCRoute.storeColor:

@@ -225,8 +225,8 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
 
         showCustomAlertDialog(
           context: context,
-          title: isEditMode ? '점포 수정을 취소할까요?' : '점포 등록 화면으로 돌아갈까요?',
-          content: isEditMode ? '수정한 내용은 저장되지 않습니다.' : null,
+          title: isEditMode ? '점포 수정을 취소할까요?' : '점포 생성을 취소할까요?',
+          content: isEditMode ? '수정한 내용은 저장되지 않습니다.' : '입력한 내용은 저장되지 않습니다.',
           onConfirmBeforePop: () {
             if (context.mounted && context.canPop()) {
               context.pop();

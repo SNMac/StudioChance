@@ -30,7 +30,7 @@ class RoleSelectionScreen extends ConsumerWidget {
           if (!context.mounted) return;
 
           if (selectedRole == UserRole.admin) {
-            SCRoute.adminStoreRegistration.pushChild(context);
+            SCRoute.storeCreation.pushChild(context);
           } else {
             SCRoute.inviteCodeForm.pushChild(context);
           }
