@@ -33,29 +33,29 @@ sealed class UserException extends AppException {
   String get content => switch (this) {
     // 1. 권한 부족
     UserPermissionDeniedException() =>
-      '이 작업을 수행할 권한이 없습니다.\n문제가 지속되면 개발자에게 문의해주세요.',
+      '이 작업을 수행할 권한이 없습니다.\n문제가 지속되면 개발자에게 문의해 주세요.',
 
     // 2. 데이터 상태 (없음 / 이미 있음)
     UserNotFoundException() => '이미 삭제되었거나 존재하지 않는 사용자입니다.',
     UserAlreadyExistsException() => '이미 서버에 등록된 사용자입니다.',
-    UserAccountDeletedException() => '이 계정은 삭제되었습니다.\n다시 로그인해주세요.',
+    UserAccountDeletedException() => '이 계정은 삭제되었습니다.\n다시 로그인해 주세요.',
 
     // 3. 네트워크 및 리소스 이슈
-    UserNetworkException() => '인터넷 연결 상태를 확인해주세요.',
+    UserNetworkException() => '인터넷 연결 상태를 확인해 주세요.',
     UserResourceExhaustedException() =>
-      '잠시 후 다시 시도해주세요.\n문제가 지속되면 개발자에게 문의해주세요.',
+      '잠시 후 다시 시도해 주세요.\n문제가 지속되면 개발자에게 문의해 주세요.',
 
     // 4. 처리 과정 (충돌 / 취소)
-    UserTransactionException() => '일시적인 충돌이 발생했습니다.\n잠시 후 다시 시도해주세요.',
+    UserTransactionException() => '일시적인 충돌이 발생했습니다.\n잠시 후 다시 시도해 주세요.',
     UserCancelledException() => '작업이 중단되었습니다.',
 
     // 5. 파싱 에러 (업데이트 유도)
     UserDataParsingException() =>
-      '스토어에서 최신 버전으로 업데이트해주세요.\n문제가 지속되면 개발자에게 문의해주세요.',
+      '스토어에서 최신 버전으로 업데이트해 주세요.\n문제가 지속되면 개발자에게 문의해 주세요.',
 
     // 6. 유효성 검사 / 알 수 없는 에러
     UserValidationException() ||
-    UserUnknownException() => '일시적인 에러가 발생했습니다.\n잠시 후 다시 시도해주세요.',
+    UserUnknownException() => '일시적인 에러가 발생했습니다.\n잠시 후 다시 시도해 주세요.',
   };
 
   @override

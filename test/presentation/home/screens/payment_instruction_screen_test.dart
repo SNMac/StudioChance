@@ -93,7 +93,7 @@ void main() {
       await pumpScreen(tester);
       await tester.pumpAndSettle();
 
-      expect(find.text('입금 정보를 먼저 등록해주세요'), findsOneWidget);
+      expect(find.text('입금 정보를 먼저 등록해 주세요'), findsOneWidget);
       expect(find.byType(SelectableText), findsNothing);
       expect(find.byIcon(CupertinoIcons.doc_on_doc), findsNothing);
       expect(find.byIcon(Icons.share), findsNothing);
@@ -114,7 +114,7 @@ void main() {
     ).invalidate(storeDetailProvider(fakeReservation.storeSummary.id));
     await tester.pumpAndSettle();
 
-    expect(find.text('입금 정보를 먼저 등록해주세요'), findsOneWidget);
+    expect(find.text('입금 정보를 먼저 등록해 주세요'), findsOneWidget);
   });
 
   testWidgets('점포를 불러오지 못하면 안내문을 복사·공유할 수 없고, 다시 시도할 수 있다', (tester) async {

@@ -143,7 +143,7 @@ class _InviteCodeVerifiedScreenState
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             AppText(
-                              '초대받은 점포가 맞는지 확인해주세요',
+                              '초대받은 점포가 맞는지 확인해 주세요',
                               style: textTheme.titleLarge,
                             ),
                             const SizedBox(height: 12),

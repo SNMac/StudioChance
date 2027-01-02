@@ -139,7 +139,7 @@ class AuthRepositoryImpl implements AuthRepository {
       appleRevokeToken,
       failureReason: 'Apple revoke 실패 (연동 해제를 멈춤)',
     );
-    // 방금 재인증했으므로 다시 로그인해도 풀리지 않는다. 원래 예외의 '다시 로그인해주세요' 같은
+    // 방금 재인증했으므로 다시 로그인해도 풀리지 않는다. 원래 예외의 '다시 로그인해 주세요' 같은
     // 안내가 나오지 않게 바꾼다
     return revoked.mapLeft(
       (error) => _isInterruption(error)

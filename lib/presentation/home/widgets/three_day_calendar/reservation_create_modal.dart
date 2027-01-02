@@ -779,7 +779,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
           children: [
             if (holidayNote != null) HolidayPriceNoteText(holidayNote),
             Text(
-              '할인인 경우 -[값]을 입력해주세요 (예: -2,000)',
+              '할인인 경우 -[값]을 입력해 주세요 (예: -2,000)',
               style: textTheme.labelMedium?.copyWith(
                 color: context.secondaryLabel,
               ),

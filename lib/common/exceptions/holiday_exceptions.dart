@@ -19,9 +19,9 @@ sealed class HolidayException extends AppException {
   @override
   String get content => switch (this) {
     HolidayPermissionDeniedException() => '공휴일 정보를 읽을 권한이 없습니다.',
-    HolidayNetworkException() => '인터넷 연결 상태를 확인해주세요.',
+    HolidayNetworkException() => '인터넷 연결 상태를 확인해 주세요.',
     HolidayDataParsingException() =>
-      '스토어에서 최신 버전으로 업데이트해주세요.\n문제가 지속되면 개발자에게 문의해 주세요.',
+      '스토어에서 최신 버전으로 업데이트해 주세요.\n문제가 지속되면 개발자에게 문의해 주세요.',
     HolidayUnknownException() => '일시적인 에러가 발생했습니다.\n잠시 후 다시 시도해 주세요.',
   };
 

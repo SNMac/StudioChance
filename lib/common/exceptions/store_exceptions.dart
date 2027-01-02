@@ -64,7 +64,7 @@ sealed class StoreException extends AppException {
     StoreAlreadyExistsException() => '이미 등록된 점포 정보입니다.',
 
     // 3. 네트워크 및 리소스 이슈
-    StoreNetworkException() => '인터넷 연결 상태를 확인해주세요.',
+    StoreNetworkException() => '인터넷 연결 상태를 확인해 주세요.',
     StoreResourceExhaustedException() =>
       '잠시 후 다시 시도해 주세요.\n문제가 지속되면 개발자에게 문의해 주세요.',
 
@@ -76,7 +76,7 @@ sealed class StoreException extends AppException {
 
     // 5. 파싱 에러
     StoreDataParsingException() =>
-      '스토어에서 최신 버전으로 업데이트해주세요.\n문제가 지속되면 개발자에게 문의해 주세요.',
+      '스토어에서 최신 버전으로 업데이트해 주세요.\n문제가 지속되면 개발자에게 문의해 주세요.',
 
     // 7. 중복 검증
     StoreNameDuplicateException() =>

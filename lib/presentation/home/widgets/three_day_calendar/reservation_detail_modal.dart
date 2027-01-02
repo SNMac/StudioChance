@@ -1347,7 +1347,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
             if (!_usesSavedPriceSetting && _currentPriceSetting != null)
               Text('요금은 점포의 현재 요금 기준으로 계산됩니다', style: footerStyle),
             ?_holidayPriceNoteText,
-            Text('할인인 경우 -[값]을 입력해주세요 (예: -2,000)', style: footerStyle),
+            Text('할인인 경우 -[값]을 입력해 주세요 (예: -2,000)', style: footerStyle),
           ],
         ),
       ),

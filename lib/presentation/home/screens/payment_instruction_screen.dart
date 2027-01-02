@@ -130,7 +130,7 @@ class PaymentInstructionScreen extends ConsumerWidget {
         '✔ 입금 계좌: $account\n'
         '$notesSection'
         '\n'
-        '예약자와 실제 이용자의 이름 및 전화번호가 다를 경우 미리 알려주세요.\n'
+        '예약자와 실제 이용자의 이름 및 전화번호가 다를 경우 미리 알려 주세요.\n'
         '입금 확인 후 예약 확정 안내를 드리겠습니다.\n'
         '\n'
         '감사합니다.';
@@ -154,7 +154,7 @@ class _AccountNotRegistered extends StatelessWidget {
         spacing: 8,
         children: [
           AppText(
-            '입금 정보를 먼저 등록해주세요',
+            '입금 정보를 먼저 등록해 주세요',
             style: textTheme.bodyLarge,
             textAlign: TextAlign.center,
           ),
