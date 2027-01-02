@@ -75,7 +75,7 @@ class _StoreMemoScreenState extends ConsumerState<StoreMemoScreen> {
           ),
           child: GroupedFormContainer(
             footer: const GroupedFormCaption.footer(
-              '점포 메모는 다른 멤버의 화면에 보이지 않습니다.',
+              '점포 메모는 다른 멤버의 화면에 보이지 않습니다',
             ),
             children: [
               MemoTextField(
