@@ -13,6 +13,7 @@ import {
   uniqueUids,
 } from '../notifications/membership_change.js';
 import { sendToUsers } from '../notifications/send_to_users.js';
+import { removedAtOf } from './store_deletion.js';
 
 /**
  * 사용자가 속하거나 가입 신청한 점포 항목: `users/{uid}/storeInfos/{storeId}` (ADR-0009).
@@ -20,6 +21,13 @@ import { sendToUsers } from '../notifications/send_to_users.js';
  * (계약 테스트 `contract/shared_constants.test.ts`가 검사한다).
  */
 export const USER_STORE_INFOS_COLLECTION = 'storeInfos';
+
+/**
+ * 쓰이고 있거나 아직 정리되지 않은 점포 ID의 표식: `storeIds/{storeId}` = 빈 문서 (ADR-0013).
+ * 앱의 `storeIdsCollection`·firestore.rules와 같아야 한다
+ * (계약 테스트 `contract/shared_constants.test.ts`가 검사한다).
+ */
+export const STORE_IDS_COLLECTION = 'storeIds';
 
 /**
  * 지워진 점포 문서 아래의 서브컬렉션(예약 등)을 모두 지운다.
@@ -53,11 +61,28 @@ export async function clearStoreInfos(
 }
 
 /**
+ * 지워진 점포에 남은 것을 모두 지운 뒤 점포 ID의 표식을 지운다.
+ *
+ * 표식이 없으면 누구나 그 ID로 점포를 만들어 남은 예약을 읽을 수 있으므로 반드시 마지막에
+ * 지운다 (ADR-0013). 앞 단계가 실패하면 표식을 남긴 채 실패한다.
+ * 표식이 없는 점포도 실패하지 않는다.
+ */
+export async function cleanUpDeletedStore(
+  db: Firestore,
+  storeId: string,
+  uids: string[],
+): Promise<void> {
+  await deleteStoreSubcollections(db, db.doc(`stores/${storeId}`));
+  await clearStoreInfos(db, storeId, uids);
+  await db.doc(`${STORE_IDS_COLLECTION}/${storeId}`).delete();
+}
+
+/**
  * 점포 문서가 지워지면(`expiresAt` TTL·영구 삭제·계정 삭제·콘솔 삭제 모두) 서브컬렉션과
- * 멤버의 점포 항목을 지우고, 기한 전에 지워졌으면 남은 멤버에게 알린다.
+ * 멤버의 점포 항목, 점포 ID의 표식을 지우고, 기한 전에 지워졌으면 남은 멤버에게 알린다.
  *
  * 정리는 여러 번 실행해도 결과가 같으므로 재시도를 켠다. 끄면 일시적인 오류 한 번으로
- * 예약이 영구히 고아가 된다. 알림은 재시도로 두 번 나가지 않도록 맨 마지막에 보내고,
+ * 예약이 영구히 고아가 되고 표식도 남는다. 알림은 재시도로 두 번 나가지 않도록 맨 마지막에 보내고,
  * 실패해도 함수를 실패시키지 않는다.
  */
 export const cascadeStoreDelete = onDocumentDeleted(
@@ -71,16 +96,15 @@ export const cascadeStoreDelete = onDocumentDeleted(
     const removed = (event.data?.data() ?? {}) as StoreSnapshot & { name?: string };
     const db = getFirestore();
 
-    await deleteStoreSubcollections(db, db.doc(`stores/${storeId}`));
-    await clearStoreInfos(
+    await cleanUpDeletedStore(
       db,
       storeId,
       uniqueUids(removed.memberById ?? {}, removed.waitingMemberById ?? {}),
     );
-    logger.info('삭제된 점포의 서브컬렉션·멤버 점포 항목 정리 완료', { storeId });
+    logger.info('삭제된 점포의 서브컬렉션·멤버 점포 항목·표식 정리 완료', { storeId });
 
     const storeName = removed.name ?? '점포';
-    for (const change of classifyStoreRemoval(removed, new Date())) {
+    for (const change of classifyStoreRemoval(removed, removedAtOf(event.time, new Date()))) {
       try {
         await sendToUsers({
           uids: change.recipientUids,

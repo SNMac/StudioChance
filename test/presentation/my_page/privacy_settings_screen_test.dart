@@ -123,6 +123,33 @@ void main() {
     expect(isOn(tester, type), isFalse);
   });
 
+  testWidgets('저장한 뒤 사용자 정보를 다시 읽지 못해도 바꾼 값을 보여준다', (tester) async {
+    const type = ConsentType.usageData;
+    final harness = await openSettings(tester, userAgreedTo({}));
+    when(
+      () => harness.consentUseCase.saveConsents(
+        uid: any(named: 'uid'),
+        agreements: any(named: 'agreements'),
+      ),
+    ).thenAnswer((_) async {
+      harness.userError = UserNetworkException(message: '오프라인');
+      return right(null);
+    });
+
+    await tester.tap(switchOf(type));
+    await tester.pumpAndSettle();
+    // Riverpod의 자동 재시도가 모두 끝날 때까지 기다린다
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(seconds: 10));
+    }
+
+    final user = ProviderScope.containerOf(tester.element(switchOf(type)))
+        .read(currentUserProvider);
+    expect(user.isLoading, isFalse);
+    expect(user.hasError, isTrue);
+    expect(isOn(tester, type), isTrue);
+  });
+
   testWidgets('저장하지 못하면 한 번 알리고 토글을 되돌린다', (tester) async {
     final harness = await openSettings(
       tester,

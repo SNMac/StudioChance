@@ -1,11 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_date_time_button.dart';
 
 import '../../../../helpers/max_text_scale_wrapper.dart';
-
-/// `formattedDateTime`이 만드는 가장 긴 형태 (두 자리 월·일, 요일, 시각).
-const _dateTime = '2026. 11. 01. (일) 22:00';
 
 void main() {
   group('TitleDateTimeButton', () {
@@ -39,14 +37,14 @@ void main() {
     });
 
     for (final width in maxTextScaleTestScreenWidths) {
-      testWidgets('큰 글자 배율이어도 ${width.toInt()}pt에서 일시가 행 안에 들어간다', (
+      testWidgets('큰 글자 배율이어도 ${width.toInt()}pt에서 일시가 한 줄로 행 안에 들어간다', (
         tester,
       ) async {
         await tester.pumpWidget(
           wrapAtMaxTextScale(
             TitleDateTimeButton(
               title: '입실 일시',
-              content: _dateTime,
+              content: longestDateTimeText,
               isOpen: false,
               onPressed: () {},
               mode: CupertinoDatePickerMode.dateAndTime,
@@ -58,8 +56,20 @@ void main() {
         );
 
         expect(tester.takeException(), isNull);
+        // 줄 수 제한이 없어 폭이 모자라면 말줄임 대신 줄바꿈된다. 글이 놓인 줄의 위치가 하나인지 본다
+        final lineTops = tester
+            .renderObject<RenderParagraph>(find.text(longestDateTimeText))
+            .getBoxesForSelection(
+              const TextSelection(
+                baseOffset: 0,
+                extentOffset: longestDateTimeText.length,
+              ),
+            )
+            .map((box) => box.top)
+            .toSet();
+        expect(lineTops, hasLength(1));
         expect(
-          tester.getRect(find.text(_dateTime)).right,
+          tester.getRect(find.text(longestDateTimeText)).right,
           lessThanOrEqualTo(
             tester.getRect(find.byType(TitleDateTimeButton)).right,
           ),
@@ -82,7 +92,7 @@ void main() {
                 setParentState = setState;
                 return TitleDateTimeButton(
                   title: '입실 일시',
-                  content: _dateTime,
+                  content: longestDateTimeText,
                   isOpen: isOpen,
                   onPressed: () {},
                   mode: CupertinoDatePickerMode.dateAndTime,

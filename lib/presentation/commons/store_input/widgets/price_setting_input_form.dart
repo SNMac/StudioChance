@@ -1,10 +1,8 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/day_group.dart';
-import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/day_group_formatter.dart';
+import 'package:studio_chance/presentation/commons/store_input/widgets/price_form_info_header.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/delete_copy_add_button_row.dart';
@@ -37,8 +35,6 @@ class PriceSettingInputForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     void showInfoDialog() => showCustomAlertDialog(
       context: context,
       title: '요일별 요금 설정 삭제',
@@ -50,43 +46,9 @@ class PriceSettingInputForm extends StatelessWidget {
 
     return GroupedFormContainer(
       header: index == 0
-          ? Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: horizontalPadding,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  CupertinoButton(
-                    alignment: Alignment.centerLeft,
-                    minimumSize: Size.zero,
-                    padding: EdgeInsets.zero,
-                    onPressed: () => showCustomAlertDialog(
-                      context: context,
-                      title: '요일별 요금 설정',
-                      content: '모든 영업 요일에 대해 설정해 주세요.\n(최대 8개)',
-                      showCancel: false,
-                    ),
-                    child: Row(
-                      spacing: 4,
-                      children: [
-                        Icon(
-                          CupertinoIcons.info,
-                          size: 12,
-                          color: context.secondaryLabel,
-                        ),
-                        Text(
-                          '요일별 요금 설정',
-                          style: textTheme.labelMedium?.copyWith(
-                            color: context.secondaryLabel,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                ],
-              ),
+          ? const PriceFormInfoHeader(
+              title: '요일별 요금 설정',
+              description: '모든 영업 요일에 대해 설정해 주세요.\n(최대 8개)',
             )
           : null,
 

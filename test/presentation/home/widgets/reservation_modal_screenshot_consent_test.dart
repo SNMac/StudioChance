@@ -235,6 +235,23 @@ void main() {
     expect(find.text('취소'), findsNWidgets(2));
   });
 
+  testWidgets('분석을 준비하는 동안 편집을 취소하면 스크린샷을 보내지 않는다', (tester) async {
+    final spaceOptions = Completer<Either<Exception, List<SpaceOption>>>();
+    when(() => storeUseCase.getSpaceOptions(any()))
+        .thenAnswer((_) => spaceOptions.future);
+    _FakeOcrController.picked = _transparentPng;
+    await modals['예약 수정']!(tester, as: agreedUser);
+    await tapText(tester, ocrButton);
+    await tapText(tester, '확인');
+
+    await tapText(tester, '취소');
+    spaceOptions.complete(right(fakeStore.spaceOptions));
+    await tester.pumpAndSettle();
+
+    expect(find.text('예약 정보'), findsOneWidget);
+    expect(_FakeOcrController.analyzeCount, 0);
+  });
+
   group('ensureScreenshotConsent', () {
     final open = modals['예약 추가']!;
 

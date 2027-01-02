@@ -68,22 +68,6 @@ abstract class UserModel with _$UserModel {
     'signUpProvider': ?signUpProvider,
   };
 
-  factory UserModel.fromEntity(User entity) {
-    return UserModel(
-      id: entity.id,
-      email: entity.email,
-      name: entity.name,
-      nickname: entity.nickname,
-      authProviders: entity.authProviders,
-      signUpProvider: entity.signUpProvider?.id,
-      storeById: {
-        for (var info in entity.storeInfos)
-          info.id: UserStoreInfoModel.fromEntity(info),
-      },
-      isDeleted: entity.isDeleted,
-    );
-  }
-
   User toEntity() {
     return User(
       id: id,

@@ -6,7 +6,12 @@ import { join } from 'node:path';
 import { ANALYTICS_INSTANCE_IDS_FIELD } from '../analytics/delete_analytics_data.js';
 import { BACKFILL_FIRST_YEAR } from '../holidays/backfill_past_holidays.js';
 import { PREDICTED_LAST_YEAR } from '../holidays/sync_holidays.js';
-import { INVITE_CODE_AVAILABLE_MIN } from '../invite/invite_code.js';
+import {
+  INVITE_CODE_AVAILABLE_MIN,
+  INVITE_CODE_LENGTH,
+  INVITE_CODE_PATTERN,
+} from '../invite/invite_code.js';
+import { INVITE_LOOKUP_FAILURE_REASONS } from '../invite/lookup_invite_code.js';
 import { FCM_INSTALLATIONS_COLLECTION } from '../notifications/fcm_installations.js';
 import { JOIN_REQUEST_TYPE } from '../notifications/join_request_payload.js';
 import { ROLE_DISPLAY_NAMES } from '../notifications/member_role.js';
@@ -20,7 +25,7 @@ import {
   STORE_RESTORED_TYPE,
 } from '../notifications/membership_change.js';
 import { ANDROID_CHANNEL_ID } from '../notifications/fid_message.js';
-import { USER_STORE_INFOS_COLLECTION } from '../stores/cascade_store_delete.js';
+import { STORE_IDS_COLLECTION, USER_STORE_INFOS_COLLECTION } from '../stores/cascade_store_delete.js';
 import { STORE_SOFT_DELETE_DAYS } from '../stores/store_deletion.js';
 
 /**
@@ -112,6 +117,30 @@ test('사용자의 점포 항목 컬렉션 이름이 Functions·앱·Rules에서
   );
 });
 
+test('점포 ID 표식의 컬렉션 이름이 Functions·앱·Rules에서 같다', () => {
+  const dartCollection = capture(
+    read('lib/constants/data_constants.dart'),
+    /const String storeIdsCollection = '(\w+)';/,
+    'storeIdsCollection',
+  );
+  const rules = read('firestore.rules');
+
+  assert.equal(dartCollection, STORE_IDS_COLLECTION);
+  assert.ok(
+    rules.includes(`match /${STORE_IDS_COLLECTION}/{storeId} {`),
+    'firestore.rules에 표식 규칙이 없다',
+  );
+  // 점포 생성 규칙이 다른 컬렉션을 보면 표식이 있어도 같은 ID로 다시 만들 수 있다
+  assert.equal(
+    capture(
+      rules,
+      /return !exists\(\/databases\/\$\(database\)\/documents\/(\w+)\/\$\(storeId\)\)/,
+      'firestore.rules의 점포 생성 규칙이 보는 표식',
+    ),
+    STORE_IDS_COLLECTION,
+  );
+});
+
 test('앱 설치 ID 목록 필드 이름이 Functions·앱·Rules에서 같다', () => {
   const dartField = capture(
     read('lib/data/data_sources/user_data_source.dart'),
@@ -128,14 +157,86 @@ test('앱 설치 ID 목록 필드 이름이 Functions·앱·Rules에서 같다',
   assert.equal(rulesField, ANALYTICS_INSTANCE_IDS_FIELD);
 });
 
-test('초대 코드 유효 시간이 Functions와 앱에서 같다', () => {
+test('초대 코드 유효 시간이 Functions·앱·Rules에서 같다', () => {
   const dartMinutes = capture(
     read('lib/constants/data_constants.dart'),
     /const int storeInviteCodeAvailableMin = (\d+);/,
     'storeInviteCodeAvailableMin',
   );
+  const rulesMinutes = capture(
+    read('firestore.rules'),
+    /request\.time <= inviteInfo\.createdAt \+ duration\.value\((\d+), 'm'\)/,
+    'firestore.rules 초대 코드 유효 시간',
+  );
 
   assert.equal(Number(dartMinutes), INVITE_CODE_AVAILABLE_MIN);
+  assert.equal(Number(rulesMinutes), INVITE_CODE_AVAILABLE_MIN);
+});
+
+test('초대 코드 길이와 문자 규칙이 Functions와 앱에서 같다', () => {
+  const verificationState = read(
+    'lib/presentation/commons/invite_code/controllers/states/invite_code_verification_state.dart',
+  );
+  const dartLength = capture(
+    verificationState,
+    /if \(text\.length != (\d+)\) return false;/,
+    'InviteCodeVerificationState.isValid의 길이',
+  );
+  const dartCharClass = capture(
+    verificationState,
+    /RegExp\(r'\^(\[[^\]]+\])\+\$'\)/,
+    'InviteCodeVerificationState.isValid의 문자 규칙',
+  );
+  const dartInputLimit = capture(
+    read('lib/presentation/commons/invite_code/screens/invite_code_input_screen.dart'),
+    /LengthLimitingTextInputFormatter\((\d+)\)/,
+    '초대 코드 입력 화면의 길이 제한',
+  );
+
+  assert.equal(Number(dartLength), INVITE_CODE_LENGTH);
+  assert.equal(Number(dartInputLimit), INVITE_CODE_LENGTH);
+  assert.equal(`^${dartCharClass}{${dartLength}}$`, INVITE_CODE_PATTERN.source);
+});
+
+test('닉네임 길이와 문자 규칙이 앱과 Rules에서 같다', () => {
+  const dartCharClass = capture(
+    read('lib/presentation/commons/nickname_input/controllers/states/nickname_form_state.dart'),
+    /RegExp\(r'\^(\[[^\]]+\])\+\$'\)/,
+    'NicknameFormState.isValid의 문자 규칙',
+  );
+  const dartMaxLength = capture(
+    read('lib/constants/data_constants.dart'),
+    /const int maxNicknameCharCount = (\d+);/,
+    'maxNicknameCharCount',
+  );
+  const rulesPattern = capture(
+    read('firestore.rules'),
+    /nickname\.matches\('([^']+)'\)/,
+    'firestore.rules의 닉네임 규칙',
+  );
+
+  assert.equal(rulesPattern, `^${dartCharClass}{1,${dartMaxLength}}$`);
+});
+
+test('초대 코드 조회 실패 사유가 Functions와 앱에서 같다', () => {
+  const storeDataSource = read('lib/data/data_sources/store_data_source.dart');
+  const failureBlock = capture(
+    storeDataSource,
+    /inviteLookupFailureOf\(String\? reason\) => switch \(reason\) \{([\s\S]*?)\n\};/,
+    'inviteLookupFailureOf',
+  );
+  const dartReasons = [...failureBlock.matchAll(/^\s*'(\w+)' =>/gm)].map((match) => match[1]);
+  // 코드가 없는 사유는 예외로 옮기지 않고 호출부가 따로 본다
+  const dartNotFoundReason = capture(
+    storeDataSource,
+    /if \(reason != '(\w+)'\)/,
+    'lookupInviteCode의 코드 없음 사유',
+  );
+
+  assert.deepEqual(
+    new Set([...dartReasons, dartNotFoundReason]),
+    new Set(INVITE_LOOKUP_FAILURE_REASONS),
+  );
 });
 
 test('앱의 달력 범위가 공휴일 달력을 채우는 범위와 같다', () => {
@@ -150,7 +251,7 @@ test('앱의 달력 범위가 공휴일 달력을 채우는 범위와 같다', (
 test('멤버 역할 값과 표시 이름이 Functions와 앱에서 같다', () => {
   const userRole = read('lib/common/enums/user_role.dart');
   const jsonValueByEnumName = new Map(
-    [...userRole.matchAll(/@JsonValue\('(\w+)'\)\s+(\w+)/g)].map((match) => [match[2], match[1]]),
+    [...userRole.matchAll(/^\s+(\w+)\('(\w+)'\)[,;]/gm)].map((match) => [match[1], match[2]]),
   );
   const displayNameBlock = capture(
     userRole,

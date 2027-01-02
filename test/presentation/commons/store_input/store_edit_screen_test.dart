@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,19 +10,18 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
 import 'package:studio_chance/presentation/commons/store_input/screens/store_form_screen.dart';
+import 'package:studio_chance/presentation/commons/store_input/widgets/price_setting_input_form.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/router/router_path.dart';
 
 import '../../../helpers/fake_entities.dart';
 import '../../../helpers/mocks.dart';
 
-// fakeStore의 공간은 이름이 비어 있어 저장 버튼이 활성화되지 않는다
-final opened = fakeStore.copyWith(
-  spaceOptions: [fakeStore.spaceOptions.first.copyWith(name: '기본 공간')],
-);
+final opened = fakeEditableStore;
 
 void main() {
   late MockStoreUseCase mockStoreUseCase;
@@ -38,7 +38,7 @@ void main() {
   });
 
   /// 실제 앱처럼 다른 화면 위에 `/store-edit`를 push하고 결과를 기록한다
-  Future<void> openEditScreen(WidgetTester tester) async {
+  Future<void> openEditScreen(WidgetTester tester, {Store? store}) async {
     final router = GoRouter(
       initialLocation: '/host',
       routes: [
@@ -47,7 +47,7 @@ void main() {
           builder: (context, state) => Scaffold(
             body: TextButton(
               onPressed: () async =>
-                  editResult = await pushStoreEdit(context, opened),
+                  editResult = await pushStoreEdit(context, store ?? opened),
               child: const Text('수정 열기'),
             ),
           ),
@@ -197,5 +197,82 @@ void main() {
     expect(find.widgetWithText(TextField, '내 이름'), findsNothing);
     // 화면은 그대로 남아 사용자가 다시 고칠 수 있다
     expect(find.text('수정 열기'), findsNothing);
+  });
+
+  /// 이름이 '공간 1'부터 [count]까지인 점포. 공간마다 요금표가 하나씩 있다
+  Store storeWithSpaces(int count) => fakeStore.copyWith(
+    spaceOptions: [
+      for (var i = 1; i <= count; i++)
+        fakeStore.spaceOptions.first.copyWith(id: 'space-$i', name: '공간 $i'),
+    ],
+  );
+
+  /// [spaceName] 공간의 헤더에 있는 복사 버튼
+  Finder copyButtonOf(String spaceName) => find.descendant(
+    of: find
+        .ancestor(
+          of: find.widgetWithText(TextField, spaceName),
+          matching: find.byType(Row),
+        )
+        .first,
+    matching: find.byIcon(CupertinoIcons.doc_on_doc),
+  );
+
+  testWidgets('마지막이 아닌 공간을 복사하면 복사본을 펼친다', (tester) async {
+    await openEditScreen(tester, store: storeWithSpaces(2));
+    expect(find.byType(PriceSettingInputForm), findsNWidgets(2));
+
+    await tester.ensureVisible(copyButtonOf('공간 1'));
+    await tester.tap(copyButtonOf('공간 1'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, '공간 1 (복사)'), findsOneWidget);
+    expect(find.byType(PriceSettingInputForm), findsNWidgets(3));
+  });
+
+  testWidgets('이름이 입력 제한까지 찬 공간을 복사해도 제한을 넘지 않는다', (tester) async {
+    // 여러 코드 단위로 된 이모지가 잘리는 자리에 있어도 글자 단위로 자른다
+    const kept = '스튜디오찬스수원영통점지하일👨‍👩‍👧';
+    const name = '$kept연습실가나';
+    expect(name.characters, hasLength(maxSpaceNameCharCount));
+    await openEditScreen(
+      tester,
+      store: fakeStore.copyWith(
+        spaceOptions: [fakeStore.spaceOptions.first.copyWith(name: name)],
+      ),
+    );
+
+    await tester.ensureVisible(copyButtonOf(name));
+    await tester.tap(copyButtonOf(name));
+    await tester.pumpAndSettle();
+
+    const copied = '$kept (복사)';
+    expect(copied.characters, hasLength(maxSpaceNameCharCount));
+    expect(find.widgetWithText(TextField, copied), findsOneWidget);
+  });
+
+  testWidgets('공간이 5개가 되면 더 복사할 수 없다', (tester) async {
+    await openEditScreen(tester, store: storeWithSpaces(4));
+
+    await tester.ensureVisible(copyButtonOf('공간 1'));
+    await tester.tap(copyButtonOf('공간 1'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, '공간 1 (복사)'), findsOneWidget);
+    expect(copyButtonOf('공간 1'), findsNothing);
+  });
+
+  testWidgets('충돌 안내를 바깥을 눌러 닫아도 최신 점포로 다시 채운다', (tester) async {
+    stubUpdate(left(StoreUpdateConflictException(message: '동시 수정')));
+    when(() => mockStoreUseCase.getStoreForEdit(opened.id))
+        .thenAnswer((_) async => right(opened.copyWith(name: '최신 점포')));
+    await openEditScreen(tester);
+    await tester.tap(find.text('완료'));
+    await tester.pumpAndSettle();
+
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, '최신 점포'), findsOneWidget);
   });
 }

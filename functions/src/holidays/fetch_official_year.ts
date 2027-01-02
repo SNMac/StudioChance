@@ -16,9 +16,19 @@ const REQUEST_INTERVAL_MS = 200;
 /** 429를 받은 뒤 다시 요청하기까지 기다리는 시간. 초당 한도라 1초만 지나도 풀린다. */
 const RATE_LIMIT_RETRY_DELAYS_MS = [1000, 2000, 4000];
 
+/**
+ * 요청 하나(본문 수신 포함)를 기다리는 최대 시간.
+ *
+ * 시간 초과는 그 연도를 바로 포기하게 하므로 `syncHolidays` 한 번에 많아야 4번(연도마다 한 번)
+ * 난다. 모두 나도 60초라, 48건의 요청 간격 약 10초를 더해도 함수 제한 시간(180초) 안에
+ * 예측 공휴일과 받은 연도를 저장할 수 있다. fetch의 연결 시간 초과(10초)보다는 길게 둬
+ * 연결 실패의 원인 코드가 로그에 남게 한다.
+ */
+const REQUEST_TIMEOUT_MS = 15_000;
+
 /** 테스트에서 네트워크와 시간을 바꿔 끼우기 위한 의존성. */
 export interface FetchOfficialYearDeps {
-  fetch: (url: string) => Promise<Response>;
+  fetch: (url: string, init: { signal: AbortSignal }) => Promise<Response>;
   sleep: (ms: number) => Promise<unknown>;
 }
 
@@ -49,8 +59,9 @@ async function fetchMonth(
   deps: FetchOfficialYearDeps,
 ): Promise<Response> {
   const url = restDeInfoUrl(serviceKey, year, month);
+  const request = () => deps.fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   await deps.sleep(REQUEST_INTERVAL_MS);
-  let response = await deps.fetch(url);
+  let response = await request();
   for (const delayMs of RATE_LIMIT_RETRY_DELAYS_MS) {
     if (response.status !== 429) break;
     logger.warn('특일 정보 API 초당 요청 한도 초과 — 잠시 뒤 다시 요청한다', {
@@ -59,7 +70,7 @@ async function fetchMonth(
       delayMs,
     });
     await deps.sleep(delayMs);
-    response = await deps.fetch(url);
+    response = await request();
   }
   return response;
 }

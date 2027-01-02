@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fpdart/fpdart.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -69,14 +71,27 @@ class PendingMemberController extends _$PendingMemberController
   }
 
   /// 명단을 다시 읽는다. 읽는 동안도 처리 중으로 두어, 이미 처리한 신청의 버튼이
-  /// 행이 사라지기 전에 다시 나타나지 않게 한다
+  /// 행이 사라지기 전에 다시 나타나지 않게 한다.
+  ///
+  /// 읽지 못해도 승인·거절은 이미 끝났으므로 실패로 보지 않는다. 자동 재시도가 끝날 때까지(수십 초)
+  /// 기다리지 않도록 `.future` 대신 상태를 본다
   Future<void> _reloadStore() async {
     final provider = storeDetailProvider(storeId);
     ref.invalidate(provider);
-    // 읽는 동안 화면이 모두 닫혀도 정리되지 않게 구독한다. 읽는 중에 정리되면 오류로 끝난다
-    final subscription = ref.listen(provider.future, (_, _) {});
+
+    final reloaded = Completer<void>();
+    // 구독하는 동안에는 화면이 모두 닫혀도 읽기가 정리되지 않는다
+    final subscription = ref.listen(provider, (previous, store) {
+      // 다시 읽는 동안에는 이전 오류가 그대로 남아 있다
+      final hasFailed =
+          previous != null &&
+          store.hasError &&
+          !identical(store.error, previous.error);
+      if (store.isLoading && !hasFailed) return;
+      if (!reloaded.isCompleted) reloaded.complete();
+    }, fireImmediately: true);
     try {
-      await subscription.read();
+      await reloaded.future;
     } finally {
       subscription.close();
     }

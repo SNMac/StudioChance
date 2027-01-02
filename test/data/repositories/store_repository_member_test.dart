@@ -64,6 +64,31 @@ void main() {
       expect(expectLeft(result), isA<UserNetworkException>());
     });
 
+    // 기다리는 쪽이 없는 오류는 Crashlytics에 치명 오류로 남는다. 테스트에서는 실패가 된다
+    test('멤버와 승인 대기자 조회가 모두 실패해도 처리되지 않은 오류를 남기지 않는다', () async {
+      when(() => mockStoreDataSource.getStore('store-123')).thenAnswer(
+        (_) async => fakeStoreModel.copyWith(
+          waitingMemberById: {
+            'user-waiting': fakeStoreModel.memberById['user-123']!,
+          },
+        ),
+      );
+      when(() => mockUserDataSource.getUserProfile('user-123')).thenAnswer(
+        (_) => Future.delayed(
+          const Duration(milliseconds: 1),
+          () => throw UserNetworkException(message: '멤버'),
+        ),
+      );
+      when(
+        () => mockUserDataSource.getUserProfile('user-waiting'),
+      ).thenAnswer((_) async => throw UserNetworkException(message: '승인 대기자'));
+
+      final result = await repository.getStore('store-123');
+
+      expect(expectLeft(result), isA<UserNetworkException>());
+      await pumpEventQueue();
+    });
+
     test('삭제된 계정은 멤버에서 뺀다', () async {
       when(() => mockStoreDataSource.getStore('store-123'))
           .thenAnswer((_) async => fakeStoreModel);

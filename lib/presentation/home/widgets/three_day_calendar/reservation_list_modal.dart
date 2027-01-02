@@ -5,12 +5,12 @@ import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation_summary.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
-import 'package:studio_chance/presentation/commons/extensions/store_color_extensions.dart';
 import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
 import 'package:studio_chance/presentation/commons/widgets/modal_grabber.dart';
+import 'package:studio_chance/presentation/commons/widgets/store_color_dot.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reservation_cell.dart';
 
 final _timeFormat = DateFormat('HH:mm');
@@ -163,19 +163,8 @@ class _ReservationListModalState extends State<ReservationListModal>
                             child: Row(
                               children: [
                                 // 색상 도트
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Color(
-                                      event
-                                          .summary
-                                          .storeSummary
-                                          .color
-                                          .foregroundColorValue,
-                                    ),
-                                  ),
+                                StoreColorDot(
+                                  color: event.summary.storeSummary.color,
                                 ),
                                 const SizedBox(width: 8),
                                 // 고객명 · 인원

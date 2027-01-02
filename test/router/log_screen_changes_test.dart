@@ -75,9 +75,13 @@ void main() {
   testWidgets('화면이 그대로면 다시 남기지 않는다', (tester) async {
     await pumpApp(tester);
 
-    router.refresh();
+    // 라우트에 적은 경로가 같으면 같은 화면으로 본다
+    router.go('/my-page/store/store-1');
+    await tester.pumpAndSettle();
+    router.go('/my-page/store/store-2');
     await tester.pumpAndSettle();
 
-    expect(crashContext.logs, ['화면 /home']);
+    expect(router.state.pathParameters['storeId'], 'store-2');
+    expect(crashContext.logs, ['화면 /home', '화면 /my-page/store/:storeId']);
   });
 }

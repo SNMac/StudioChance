@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_chance/common/enums/social_provider.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/extensions/social_provider_font.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
@@ -178,13 +179,18 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         .where((p) => p != provider)
         .map((p) => p.displayName)
         .join(', ');
+    // Apple 토큰을 revoke하려면 Apple로도 인증해야 한다 (AuthUseCase.unlinkProvider)
+    final appleNotice = provider == SocialProvider.apple
+        ? '이어서 Apple 연결을 끊기 위해 Apple 인증이 필요합니다.\n'
+        : '';
 
     showCustomAlertDialog(
       context: context,
       title: '$name 연결을 해제할까요?',
       content:
           '해제한 뒤에도 로그인할 수 있는지 확인하기 위해 $remaining 인증이 필요합니다.\n'
-          '앞으로는 $remaining 계정으로 로그인해주세요.',
+          '$appleNotice'
+          '앞으로는 $remaining 계정으로 로그인해 주세요.',
       confirmText: '해제',
       isDestructive: true,
       onConfirmAfterPop: () async {
@@ -223,6 +229,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     }
 
     if (stores == null || !mounted) return;
+    if (!context.isInVisibleTab || !context.isCurrentScreen) return;
     unawaited(context.push(SCRoute.accountDeletion.fullPath, extra: stores));
   }
 }

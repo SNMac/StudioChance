@@ -63,6 +63,10 @@ test('항목이 없으면 items가 빈 문자열로 온다', () => {
   assert.deepEqual(parseRestDeInfo(response('', 0)), {});
 });
 
+test('items가 null인 정상 응답은 공휴일 0건이다', () => {
+  assert.deepEqual(parseRestDeInfo(response(null, 0)), {});
+});
+
 test('같은 날짜의 공휴일 이름을 모두 모으고 isHoliday=N은 제외한다', () => {
   const json = response(
     {

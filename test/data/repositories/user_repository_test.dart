@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
+import 'package:studio_chance/data/models/auth_model.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/repositories/user_repository_impl.dart';
 import 'package:studio_chance/common/enums/social_provider.dart';
@@ -18,6 +19,17 @@ void main() {
   late MockUserDataSource mockUserDs;
   late List<Object> recorded;
 
+  const authInfo = AuthInfo(
+    uid: 'user-123',
+    email: 'test@example.com',
+    displayName: '테스트',
+    authProviders: ['google.com'],
+  );
+
+  setUpAll(
+    () => registerFallbackValue(const UserModel(id: '', email: '', name: '')),
+  );
+
   setUp(() {
     mockAuthDs = MockAuthDataSource();
     mockUserDs = MockUserDataSource();
@@ -30,13 +42,6 @@ void main() {
   });
 
   group('fetchOrCreateUser - 실패', () {
-    const authInfo = AuthInfo(
-      uid: 'user-123',
-      email: 'test@example.com',
-      displayName: '테스트',
-      authProviders: ['google.com'],
-    );
-
     Future<void> failWith(Exception error) async {
       when(() => mockUserDs.getUser(any())).thenThrow(error);
       expect(
@@ -68,13 +73,6 @@ void main() {
   });
 
   group('fetchOrCreateUser - 기존 사용자', () {
-    const authInfo = AuthInfo(
-      uid: 'user-123',
-      email: 'test@example.com',
-      displayName: '테스트',
-      authProviders: ['google.com'],
-    );
-
     setUp(() {
       when(() => mockUserDs.getUser('user-123')).thenAnswer(
         (_) async => const UserModel(
@@ -119,10 +117,6 @@ void main() {
   });
 
   group('fetchOrCreateUser - 신규 사용자', () {
-    setUpAll(
-      () => registerFallbackValue(const UserModel(id: '', email: '', name: '')),
-    );
-
     setUp(() {
       when(() => mockUserDs.getUser(any())).thenAnswer((_) async => null);
       when(() => mockUserDs.createUser(any())).thenAnswer((_) async {});
@@ -152,6 +146,47 @@ void main() {
     // 계정 삭제가 Auth 계정을 지우기 전에 멈추면 연동된 채로 새 사용자가 된다
     test('이미 여러 소셜 계정이 연동되어 있으면 가입 수단을 모르는 것으로 둔다', () async {
       expect(await signUpWith(['google.com', 'apple.com']), isNull);
+    });
+  });
+
+  group('삭제된 계정', () {
+    setUp(() {
+      when(() => mockUserDs.getUser('user-123')).thenAnswer(
+        (_) async => UserModel.deleted(id: 'user-123', nickname: '닉네임'),
+      );
+      when(() => mockUserDs.createUser(any())).thenAnswer((_) async {});
+    });
+
+    test('사용자를 만들지 않고 삭제된 계정이라고 알린다', () async {
+      final result = await repository.fetchOrCreateUser(authInfo);
+
+      expect(expectLeft(result), isA<UserAccountDeletedException>());
+      verifyNever(() => mockUserDs.createUser(any()));
+      verifyNever(
+        () => mockUserDs.recordLogin(
+          any(),
+          authProviders: any(named: 'authProviders'),
+        ),
+      );
+    });
+
+    test('새로 시작하기로 하면 이전 닉네임 없이 새 사용자를 만든다', () async {
+      final result = await repository.fetchOrCreateUser(
+        authInfo,
+        startOverIfDeleted: true,
+      );
+
+      final user = expectRight(result);
+      expect(user.isNewUser, isTrue);
+      expect(user.isDeleted, isFalse);
+      verify(() => mockUserDs.createUser(any())).called(1);
+    });
+
+    test('현재 사용자로 돌려주지 않는다', () async {
+      when(() => mockAuthDs.getCurrentUser())
+          .thenReturn(const AuthModel(uid: 'user-123'));
+
+      expect(expectRight(await repository.getCurrentUser()), isNull);
     });
   });
 

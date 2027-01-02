@@ -1,20 +1,25 @@
 import { randomInt } from 'node:crypto';
 
+import { adminUidsOf, isAdmin, type MemberInfo } from '../notifications/member_role.js';
+
 /**
- * 클라이언트의 lib/constants/data_constants.dart storeInviteCodeAvailableMin과 일치해야 한다
+ * 클라이언트의 lib/constants/data_constants.dart storeInviteCodeAvailableMin,
+ * firestore.rules의 hasValidInviteCode()와 일치해야 한다
  * (계약 테스트 contract/shared_constants.test.ts가 검사한다)
  */
 export const INVITE_CODE_AVAILABLE_MIN = 15;
 
 /** 발급 문자 집합. 받아 적다 헷갈리기 쉬운 I/O/0/1을 뺀 32자다 */
 const INVITE_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const INVITE_CODE_LENGTH = 6;
+export const INVITE_CODE_LENGTH = 6;
 
 /**
  * 검증은 발급 문자 집합보다 느슨하게 대문자·숫자 6자만 확인한다
  * — 집합을 좁히면 발급 규칙이 바뀔 때 함께 깨진다.
+ * 앱의 초대 코드 입력 검증과 일치해야 한다
+ * (계약 테스트 contract/shared_constants.test.ts가 검사한다)
  */
-const CODE_PATTERN = /^[A-Z0-9]{6}$/;
+export const INVITE_CODE_PATTERN = /^[A-Z0-9]{6}$/;
 
 /**
  * 새 초대 코드. [randomIndex]는 테스트에서 결과를 고정하기 위한 주입점이다.
@@ -31,7 +36,7 @@ export function generateInviteCode(
 }
 
 export function isValidInviteCode(code: unknown): code is string {
-  return typeof code === 'string' && CODE_PATTERN.test(code);
+  return typeof code === 'string' && INVITE_CODE_PATTERN.test(code);
 }
 
 export function isInviteExpired(createdAt: Date, now: Date): boolean {
@@ -85,7 +90,7 @@ export function decideInviteIssue(input: {
   | { kind: 'issue' }
   | { kind: 'denied'; reason: 'notFound' | 'permissionDenied' } {
   if (!input.exists) return { kind: 'denied', reason: 'notFound' };
-  if (!isAdminOf(input.memberById, input.uid)) {
+  if (!isAdmin(membersOf(input.memberById)?.[input.uid])) {
     return { kind: 'denied', reason: 'permissionDenied' };
   }
   if (input.deletedAt) return { kind: 'denied', reason: 'notFound' };
@@ -102,21 +107,13 @@ export function decideInviteIssue(input: {
   return { kind: 'issue' };
 }
 
-/** 문서에서 읽은 memberById. 객체가 아니면(필드 없음·손상) null */
-function membersOf(memberById: unknown): Record<string, { role?: string }> | null {
-  if (typeof memberById !== 'object' || memberById === null) return null;
-  return memberById as Record<string, { role?: string }>;
-}
-
-function isAdminOf(memberById: unknown, uid: string): boolean {
-  return membersOf(memberById)?.[uid]?.role === 'ADMIN';
+/** 문서에서 읽은 memberById. 객체가 아니면(필드 없음·손상) undefined */
+function membersOf(memberById: unknown): Record<string, MemberInfo> | undefined {
+  if (typeof memberById !== 'object' || memberById === null) return undefined;
+  return memberById as Record<string, MemberInfo>;
 }
 
 /** memberById에서 ADMIN 한 명의 uid를 고른다. 없으면 null */
 export function adminUidOf(memberById: unknown): string | null {
-  const members = membersOf(memberById);
-  if (!members) return null;
-
-  const entry = Object.entries(members).find(([, member]) => member?.role === 'ADMIN');
-  return entry?.[0] ?? null;
+  return adminUidsOf(membersOf(memberById))[0] ?? null;
 }

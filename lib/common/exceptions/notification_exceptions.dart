@@ -31,7 +31,7 @@ sealed class NotificationException extends AppException {
     NotificationPlatformException() => 'Google Play 서비스가 없거나 지원하지 않는 기기입니다.',
 
     // 3. 내부/설정 문제
-    NotificationConfigException() => '앱 설정에 문제가 발생했습니다.\n개발자에게 문의해주세요.',
+    NotificationConfigException() => '앱 설정에 문제가 발생했습니다.\n개발자에게 문의해 주세요.',
 
     // 4. 알 수 없는 에러
     NotificationUnknownException() => '일시적인 에러가 발생했습니다.\n잠시 후 다시 시도해 주세요.',

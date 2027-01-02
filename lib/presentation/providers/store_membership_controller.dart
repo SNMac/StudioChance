@@ -6,6 +6,7 @@ import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case_provider.dart';
 import 'package:studio_chance/presentation/providers/action_runner.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
+import 'package:studio_chance/presentation/providers/server_clock_offset_provider.dart';
 import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
 
 part 'store_membership_controller.g.dart';
@@ -133,6 +134,12 @@ class StoreMembershipController extends _$StoreMembershipController
         // 화면의 명단이 낡았을 때도 거부된다 (이미 나가거나 신청을 취소한 사람)
         if (e is StorePermissionDeniedException) {
           ref.invalidate(storeDetailProvider(storeId));
+        }
+        // 기한이 지난 점포는 사용자 정보를 다시 읽어야 점포 목록에서 빠진다. 앞서 서버 시각을 받지
+        // 못했으면 기기 시계로 판정하고 있으므로 서버 시각도 새로 구한다
+        if (e is StoreRestoreDeadlinePassedException) {
+          ref.invalidate(serverClockOffsetProvider);
+          ref.invalidate(currentUserProvider);
         }
       },
     );

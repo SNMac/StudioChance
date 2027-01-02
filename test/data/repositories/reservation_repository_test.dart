@@ -1,12 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/data/models/reservation_model.dart';
 import 'package:studio_chance/data/models/user_model.dart';
 import 'package:studio_chance/data/repositories/reservation_repository_impl.dart';
 import 'package:studio_chance/common/enums/payment_method.dart';
 import 'package:studio_chance/common/enums/reservation_platform.dart';
 import 'package:studio_chance/common/enums/reservation_status.dart';
+import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 
 import '../../helpers/fake_data.dart';
@@ -38,17 +40,21 @@ void main() {
 
   group('createReservation', () {
     test('DataSource 반환 모델로 엔티티를 생성하여 right로 반환한다', () async {
-      when(() => mockReservationDs.createReservation(any()))
-          .thenAnswer((_) async => fakeReservationModel);
+      // 넘긴 예약을 그대로 돌려주는 것과 구분되도록 다른 값을 둔다
+      when(() => mockReservationDs.createReservation(any())).thenAnswer(
+        (_) async => fakeReservationModel.copyWith(
+          id: 'res-created',
+          customerName: '저장된 이름',
+        ),
+      );
 
       final result = await repository.createReservation(
         reservation: fakeReservation,
       );
 
-      expectRight(result);
       final reservation = expectRight(result);
-      expect(reservation.id, fakeReservationModel.id);
-      expect(reservation.customerName, fakeReservationModel.customerName);
+      expect(reservation.id, 'res-created');
+      expect(reservation.customerName, '저장된 이름');
     });
 
     test('DataSource 실패 시 left(exception)를 반환한다', () async {
@@ -61,6 +67,33 @@ void main() {
 
       expectLeft(result);
     });
+  });
+
+  // =========================================================================
+  // getReservation
+  // =========================================================================
+
+  // 기다리는 쪽이 없는 오류는 Crashlytics에 치명 오류로 남는다. 테스트에서는 실패가 된다
+  test('점포 항목과 작성자 조회가 모두 실패해도 처리되지 않은 오류를 남기지 않는다', () async {
+    when(() => mockReservationDs.getReservation(any(), any()))
+        .thenAnswer((_) async => fakeReservationModel);
+    when(() => mockUserDs.getStoreInfo(any(), any())).thenAnswer(
+      (_) => Future.delayed(
+        const Duration(milliseconds: 1),
+        () => throw UserNetworkException(message: '점포 항목'),
+      ),
+    );
+    when(() => mockUserDs.getUserProfile(any()))
+        .thenAnswer((_) async => throw UserNetworkException(message: '작성자'));
+
+    final result = await repository.getReservation(
+      storeId: 'store-123',
+      reservationId: 'res-001',
+      currentUid: 'user-123',
+    );
+
+    expect(expectLeft(result), isA<UserNetworkException>());
+    await pumpEventQueue();
   });
 
   // =========================================================================
@@ -368,88 +401,72 @@ void main() {
   // =========================================================================
 
   group('watchReservationsByDateRange', () {
-    test('currentUser는 스트림 구독 중 최초 1회만 조회된다', () async {
-      // writer를 currentUser와 다르게 설정해야 currentUser 캐싱만 검증 가능
-      final testReservationModel = fakeReservationModel.copyWith(
-        writerId: 'different-writer-id',
-      );
+    /// [events]를 차례로 보내는 구독. 작성자는 [writers]에서 찾는다
+    Stream<List<Reservation>> watch(
+      List<List<ReservationModel>> events, {
+      required Map<String, UserModel?> writers,
+    }) {
       when(
         () =>
             mockReservationDs.watchReservationsByDateRange(any(), any(), any()),
-      ).thenAnswer(
-        (_) => Stream.fromIterable([
-          [testReservationModel],
-          [testReservationModel],
-        ]),
-      );
+      ).thenAnswer((_) => Stream.fromIterable(events));
       when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
           .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
-      when(() => mockUserDs.getUserProfile('different-writer-id'))
-          .thenAnswer((_) async => fakeUserModel);
+      for (final MapEntry(key: uid, value: writer) in writers.entries) {
+        when(() => mockUserDs.getUserProfile(uid))
+            .thenAnswer((_) async => writer);
+      }
 
-      final results = await repository
-          .watchReservationsByDateRange(
-            storeId: 'store-123',
-            currentUid: 'user-123',
-            start: DateTime(2026, 5, 1),
-            end: DateTime(2026, 5, 31),
-          )
-          .toList();
+      return repository.watchReservationsByDateRange(
+        storeId: 'store-123',
+        currentUid: 'user-123',
+        start: DateTime(2026, 5, 1),
+        end: DateTime(2026, 5, 31),
+      );
+    }
+
+    test('내 점포 항목은 스트림 구독 중 최초 1회만 조회된다', () async {
+      final results = await watch(
+        [
+          [fakeReservationModel],
+          [fakeReservationModel],
+        ],
+        writers: {'user-123': fakeUserModel},
+      ).toList();
 
       expect(results.length, 2);
       verify(() => mockUserDs.getStoreInfo('user-123', 'store-123')).called(1);
     });
 
     test('점포 색상은 내 점포 항목에서, 작성자 역할은 예약에서 가져온다', () async {
-      when(
-        () =>
-            mockReservationDs.watchReservationsByDateRange(any(), any(), any()),
-      ).thenAnswer((_) => Stream.value([fakeReservationModel]));
-      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
-          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
-      when(() => mockUserDs.getUserProfile('user-123'))
-          .thenAnswer((_) async => fakeUserModel);
-
-      final result = await repository
-          .watchReservationsByDateRange(
-            storeId: 'store-123',
-            currentUid: 'user-123',
-            start: DateTime(2026, 5, 1),
-            end: DateTime(2026, 5, 31),
-          )
-          .first;
+      // 내 점포 항목의 역할(관리자)과 다르게 둔다
+      final result = await watch(
+        [
+          [fakeReservationModel.copyWith(writerRole: UserRole.staff)],
+        ],
+        writers: {'user-123': fakeUserModel},
+      ).first;
 
       expect(
         result.single.storeSummary.color,
         fakeUserModel.storeById['store-123']!.color,
       );
-      expect(result.single.writer.role, fakeReservationModel.writerRole);
+      expect(result.single.writer.role, UserRole.staff);
     });
 
     // 계정을 삭제해도 예약은 점포에 남는다 (ADR-0005)
     test('작성자가 삭제된 계정이면 남은 닉네임으로 채운다', () async {
-      when(
-        () =>
-            mockReservationDs.watchReservationsByDateRange(any(), any(), any()),
-      ).thenAnswer(
-        (_) => Stream.value([
-          fakeReservationModel.copyWith(writerId: 'deleted-uid'),
-        ]),
-      );
-      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
-          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
-      when(() => mockUserDs.getUserProfile('deleted-uid')).thenAnswer(
-        (_) async => UserModel.deleted(id: 'deleted-uid', nickname: '떠난 직원'),
-      );
-
-      final result = await repository
-          .watchReservationsByDateRange(
-            storeId: 'store-123',
-            currentUid: 'user-123',
-            start: DateTime(2026, 5, 1),
-            end: DateTime(2026, 5, 31),
-          )
-          .first;
+      final result = await watch(
+        [
+          [fakeReservationModel.copyWith(writerId: 'deleted-uid')],
+        ],
+        writers: {
+          'deleted-uid': UserModel.deleted(
+            id: 'deleted-uid',
+            nickname: '떠난 직원',
+          ),
+        },
+      ).first;
 
       final writer = result.single.writer.user;
       expect(writer.isDeleted, true);
@@ -462,27 +479,13 @@ void main() {
         id: 'res-missing-writer',
         writerId: 'ghost-uid',
       );
-      when(
-        () =>
-            mockReservationDs.watchReservationsByDateRange(any(), any(), any()),
-      ).thenAnswer(
-        (_) => Stream.value([fakeReservationModel, missingWriterModel]),
-      );
-      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
-          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
-      when(() => mockUserDs.getUserProfile('user-123'))
-          .thenAnswer((_) async => fakeUserModel);
-      when(() => mockUserDs.getUserProfile('ghost-uid'))
-          .thenAnswer((_) async => null);
 
-      final result = await repository
-          .watchReservationsByDateRange(
-            storeId: 'store-123',
-            currentUid: 'user-123',
-            start: DateTime(2026, 5, 1),
-            end: DateTime(2026, 5, 31),
-          )
-          .first;
+      final result = await watch(
+        [
+          [fakeReservationModel, missingWriterModel],
+        ],
+        writers: {'user-123': fakeUserModel, 'ghost-uid': null},
+      ).first;
 
       expect(result.map((r) => r.id), ['res-001', 'res-missing-writer']);
       expect(result.last.writer.user.isDeleted, true);
@@ -490,27 +493,12 @@ void main() {
 
     // 계정을 삭제한 뒤 다른 기기에 남은 세션이 앱을 켜면 닉네임 없는 문서가 다시 만들어진다
     test('작성자 문서에 닉네임이 없으면 삭제된 계정으로 채운다', () async {
-      when(
-        () =>
-            mockReservationDs.watchReservationsByDateRange(any(), any(), any()),
-      ).thenAnswer(
-        (_) => Stream.value([
-          fakeReservationModel.copyWith(writerId: 'recreated-uid'),
-        ]),
-      );
-      when(() => mockUserDs.getStoreInfo('user-123', 'store-123'))
-          .thenAnswer((_) async => fakeUserModel.storeById['store-123']);
-      when(() => mockUserDs.getUserProfile('recreated-uid'))
-          .thenAnswer((_) async => UserModel.profile(id: 'recreated-uid'));
-
-      final result = await repository
-          .watchReservationsByDateRange(
-            storeId: 'store-123',
-            currentUid: 'user-123',
-            start: DateTime(2026, 5, 1),
-            end: DateTime(2026, 5, 31),
-          )
-          .first;
+      final result = await watch(
+        [
+          [fakeReservationModel.copyWith(writerId: 'recreated-uid')],
+        ],
+        writers: {'recreated-uid': UserModel.profile(id: 'recreated-uid')},
+      ).first;
 
       expect(result.single.writer.user.isDeleted, true);
     });

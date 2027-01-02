@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:studio_chance/common/exceptions/app_exception.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
@@ -15,8 +14,9 @@ import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/address_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
+import 'package:studio_chance/presentation/commons/extensions/scroll_controller_extension.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_controllerable.dart';
+import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_providers.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_update_controller.dart';
 import 'package:studio_chance/presentation/commons/store_input/widgets/price_setting_input_form.dart';
@@ -25,6 +25,7 @@ import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_back_
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
+import 'package:studio_chance/presentation/commons/widgets/error_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/memo_text_field.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_navigation_button.dart';
@@ -84,47 +85,8 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
   final Map<String, TextEditingController> _spaceNameControllers = {};
   final Map<String, GlobalKey> _spaceSectionKeys = {};
 
-  ProviderListenable<StoreFormState> get _currentProvider {
-    if (widget.storeToEdit != null) {
-      return storeUpdateControllerProvider(widget.storeToEdit!);
-    } else {
-      return storeCreationControllerProvider;
-    }
-  }
-
-  StoreFormControllerable get _currentNotifier {
-    if (widget.storeToEdit != null) {
-      return ref.read(
-        storeUpdateControllerProvider(widget.storeToEdit!).notifier,
-      );
-    } else {
-      return ref.read(storeCreationControllerProvider.notifier);
-    }
-  }
-
-  void _scrollAfterBuild({bool toBottom = true}) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollController.hasClients) return;
-      final target = toBottom
-          ? _scrollController.position.maxScrollExtent
-          : (_scrollController.offset + 300).clamp(
-              0.0,
-              _scrollController.position.maxScrollExtent,
-            );
-      _scrollController.animateTo(
-        target,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
-    });
-  }
-
-  void _showErrorDialog(String title, String content) => showCustomAlertDialog(
-    context: context,
-    title: title,
-    content: content,
-    showCancel: false,
-  );
+  ProviderListenable<StoreFormState> get _currentProvider =>
+      storeFormProviderOf(widget.storeToEdit);
 
   /// 처음 보여줄 공간 섹션으로 스크롤한다 — 공간 섹션은 모두 펼친 채 시작한다
   void _scrollToInitialSpace() {
@@ -194,9 +156,7 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
   /// - 마이페이지 플로우: 마이페이지로 복귀. 이동하지 않으면 생성 화면에 남아 다시 누르게 된다
   /// - 온보딩 플로우: currentUser 무효화로 라우터 redirect가 홈으로 보낸다
   void _onCreated() {
-    final isFromMyPage = GoRouterState.of(context).uri.path
-        .startsWith(SCRoute.myPage.fullPath);
-    if (!isFromMyPage) return;
+    if (!context.isInMyPageFlow) return;
 
     showAppToast(context, '점포를 만들었습니다');
     context.go(SCRoute.myPage.fullPath);
@@ -234,7 +194,7 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
 
     final provider = _currentProvider;
     final state = ref.watch(_currentProvider);
-    final notifier = _currentNotifier;
+    final notifier = ref.read(storeFormNotifierOf(widget.storeToEdit));
 
     final isLoading = state.status.isLoading;
 
@@ -251,13 +211,8 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
               showCancel: false,
               onConfirmAfterPop: _reloadLatest,
             );
-          } else if (error is AppException) {
-            _showErrorDialog(error.title, error.content);
           } else {
-            _showErrorDialog(
-              '에러가 발생했습니다',
-              '개발자에게 문의해 주세요.\n(${error.toString()})',
-            );
+            showErrorDetailDialog(context, error);
           }
         },
       );
@@ -270,8 +225,8 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
 
         showCustomAlertDialog(
           context: context,
-          title: isEditMode ? '점포 수정을 취소할까요?' : '점포 등록 화면으로 돌아갈까요?',
-          content: isEditMode ? '수정한 내용은 저장되지 않습니다.' : null,
+          title: isEditMode ? '점포 수정을 취소할까요?' : '점포 생성을 취소할까요?',
+          content: isEditMode ? '수정한 내용은 저장되지 않습니다.' : '입력한 내용은 저장되지 않습니다.',
           onConfirmBeforePop: () {
             if (context.mounted && context.canPop()) {
               context.pop();
@@ -422,14 +377,16 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                               },
                               onCopy: () {
                                 notifier.copySpaceOption(si);
+                                // 복사본은 원본 바로 아래에 들어간다
                                 final newSo = ref
                                     .read(_currentProvider)
-                                    .spaceOptions
-                                    .last;
+                                    .spaceOptions[si + 1];
                                 _spaceNameControllers[newSo.id] =
                                     TextEditingController(text: newSo.name);
                                 setState(() => _expandedSpaceIds.add(newSo.id));
-                                _scrollAfterBuild(toBottom: false);
+                                _scrollController.scrollAfterBuild(
+                                  toBottom: false,
+                                );
                               },
                               onAdd: () {
                                 notifier.addSpaceOption();
@@ -440,7 +397,7 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                                 _spaceNameControllers[newSo.id] =
                                     TextEditingController(text: newSo.name);
                                 setState(() => _expandedSpaceIds.add(newSo.id));
-                                _scrollAfterBuild();
+                                _scrollController.scrollAfterBuild();
                               },
                             ),
                             ClipRect(
@@ -479,13 +436,15 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                                                         si,
                                                         gi,
                                                       );
-                                                      _scrollAfterBuild(
-                                                        toBottom: false,
-                                                      );
+                                                      _scrollController
+                                                          .scrollAfterBuild(
+                                                            toBottom: false,
+                                                          );
                                                     },
                                                     onAdd: () {
                                                       notifier.addDayGroup(si);
-                                                      _scrollAfterBuild();
+                                                      _scrollController
+                                                          .scrollAfterBuild();
                                                     },
                                                     onPressedDaySetting: () {
                                                       SCRoute.storePriceDays
@@ -595,9 +554,11 @@ class _SpaceOptionHeader extends StatelessWidget {
                   controller: nameController,
                   onChanged: onNameChanged,
                   style: textTheme.titleMedium,
-                  maxLength: 20,
+                  maxLength: maxSpaceNameCharCount,
                   maxLines: 1,
-                  inputFormatters: [LengthLimitingTextInputFormatter(20)],
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(maxSpaceNameCharCount),
+                  ],
                   decoration: InputDecoration(
                     hintText: '공간명',
                     hintStyle: textTheme.titleMedium?.copyWith(
@@ -631,22 +592,21 @@ class _SpaceOptionHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
               ],
-              // 복사 버튼 — 터치 범위 44×44
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: onCopy,
-                  child: Icon(
-                    CupertinoIcons.doc_on_doc,
-                    size: 18,
-                    color: Theme.of(context).colorScheme.primary,
+              // 복사·추가 버튼 — 터치 범위 44×44
+              if (canAdd) ...[
+                SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: onCopy,
+                    child: Icon(
+                      CupertinoIcons.doc_on_doc,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
                 ),
-              ),
-              // 추가 버튼 — 터치 범위 44×44
-              if (canAdd) ...[
                 const SizedBox(width: 4),
                 SizedBox(
                   width: 44,

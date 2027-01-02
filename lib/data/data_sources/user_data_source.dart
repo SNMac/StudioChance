@@ -17,7 +17,7 @@ part 'user_data_source.g.dart';
 /// - `users/{uid}/storeInfos/{storeId}`: 내 점포 항목. 본인과 그 점포의 관리자만 읽는다
 abstract interface class UserDataSource {
   /// 본인 정보 조회. 다른 사용자는 Rules가 거부하므로 [getUserProfile]을 쓴다
-  /// - 삭제된 계정(`deletedAt` 존재)은 null. 같은 uid로 다시 로그인하면 새 사용자로 시작한다 (ADR-0005)
+  /// - 문서가 없으면 null. 삭제된 계정(`deletedAt` 존재)은 `isDeleted`로 구분해 반환한다
   Future<UserModel?> getUser(String uid);
 
   /// 다른 사용자의 이름 표시용 조회 (멤버, 예약 작성자)
@@ -47,6 +47,10 @@ abstract interface class UserDataSource {
   /// 본인 전용 정보(계정 문서)를 지켜본다. 서버에서 받은 것만 오고, 문서가 없으면 null이다.
   /// 닉네임과 점포는 담기지 않는다
   Stream<UserModel?> watchAccount(String uid);
+
+  /// 본인의 점포 항목 전체(점포 ID → 항목)를 지켜본다. 점포의 관리자가 바꾼 것도 온다.
+  /// 서버에서 확인한 것만 오고, 바뀐 것이 없어도 다시 올 수 있다
+  Stream<Map<String, UserStoreInfoModel>> watchStoreInfos(String uid);
 
   /// 점포 정보 업데이트 — 값이 null인 필드는 지운다
   Future<void> updateStoreInfo(
@@ -142,7 +146,13 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
 
       final [profileDoc, accountDoc] = await docsFuture;
       final profile = profileDoc.data();
-      if (profile == null || profile['deletedAt'] != null) return null;
+      if (profile == null) return null;
+      if (profile['deletedAt'] != null) {
+        return UserModel.deleted(
+          id: uid,
+          nickname: profile['nickname'] as String?,
+        );
+      }
       // 두 문서는 함께 만들어지지만 따로 읽으므로, 그 사이에 가입하면 한쪽만 보인다
       final account =
           accountDoc.data() ?? (await _accountDocRef(uid).get()).data();
@@ -295,6 +305,32 @@ class UserFirestoreDataSource extends FirestoreDataSourceBase
           stackTrace,
         );
       });
+
+  /// 기기에만 있는 것은 거른다. 그것을 보고 다시 읽으면 서버에는 아직 달라진 것이 없을 수 있다
+  ///
+  /// 거른 뒤 서버에서 확인됐다는 사실은 내용이 그대로여서 메타데이터 변경으로만 온다.
+  /// `includeMetadataChanges`를 켜지 않으면 Firestore가 그것을 보내지 않아 거른 변경을 놓친다
+  @override
+  Stream<Map<String, UserStoreInfoModel>> watchStoreInfos(String uid) =>
+      _storeInfosRef(uid)
+          .snapshots(includeMetadataChanges: true)
+          .where(
+            (storeInfos) =>
+                !storeInfos.metadata.isFromCache &&
+                !storeInfos.metadata.hasPendingWrites,
+          )
+          .map(
+            (storeInfos) => {
+              for (final doc in storeInfos.docs)
+                doc.id: UserStoreInfoModel.fromJson(doc.data()),
+            },
+          )
+          .handleError((Object e, StackTrace stackTrace) {
+            Error.throwWithStackTrace(
+              handleFirestoreError(e, stackTrace),
+              stackTrace,
+            );
+          });
 
   @override
   Future<void> updateStoreInfo(

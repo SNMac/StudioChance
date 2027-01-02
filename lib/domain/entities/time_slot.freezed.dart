@@ -216,8 +216,8 @@ return $default(_that.isAllDay,_that.startTime,_that.endTime,_that.price,_that.i
 /// @nodoc
 
 
-class _TimeSlot implements TimeSlot {
-  const _TimeSlot({required this.isAllDay, required this.startTime, required this.endTime, required this.price, required this.isHourly, required this.isPerPerson});
+class _TimeSlot extends TimeSlot {
+  const _TimeSlot({required this.isAllDay, required this.startTime, required this.endTime, required this.price, required this.isHourly, required this.isPerPerson}): super._();
   
 
 @override final  bool isAllDay;

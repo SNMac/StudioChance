@@ -1,10 +1,16 @@
+import 'dart:async';
+
+import 'package:characters/characters.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:studio_chance/common/utils/crash_context.dart';
+import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/day_group.dart';
 import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/store.dart';
-import 'package:studio_chance/domain/entities/time_slot.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/enums/weekday.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
@@ -41,11 +47,6 @@ abstract interface class StoreFormControllerable {
   void toggleDayGroupDay(int spaceIndex, int groupIndex, Weekday day);
   void setDayGroup(int spaceIndex, int groupIndex, DayGroup dayGroup);
 
-  /// 특정 DayGroup(groupIndex)에 새로운 TimeSlot 추가
-  void addTimeSlot(int spaceIndex, int groupIndex);
-  void copyTimeSlot(int spaceIndex, int groupIndex, int slotIndex);
-  void removeTimeSlot(int spaceIndex, int groupIndex, int slotIndex);
-
   /// 현재 폼 데이터를 반환 (유효하지 않으면 null)
   ({Store store, StoreColor color, String memo})? getFormData();
 
@@ -54,8 +55,10 @@ abstract interface class StoreFormControllerable {
 }
 
 mixin StoreFormMixin {
+  Ref get ref;
   StoreFormState get state;
   set state(StoreFormState value);
+  ({Store store, StoreColor color, String memo})? getFormData();
 
   void setName(String name) => state = state.copyWith(name: name);
   void setAddress(String address) => state = state.copyWith(address: address);
@@ -114,152 +117,155 @@ mixin StoreFormMixin {
     final newId = const Uuid().v4();
     final copied = target.copyWith(
       id: newId,
-      name: target.name.isEmpty ? '' : '${target.name} (복사)',
+      name: _copiedSpaceName(target.name),
     );
     current.insert(spaceIndex + 1, copied);
     state = state.copyWith(spaceOptions: current);
   }
 
+  /// 복사한 공간의 이름. 입력칸의 글자 수 제한을 넘지 않게 원래 이름의 뒤쪽을 자른다
+  String _copiedSpaceName(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return '';
+    const suffix = ' (복사)';
+    // 자른 자리가 공백이면 접미사의 공백과 겹친다
+    final kept = trimmed.characters
+        .take(maxSpaceNameCharCount - suffix.characters.length)
+        .string
+        .trimRight();
+    return '$kept$suffix';
+  }
+
   // ── DayGroup 관리 ─────────────────────────────────────────────────────────
 
-  void addDayGroup(int spaceIndex) {
+  /// [spaceIndex] 공간의 요일 그룹 사본을 [update]로 고쳐 저장한다. null을 돌려주면 그대로 둔다
+  void _updateDayGroups(
+    int spaceIndex,
+    List<DayGroup>? Function(List<DayGroup> groups) update,
+  ) {
     if (spaceIndex >= state.spaceOptions.length) return;
-    final currentSpaces = [...state.spaceOptions];
-    final targetSpace = currentSpaces[spaceIndex];
-    final newGroups = [...targetSpace.priceSetting.dayGroups, DayGroup.empty()];
-    currentSpaces[spaceIndex] = targetSpace.copyWith(
-      priceSetting: targetSpace.priceSetting.copyWith(dayGroups: newGroups),
+    final spaces = [...state.spaceOptions];
+    final space = spaces[spaceIndex];
+    final groups = update([...space.priceSetting.dayGroups]);
+    if (groups == null) return;
+
+    spaces[spaceIndex] = space.copyWith(
+      priceSetting: space.priceSetting.copyWith(dayGroups: groups),
     );
-    state = state.copyWith(spaceOptions: currentSpaces);
+    state = state.copyWith(spaceOptions: spaces);
   }
 
-  void copyDayGroup(int spaceIndex, int groupIndex) {
-    if (spaceIndex >= state.spaceOptions.length) return;
-    final currentSpaces = [...state.spaceOptions];
-    final targetSpace = currentSpaces[spaceIndex];
-    final currentGroups = [...targetSpace.priceSetting.dayGroups];
-    if (groupIndex < 0 || groupIndex >= currentGroups.length) return;
+  void addDayGroup(int spaceIndex) =>
+      _updateDayGroups(spaceIndex, (groups) => groups..add(DayGroup.empty()));
 
-    final copiedGroup = currentGroups[groupIndex].copyWith(days: []);
-    currentGroups.insert(groupIndex + 1, copiedGroup);
+  void copyDayGroup(int spaceIndex, int groupIndex) =>
+      _updateDayGroups(spaceIndex, (groups) {
+        if (groupIndex < 0 || groupIndex >= groups.length) return null;
+        return groups
+          ..insert(groupIndex + 1, groups[groupIndex].copyWith(days: []));
+      });
 
-    currentSpaces[spaceIndex] = targetSpace.copyWith(
-      priceSetting: targetSpace.priceSetting.copyWith(dayGroups: currentGroups),
-    );
-    state = state.copyWith(spaceOptions: currentSpaces);
+  void removeDayGroup(int spaceIndex, int groupIndex) =>
+      _updateDayGroups(spaceIndex, (groups) {
+        if (groups.length > 1) {
+          groups.removeAt(groupIndex);
+        } else {
+          groups[groupIndex] = DayGroup.empty();
+        }
+        return groups;
+      });
+
+  void toggleDayGroupDay(int spaceIndex, int groupIndex, Weekday day) =>
+      _updateDayGroups(spaceIndex, (groups) {
+        if (groupIndex >= groups.length) return null;
+        final days = [...groups[groupIndex].days];
+        if (!days.remove(day)) days.add(day);
+        groups[groupIndex] = groups[groupIndex].copyWith(days: days);
+        return groups;
+      });
+
+  void setDayGroup(int spaceIndex, int groupIndex, DayGroup dayGroup) =>
+      _updateDayGroups(spaceIndex, (groups) {
+        if (groupIndex < 0 || groupIndex >= groups.length) return null;
+        groups[groupIndex] = dayGroup;
+        return groups;
+      });
+
+  // ── 저장 ──────────────────────────────────────────────────────────────────
+
+  /// [base]에 입력한 값을 채운 점포
+  ///
+  /// 안내 문구를 뺀 입력은 앞뒤 공백을 떼고 저장한다. 그대로 저장하면 알림·안내문에서 공백이
+  /// 겹치고, 스크린샷 자동 입력이 읽은 공간명과 맞지 않는다. 필수 입력과 이름 중복도 공백을 뗀
+  /// 값으로 검사한다. 안내 문구는 줄바꿈까지 쓴 그대로 보여 주므로 떼지 않는다
+  Store applyFormTo(Store base) => base.copyWith(
+    name: state.name.trim(),
+    address: state.address.trim(),
+    addressDetail: state.addressDetail.trim(),
+    addressGuide: state.addressGuide.trim(),
+    spaceOptions: [
+      for (final space in state.spaceOptions)
+        space.copyWith(name: space.name.trim()),
+    ],
+    bankName: _trimmedOrNull(state.bankName),
+    bankAccountNumber: _trimmedOrNull(state.bankAccountNumber),
+    bankAccountHolder: _trimmedOrNull(state.bankAccountHolder),
+    paymentNotes: state.paymentNotes.isEmpty ? null : state.paymentNotes,
+    confirmationNotes: state.confirmationNotes.isEmpty
+        ? null
+        : state.confirmationNotes,
+  );
+
+  String? _trimmedOrNull(String value) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
   }
 
-  void removeDayGroup(int spaceIndex, int groupIndex) {
-    if (spaceIndex >= state.spaceOptions.length) return;
-    final currentSpaces = [...state.spaceOptions];
-    final targetSpace = currentSpaces[spaceIndex];
-    final currentGroups = [...targetSpace.priceSetting.dayGroups];
+  /// 입력한 값을 [save]로 저장한다. [label]은 오류 보고에 남길 액션 이름이고, [onSaved]는
+  /// 저장에 성공했을 때 상태를 바꾸기 전에 부른다
+  Future<bool> submitForm({
+    required String label,
+    required Future<Either<Exception, Object?>> Function(
+      ({Store store, StoreColor color, String memo}) data,
+    )
+    save,
+    required void Function() onSaved,
+  }) async {
+    if (state.status.isLoading) return false;
 
-    if (currentGroups.length > 1) {
-      currentGroups.removeAt(groupIndex);
-    } else {
-      currentGroups[groupIndex] = DayGroup.empty();
+    final data = getFormData();
+    if (data == null) return false;
+
+    // 저장하는 동안 알림을 눌러 화면을 떠나도 끝까지 처리한다
+    final link = ref.keepAlive();
+    final crashContext = ref.read(crashContextProvider)..actionStarted(label);
+    state = state.copyWith(status: const AsyncLoading());
+
+    try {
+      final result = await save(data);
+      final stackTrace = StackTrace.current;
+
+      return result.fold<bool>(
+        (exception) {
+          crashContext.actionFailed(label, exception);
+          state = state.copyWith(status: AsyncError(exception, stackTrace));
+          return false;
+        },
+        (_) {
+          onSaved();
+          crashContext.actionSucceeded(label);
+          state = state.copyWith(status: const AsyncData(null));
+          return true;
+        },
+      );
+    } catch (e, st) {
+      crashContext.actionFailed(label, e);
+      state = state.copyWith(status: AsyncError(e, st));
+      // Either에 담기지 않은 예외는 예상하지 못한 오류라 Crashlytics에 남긴다 (`ActionRunner`와 같다)
+      Zone.current.handleUncaughtError(e, st);
+      return false;
+    } finally {
+      link.close();
     }
-
-    currentSpaces[spaceIndex] = targetSpace.copyWith(
-      priceSetting: targetSpace.priceSetting.copyWith(dayGroups: currentGroups),
-    );
-    state = state.copyWith(spaceOptions: currentSpaces);
-  }
-
-  void toggleDayGroupDay(int spaceIndex, int groupIndex, Weekday day) {
-    if (spaceIndex >= state.spaceOptions.length) return;
-    final currentSpaces = [...state.spaceOptions];
-    final targetSpace = currentSpaces[spaceIndex];
-    final currentGroups = [...targetSpace.priceSetting.dayGroups];
-    if (groupIndex >= currentGroups.length) return;
-
-    final targetGroup = currentGroups[groupIndex];
-    final currentDays = [...targetGroup.days];
-    if (currentDays.contains(day)) {
-      currentDays.remove(day);
-    } else {
-      currentDays.add(day);
-    }
-
-    currentGroups[groupIndex] = targetGroup.copyWith(days: currentDays);
-    currentSpaces[spaceIndex] = targetSpace.copyWith(
-      priceSetting: targetSpace.priceSetting.copyWith(dayGroups: currentGroups),
-    );
-    state = state.copyWith(spaceOptions: currentSpaces);
-  }
-
-  void setDayGroup(int spaceIndex, int groupIndex, DayGroup dayGroup) {
-    if (spaceIndex >= state.spaceOptions.length) return;
-    final currentSpaces = [...state.spaceOptions];
-    final targetSpace = currentSpaces[spaceIndex];
-    final currentGroups = [...targetSpace.priceSetting.dayGroups];
-    if (groupIndex < 0 || groupIndex >= currentGroups.length) return;
-
-    currentGroups[groupIndex] = dayGroup;
-    currentSpaces[spaceIndex] = targetSpace.copyWith(
-      priceSetting: targetSpace.priceSetting.copyWith(dayGroups: currentGroups),
-    );
-    state = state.copyWith(spaceOptions: currentSpaces);
-  }
-
-  void addTimeSlot(int spaceIndex, int groupIndex) {
-    if (spaceIndex >= state.spaceOptions.length) return;
-    final currentSpaces = [...state.spaceOptions];
-    final targetSpace = currentSpaces[spaceIndex];
-    final currentGroups = [...targetSpace.priceSetting.dayGroups];
-    if (groupIndex >= currentGroups.length) return;
-
-    final targetGroup = currentGroups[groupIndex];
-    final newSlots = [...targetGroup.timeSlots, TimeSlot.empty()];
-
-    currentGroups[groupIndex] = targetGroup.copyWith(timeSlots: newSlots);
-    currentSpaces[spaceIndex] = targetSpace.copyWith(
-      priceSetting: targetSpace.priceSetting.copyWith(dayGroups: currentGroups),
-    );
-    state = state.copyWith(spaceOptions: currentSpaces);
-  }
-
-  void copyTimeSlot(int spaceIndex, int groupIndex, int slotIndex) {
-    if (spaceIndex >= state.spaceOptions.length) return;
-    final currentSpaces = [...state.spaceOptions];
-    final targetSpace = currentSpaces[spaceIndex];
-    final currentGroups = [...targetSpace.priceSetting.dayGroups];
-    if (groupIndex >= currentGroups.length) return;
-
-    final targetGroup = currentGroups[groupIndex];
-    final currentSlots = [...targetGroup.timeSlots];
-    if (slotIndex >= currentSlots.length) return;
-
-    currentSlots.insert(slotIndex + 1, currentSlots[slotIndex].copyWith());
-
-    currentGroups[groupIndex] = targetGroup.copyWith(timeSlots: currentSlots);
-    currentSpaces[spaceIndex] = targetSpace.copyWith(
-      priceSetting: targetSpace.priceSetting.copyWith(dayGroups: currentGroups),
-    );
-    state = state.copyWith(spaceOptions: currentSpaces);
-  }
-
-  void removeTimeSlot(int spaceIndex, int groupIndex, int slotIndex) {
-    if (spaceIndex >= state.spaceOptions.length) return;
-    final currentSpaces = [...state.spaceOptions];
-    final targetSpace = currentSpaces[spaceIndex];
-    final currentGroups = [...targetSpace.priceSetting.dayGroups];
-    if (groupIndex >= currentGroups.length) return;
-
-    final targetGroup = currentGroups[groupIndex];
-    final currentSlots = [...targetGroup.timeSlots];
-
-    if (currentSlots.length <= 1) {
-      currentSlots[slotIndex] = TimeSlot.empty();
-    } else {
-      currentSlots.removeAt(slotIndex);
-    }
-
-    currentGroups[groupIndex] = targetGroup.copyWith(timeSlots: currentSlots);
-    currentSpaces[spaceIndex] = targetSpace.copyWith(
-      priceSetting: targetSpace.priceSetting.copyWith(dayGroups: currentGroups),
-    );
-    state = state.copyWith(spaceOptions: currentSpaces);
   }
 }

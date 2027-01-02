@@ -1,6 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+/// 온보딩 화면들을 묶는 경로. 화면이 없어 [SCRoute]에 넣지 않는다
+const String onboardingPath = '/onboarding';
+
 enum SCRoute {
   // ---------------------------------------------------------------------------
   // 최상위 라우트
@@ -36,7 +39,6 @@ enum SCRoute {
   // ---------------------------------------------------------------------------
   nickname,
   role,
-  adminStoreRegistration,
   storeCreation,
   storeColor,
   storeAddress,
@@ -94,8 +96,6 @@ enum SCRoute {
         return 'nickname';
       case SCRoute.role:
         return 'role';
-      case SCRoute.adminStoreRegistration:
-        return 'admin-store-registration';
       case SCRoute.storeCreation:
         return 'store-creation';
       case SCRoute.storeColor:
@@ -130,30 +130,22 @@ enum SCRoute {
   String get fullPath {
     switch (this) {
       case SCRoute.splash:
-        return '/splash';
       case SCRoute.signIn:
-        return '/sign-in';
-
       case SCRoute.home:
-        return '/home';
       case SCRoute.stats:
-        return '/stats';
       case SCRoute.myPage:
-        return '/my-page';
       case SCRoute.storeEdit:
-        return '/store-edit';
+        return path;
 
       case SCRoute.onboardingConsent:
-        return '/onboarding/consent';
       case SCRoute.onboardingNickname:
-        return '/onboarding/nickname';
+        return '$onboardingPath/$path';
 
       case SCRoute.account:
-        return '/my-page/account';
-      case SCRoute.accountDeletion:
-        return '/my-page/account/account-deletion';
       case SCRoute.privacySettings:
-        return '/my-page/privacy-settings';
+        return '${SCRoute.myPage.path}/$path';
+      case SCRoute.accountDeletion:
+        return '${SCRoute.account.fullPath}/$path';
 
       default:
         throw UnsupportedError(

@@ -80,12 +80,19 @@ void main() {
 
   test('스크린샷 전송 동의는 사용 데이터 수집을 바꾸지 않는다', () async {
     stubSave(right(null));
-    final analytics = FakeAnalyticsRepository();
+    stubAddInstance(right(null));
+    final analytics = FakeAnalyticsRepository(isCollecting: true);
+    final instanceId = analytics.instanceId;
 
-    await useCaseWith(analytics)
-        .saveConsents(uid: uid, agreements: {ConsentType.screenshot: true});
+    expectRight(
+      await useCaseWith(analytics)
+          .saveConsents(uid: uid, agreements: {ConsentType.screenshot: true}),
+    );
 
-    expect(analytics.isCollecting, isFalse);
+    expect(analytics.isCollecting, isTrue);
+    // 수집을 끄면 앱 설치 ID가 바뀌고, 켜면 계정에 남긴다
+    expect(analytics.instanceId, instanceId);
+    expect(savedInstanceIds, isEmpty);
   });
 
   test('이용약관과 사용 데이터 수집 동의를 함께 저장해도 수집을 바로 켠다', () async {

@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:studio_chance/common/enums/user_role.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/role_selection/controllers/role_selection_controller.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_back_button.dart';
@@ -28,7 +30,7 @@ class RoleSelectionScreen extends ConsumerWidget {
           if (!context.mounted) return;
 
           if (selectedRole == UserRole.admin) {
-            SCRoute.adminStoreRegistration.pushChild(context);
+            SCRoute.storeCreation.pushChild(context);
           } else {
             SCRoute.inviteCodeForm.pushChild(context);
           }
@@ -36,14 +38,23 @@ class RoleSelectionScreen extends ConsumerWidget {
       );
     }
 
-    Future<void> onSkipPressed() async => showCustomAlertDialog(
-      context: context,
-      title: '홈으로 이동할까요?',
-      content: '점포는 마이페이지에서 설정할 수 있어요.',
-      onConfirmBeforePop: () async {
-        notifier.skipOnboarding();
-      },
-    );
+    /// - 마이페이지 플로우: 라우터 redirect가 보내지 않으므로 직접 홈으로 이동한다
+    /// - 온보딩 플로우: currentUser 무효화로 라우터 redirect가 홈으로 보낸다
+    Future<void> onSkipPressed() async {
+      final isFromMyPage = context.isInMyPageFlow;
+
+      showCustomAlertDialog(
+        context: context,
+        title: '홈으로 이동할까요?',
+        content: '점포는 마이페이지에서 설정할 수 있어요.',
+        onConfirmBeforePop: isFromMyPage ? null : notifier.skipOnboarding,
+        onConfirmAfterPop: () {
+          if (isFromMyPage && context.mounted) {
+            context.go(SCRoute.home.fullPath);
+          }
+        },
+      );
+    }
 
     return Scaffold(
       resizeToAvoidBottomInset: false,

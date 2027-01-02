@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -94,16 +96,25 @@ void main() {
             .thenAnswer((_) async => right(null));
       });
 
-      test('status가 AsyncData(null)이 된다', () async {
+      // 처음 상태도 AsyncData(null)이라 조회하는 동안의 상태까지 함께 본다
+      test('status가 로딩을 거쳐 AsyncData(null)이 된다', () async {
+        final statuses = <AsyncValue<InviteStorePreview?>>[];
+        container.listen(
+          inviteCodeVerificationControllerProvider.select((s) => s.status),
+          (_, status) => statuses.add(status),
+        );
         final notifier = container.read(
           inviteCodeVerificationControllerProvider.notifier,
         );
         notifier.onCodeChanged('ABC123');
         await notifier.verifyInviteCode();
 
-        final state = container.read(inviteCodeVerificationControllerProvider);
-        expect(state.status, isA<AsyncData<InviteStorePreview?>>());
-        expect(state.status.value, isNull);
+        expect(statuses, [
+          isA<AsyncLoading<InviteStorePreview?>>(),
+          isA<AsyncData<InviteStorePreview?>>(),
+        ]);
+        expect(statuses.last.value, isNull);
+        verify(() => mockStoreUseCase.getStoreByInviteCode('ABC123')).called(1);
       });
     });
 
@@ -125,6 +136,25 @@ void main() {
         final state = container.read(inviteCodeVerificationControllerProvider);
         expect(state.status.error, isA<StoreNetworkException>());
       });
+    });
+
+    test('조회가 끝나기 전에 화면이 닫혀도 오류 없이 끝난다', () async {
+      final request = Completer<Either<Exception, InviteStorePreview?>>();
+      when(() => mockStoreUseCase.getStoreByInviteCode(any()))
+          .thenAnswer((_) => request.future);
+      final screen = container.listen(
+        inviteCodeVerificationControllerProvider,
+        (_, _) {},
+      );
+
+      final result = container
+          .read(inviteCodeVerificationControllerProvider.notifier)
+          .verifyInviteCode();
+      screen.close();
+      await container.pump();
+      request.complete(right(testPreview));
+
+      await expectLater(result, completes);
     });
   });
 
@@ -223,14 +253,29 @@ void main() {
       ).called(1);
     });
 
-    test('성공 시 submitStatus가 AsyncData가 된다', () async {
+    // 처음 상태도 AsyncData라 제출하는 동안의 상태까지 함께 본다
+    test('성공 시 submitStatus가 로딩을 거쳐 AsyncData가 된다', () async {
       final notifier = await arrangeVerified();
       arrangeJoinResult(right(null));
+      final statuses = <AsyncValue<void>>[];
+      container.listen(
+        inviteCodeVerificationControllerProvider.select((s) => s.submitStatus),
+        (_, status) => statuses.add(status),
+      );
 
       await notifier.submitJoinRequest();
 
-      final state = container.read(inviteCodeVerificationControllerProvider);
-      expect(state.submitStatus, isA<AsyncData<void>>());
+      expect(statuses, [isA<AsyncLoading<void>>(), isA<AsyncData<void>>()]);
+      verify(
+        () => mockStoreUseCase.joinStore(
+          storeId: any(named: 'storeId'),
+          storeName: any(named: 'storeName'),
+          alias: any(named: 'alias'),
+          role: any(named: 'role'),
+          color: any(named: 'color'),
+          memo: any(named: 'memo'),
+        ),
+      ).called(1);
     });
 
     test('실패 시 submitStatus가 원본 예외를 담은 AsyncError가 된다', () async {
@@ -262,6 +307,32 @@ void main() {
         ),
       ).captured;
       expect(captured.single, isEmpty);
+    });
+
+    test('제출이 끝나기 전에 화면이 닫혀도 오류 없이 끝난다', () async {
+      final screen = container.listen(
+        inviteCodeVerificationControllerProvider,
+        (_, _) {},
+      );
+      final notifier = await arrangeVerified();
+      final request = Completer<Either<Exception, void>>();
+      when(
+        () => mockStoreUseCase.joinStore(
+          storeId: any(named: 'storeId'),
+          storeName: any(named: 'storeName'),
+          alias: any(named: 'alias'),
+          role: any(named: 'role'),
+          color: any(named: 'color'),
+          memo: any(named: 'memo'),
+        ),
+      ).thenAnswer((_) => request.future);
+
+      final result = notifier.submitJoinRequest();
+      screen.close();
+      await container.pump();
+      request.complete(right(null));
+
+      await expectLater(result, completes);
     });
 
     test('제출 중에는 중복 호출해도 UseCase가 한 번만 호출된다', () async {

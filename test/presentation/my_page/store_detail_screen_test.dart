@@ -10,10 +10,12 @@ import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/common/exceptions/user_exceptions.dart';
+import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/domain/entities/user.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/text_action_button.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
+import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
 
 import '../../helpers/fake_entities.dart';
 import 'my_page_test_harness.dart';
@@ -43,11 +45,12 @@ void main() {
     ],
   );
 
-  /// 이관리(관리자) + 나(스태프)
+  /// 이관리(관리자) + 나(스태프) + 김스태프
   final staffStore = fakeStore.copyWith(
     memberInfos: [
       StoreMemberInfo(user: _admin, role: UserRole.admin),
       StoreMemberInfo(user: fakeUser, role: UserRole.staff),
+      StoreMemberInfo(user: _staff, role: UserRole.staff),
     ],
   );
 
@@ -55,18 +58,32 @@ void main() {
     WidgetTester tester, {
     required UserRole myRole,
     DateTime? deletedAt,
+    Store? store,
   }) async {
     final harness = MyPageHarness(
       user: _userWithRole(myRole, deletedAt: deletedAt),
       initialLocation: _location,
     );
     when(() => harness.storeUseCase.getStore(any())).thenAnswer(
-      (_) async => right(myRole == UserRole.admin ? adminStore : staffStore),
+      (_) async =>
+          right(store ?? (myRole == UserRole.admin ? adminStore : staffStore)),
     );
 
     await tester.pumpWidget(harness.build());
     await tester.pumpAndSettle();
     return harness;
+  }
+
+  /// 멤버 행을 탭해도 멤버 화면이 열리지 않는다.
+  ///
+  /// 멤버 화면은 관리할 수 없는 멤버면 '추방' 대신 볼 수 없다고 알리므로 '추방'만 보면 열렸는지 알 수 없다
+  Future<void> expectMemberRowInactive(WidgetTester tester, String name) async {
+    await tester.tap(find.text(name));
+    await tester.pumpAndSettle();
+
+    expect(find.text('이 멤버를 볼 수 없습니다'), findsNothing);
+    expect(find.text('추방'), findsNothing);
+    expect(find.text('내 설정'), findsOneWidget);
   }
 
   // 이전 값을 버리면 추방된 것처럼 보인다
@@ -125,10 +142,7 @@ void main() {
       expect(find.text('점포 정보 수정'), findsNothing);
       expect(find.text('점포 삭제'), findsNothing);
 
-      await tester.tap(find.text('이관리'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('추방'), findsNothing);
+      await expectMemberRowInactive(tester, '김스태프');
     });
   });
 
@@ -251,12 +265,11 @@ void main() {
     });
 
     testWidgets('내 행은 탭할 수 없다', (tester) async {
-      await pumpDetail(tester, myRole: UserRole.admin);
+      // 점포 정보와 내 정보는 따로 읽어, 위임 직후에는 점포 정보에서만 먼저 스태프가 될 수 있다.
+      // 내 역할이 관리자이면 관리자 행이라서 막힌 것과 구분되지 않는다
+      await pumpDetail(tester, myRole: UserRole.admin, store: staffStore);
 
-      await tester.tap(find.text('닉네임 (나)'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('추방'), findsNothing);
+      await expectMemberRowInactive(tester, '닉네임 (나)');
     });
 
     testWidgets('이미 점포를 나간 멤버의 화면은 볼 수 없다고 알린다', (tester) async {
@@ -411,10 +424,7 @@ void main() {
         deletedAt: DateTime.now(),
       );
 
-      await tester.tap(find.text('김스태프'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('추방'), findsNothing);
+      await expectMemberRowInactive(tester, '김스태프');
     });
 
     testWidgets('스태프는 점포 나가기를 계속 할 수 있다', (tester) async {
@@ -650,5 +660,99 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('수정 화면: 최신 주소'), findsOneWidget);
+  });
+
+  group('점포를 불러오지 못하면', () {
+    const failure = '멤버를 불러오지 못했습니다';
+
+    /// [location]을 열고, 점포를 읽을 때마다 [read]의 결과를 돌려준다
+    Future<MyPageHarness> pumpReading(
+      WidgetTester tester,
+      Either<Exception, Store?> Function() read, {
+      String location = _location,
+    }) async {
+      final harness = MyPageHarness(
+        user: _userWithRole(UserRole.admin),
+        initialLocation: location,
+      );
+      when(() => harness.storeUseCase.getStore(any()))
+          .thenAnswer((_) async => read());
+      await tester.pumpWidget(harness.build());
+      // 자동 재시도(200ms 뒤)를 시작하기 전이다
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      return harness;
+    }
+
+    Either<Exception, Store?> offline() =>
+        left(StoreNetworkException(message: '오프라인'));
+
+    testWidgets('자동 재시도를 기다리지 않고 알리고, 승인 대기가 없는 것처럼 보이지 않는다', (tester) async {
+      var read = offline;
+      await pumpReading(tester, () => read());
+
+      expect(find.text(failure), findsOneWidget);
+      expect(find.text('0명'), findsNothing);
+
+      read = () => right(adminStore);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text(failure), findsNothing);
+      expect(find.text('김스태프'), findsOneWidget);
+      expect(find.text('0명'), findsOneWidget);
+    });
+
+    for (final (name, location) in [
+      ('점포 상세', _location),
+      ('관리자 위임', '$_location/delegate'),
+      ('멤버 화면', '$_location/member/staff-1'),
+    ]) {
+      testWidgets('$name에서 다시 시도할 수 있다', (tester) async {
+        Either<Exception, Store?> Function() read = () =>
+            left(StoreUnknownException(message: '서버 오류'));
+        await pumpReading(tester, () => read(), location: location);
+        await tester.pumpAndSettle();
+
+        // 또 실패하면 다시 알린다
+        await tester.tap(find.text('다시 시도'));
+        await tester.pumpAndSettle();
+        expect(find.text(failure), findsOneWidget);
+
+        read = () => right(adminStore);
+        await tester.tap(find.text('다시 시도'));
+        await tester.pumpAndSettle();
+        expect(find.text(failure), findsNothing);
+        expect(find.text('김스태프'), findsOneWidget);
+      });
+    }
+
+    testWidgets('이전에 읽은 점포가 있으면 그대로 보여준다', (tester) async {
+      var read = () => right<Exception, Store?>(adminStore);
+      await pumpReading(tester, () => read());
+      await tester.pumpAndSettle();
+
+      read = offline;
+      ProviderScope.containerOf(tester.element(find.text('점포 삭제')))
+          .invalidate(storeDetailProvider(fakeStore.id));
+      // 자동 재시도가 모두 끝난 뒤까지 본다
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('김스태프'), findsOneWidget);
+        expect(find.text('관리자 위임'), findsOneWidget);
+      }
+    });
+
+    testWidgets('읽을 권한이 없어졌으면 다시 시도하지 않는다', (tester) async {
+      final harness = await pumpReading(
+        tester,
+        () => left(StorePermissionDeniedException(message: '거부')),
+      );
+      await tester.pump(const Duration(seconds: 10));
+
+      expect(find.text(failure), findsOneWidget);
+      expect(find.text('다시 시도'), findsNothing);
+      verify(() => harness.storeUseCase.getStore(any())).called(1);
+    });
   });
 }

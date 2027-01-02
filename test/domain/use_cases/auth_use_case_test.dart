@@ -50,9 +50,112 @@ void main() {
 
       final result = await useCase.fetchOrCreateUser(fakeAuthInfo);
 
-      expectRight(result);
       expect(expectRight(result), fakeUser);
       verify(() => mockUserRepo.fetchOrCreateUser(fakeAuthInfo)).called(1);
+      // 모든 로그인과 신규 가입이 느려지지 않도록 삭제된 계정일 때만 확인한다
+      verifyNever(() => mockAuthRepo.isSessionValid());
+    });
+
+    group('삭제된 계정이면', () {
+      late MockNotificationRepository mockNotificationRepo;
+      final deleted = UserAccountDeletedException();
+
+      setUp(() {
+        mockNotificationRepo = MockNotificationRepository();
+        useCase = AuthUseCaseImpl(
+          authRepository: mockAuthRepo,
+          userRepository: mockUserRepo,
+          notificationRepository: mockNotificationRepo,
+          storeUseCase: mockStoreUseCase,
+        );
+        when(() => mockUserRepo.fetchOrCreateUser(any()))
+            .thenAnswer((_) async => left(deleted));
+        when(
+          () => mockUserRepo.fetchOrCreateUser(any(), startOverIfDeleted: true),
+        ).thenAnswer((_) async => right(fakeUser));
+        when(() => mockNotificationRepo.unregister()).thenAnswer((_) async {});
+        when(() => mockAuthRepo.signOut()).thenAnswer((_) async {});
+        when(() => mockAuthRepo.authStateChanges())
+            .thenAnswer((_) => Stream.fromIterable([fakeAuthInfo, null]));
+      });
+
+      void verifyNotCreated() => verifyNever(
+        () => mockUserRepo.fetchOrCreateUser(any(), startOverIfDeleted: true),
+      );
+
+      // 다른 기기에서 계정을 삭제한 뒤에도 남은 세션
+      test('로그인이 더는 유효하지 않으면 사용자를 만들지 않고 로그아웃한다', () async {
+        when(() => mockAuthRepo.isSessionValid())
+            .thenAnswer((_) async => right(false));
+
+        final result = await useCase.fetchOrCreateUser(fakeAuthInfo);
+
+        expect(expectLeft(result), same(deleted));
+        verify(() => mockAuthRepo.signOut()).called(1);
+        verifyNotCreated();
+      });
+
+      // 계정 삭제가 로그인 정보를 지우기 전에 멈췄다
+      test('로그인이 아직 유효하면 새 사용자로 시작한다', () async {
+        when(() => mockAuthRepo.isSessionValid())
+            .thenAnswer((_) async => right(true));
+
+        final result = await useCase.fetchOrCreateUser(fakeAuthInfo);
+
+        expect(expectRight(result), fakeUser);
+        verifyNever(() => mockAuthRepo.signOut());
+      });
+
+      test('네트워크 오류로 확인하지 못하면 만들지도 로그아웃하지도 않는다', () async {
+        final error = AuthNetworkException(message: '네트워크 오류');
+        when(() => mockAuthRepo.isSessionValid())
+            .thenAnswer((_) async => left(error));
+
+        final result = await useCase.fetchOrCreateUser(fakeAuthInfo);
+
+        expect(expectLeft(result), same(error));
+        verifyNever(() => mockAuthRepo.signOut());
+        verifyNotCreated();
+      });
+
+      test('로그인 화면에서 로그인했을 때도 새 사용자로 시작한다', () async {
+        when(() => mockAuthRepo.signInWithGoogle())
+            .thenAnswer((_) async => right(fakeAuthInfo));
+        when(() => mockAuthRepo.isSessionValid())
+            .thenAnswer((_) async => right(true));
+
+        expect(expectRight(await useCase.signInWithGoogle()), fakeUser);
+      });
+
+      group('이 기기에서 쓰고 있던 계정일 때', () {
+        setUp(() async {
+          when(() => mockUserRepo.fetchOrCreateUser(any()))
+              .thenAnswer((_) async => right(fakeUser));
+          expectRight(await useCase.fetchOrCreateUser(fakeAuthInfo));
+          when(() => mockUserRepo.fetchOrCreateUser(any()))
+              .thenAnswer((_) async => left(deleted));
+          when(() => mockAuthRepo.isSessionValid())
+              .thenAnswer((_) async => right(true));
+        });
+
+        // 사용자 문서를 정리한 뒤 로그인 정보를 지우기까지 잠깐 로그인이 유효하다. 이때 만들면
+        // 로그인 정보가 없는 문서에 이메일과 이름이 남는다
+        test('로그인이 아직 유효해도 삭제하는 중으로 보고 만들지 않는다', () async {
+          final result = await useCase.fetchOrCreateUser(fakeAuthInfo);
+
+          expect(expectLeft(result), same(deleted));
+          verifyNever(() => mockAuthRepo.signOut());
+          verifyNotCreated();
+        });
+
+        test('로그아웃하고 다시 로그인하면 새 사용자로 시작한다', () async {
+          await useCase.signOut();
+
+          final result = await useCase.fetchOrCreateUser(fakeAuthInfo);
+
+          expect(expectRight(result), fakeUser);
+        });
+      });
     });
   });
 
@@ -69,7 +172,6 @@ void main() {
 
       final result = await useCase.signInWithGoogle();
 
-      expectRight(result);
       expect(expectRight(result), fakeUser);
       verify(() => mockUserRepo.fetchOrCreateUser(fakeAuthInfo)).called(1);
     });
@@ -109,7 +211,6 @@ void main() {
 
       final result = await useCase.signInWithApple();
 
-      expectRight(result);
       expect(expectRight(result), fakeUser);
       verify(() => mockUserRepo.fetchOrCreateUser(fakeAuthInfo)).called(1);
     });
@@ -184,10 +285,24 @@ void main() {
       verifyNever(() => userDs.deleteFcmInstallation('old-fid'));
     });
 
-    test('등록한 적이 없으면 서버를 기다리지 않고 바로 로그아웃한다', () async {
-      // 앱 최초 실행의 인증 데이터 정리(D9)가 화면을 띄우기 전에 로그아웃을 부른다
+    test('이번 실행에서 등록한 적이 없으면 FID를 구해 그 기기 등록을 지운다', () async {
+      when(() => notificationDs.getInstallationId())
+          .thenAnswer((_) async => 'fid');
+
       await useCase.signOut();
 
+      verifyInOrder([
+        () => userDs.deleteFcmInstallation('fid'),
+        () => notificationDs.unregister(),
+        () => mockAuthRepo.signOut(),
+      ]);
+    });
+
+    test('첫 실행에 남은 로그인은 기기 등록을 해제하지 않고 바로 지운다', () async {
+      // 화면을 띄우기 전에 부르므로 서버를 기다리면 안 된다 (D9)
+      await useCase.clearLeftoverSession();
+
+      verifyNever(() => notificationDs.getInstallationId());
       verifyNever(() => userDs.deleteFcmInstallation(any()));
       verifyNever(() => notificationDs.unregister());
       verify(() => mockAuthRepo.signOut()).called(1);
@@ -590,6 +705,8 @@ void main() {
     setUp(() {
       when(() => mockAuthRepo.unlinkProvider(any()))
           .thenAnswer((_) async => right(null));
+      when(() => mockAuthRepo.reauthenticateAndRevokeApple())
+          .thenAnswer((_) async => right(null));
       when(() => mockUserRepo.getCurrentUser())
           .thenAnswer((_) async => right(fakeUser));
     });
@@ -605,6 +722,49 @@ void main() {
         () => mockAuthRepo.reauthenticate(provider: SocialProvider.apple),
         () => mockAuthRepo.unlinkProvider(SocialProvider.google),
       ]);
+      verifyNever(() => mockAuthRepo.reauthenticateAndRevokeApple());
+    });
+
+    test('Apple은 남는 계정으로 인증하고 Apple 토큰을 revoke한 뒤 해제한다', () async {
+      stubLinked([SocialProvider.google, SocialProvider.apple]);
+      stubReauthenticate(right(null));
+
+      expectRight(await useCase.unlinkProvider(SocialProvider.apple));
+
+      verifyInOrder([
+        () => mockAuthRepo.reauthenticate(provider: SocialProvider.google),
+        () => mockAuthRepo.reauthenticateAndRevokeApple(),
+        () => mockAuthRepo.unlinkProvider(SocialProvider.apple),
+      ]);
+    });
+
+    test('남는 계정으로 인증하지 못하면 Apple 토큰을 revoke하지 않는다', () async {
+      stubLinked([SocialProvider.google, SocialProvider.apple]);
+      stubReauthenticate(left(AuthCancelledException()));
+
+      final result = await useCase.unlinkProvider(SocialProvider.apple);
+
+      expect(expectLeft(result), isA<AuthCancelledException>());
+      verifyNever(() => mockAuthRepo.reauthenticateAndRevokeApple());
+      verifyNever(() => mockAuthRepo.unlinkProvider(any()));
+    });
+
+    test('Apple 인증을 취소하거나 revoke가 실패하면 해제하지 않는다', () async {
+      stubLinked([SocialProvider.google, SocialProvider.apple]);
+      stubReauthenticate(right(null));
+
+      for (final error in [
+        AuthCancelledException(),
+        AuthUnknownException(message: 'invalid_client'),
+      ]) {
+        when(() => mockAuthRepo.reauthenticateAndRevokeApple())
+            .thenAnswer((_) async => left(error));
+
+        final result = await useCase.unlinkProvider(SocialProvider.apple);
+
+        expect(expectLeft(result), same(error));
+      }
+      verifyNever(() => mockAuthRepo.unlinkProvider(any()));
     });
 
     test('남는 계정으로 인증하지 못하면 해제하지 않는다', () async {

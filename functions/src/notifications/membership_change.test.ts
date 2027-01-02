@@ -226,16 +226,25 @@ test('이미 삭제된 점포의 이후 수정은 삭제로 다시 알리지 않
 });
 
 test('점포 삭제 문구는 갈래마다 다르다', () => {
-  const titleOf = (deletion: 'scheduled' | 'applicationCanceled' | 'permanent') =>
+  const notificationOf = (deletion: 'scheduled' | 'applicationCanceled' | 'permanent') =>
     buildMembershipNotification(
       { type: STORE_DELETED_TYPE, recipientUids: ['staff1'], deletion },
       '스튜디오A',
       '',
-    ).title;
+    );
 
-  assert.equal(titleOf('scheduled'), '스튜디오A 점포가 7일 후 삭제됩니다');
-  assert.equal(titleOf('applicationCanceled'), '스튜디오A 점포가 삭제되었습니다');
-  assert.equal(titleOf('permanent'), '스튜디오A 점포가 삭제되었습니다');
+  assert.deepEqual(notificationOf('scheduled'), {
+    title: '스튜디오A 점포가 7일 후 삭제됩니다',
+    body: '그 전에 관리자가 복구할 수 있습니다. 그때까지 예약을 추가하거나 고칠 수 없습니다.',
+  });
+  assert.deepEqual(notificationOf('applicationCanceled'), {
+    title: '스튜디오A 점포가 삭제되었습니다',
+    body: '가입 신청이 취소되었습니다.',
+  });
+  assert.deepEqual(notificationOf('permanent'), {
+    title: '스튜디오A 점포가 삭제되었습니다',
+    body: '관리자가 점포를 영구 삭제했습니다.',
+  });
 });
 
 test('사건별 문구에 점포명과 이름·역할이 들어간다', () => {

@@ -6,9 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_navigation_button.dart';
 
-/// `store_form_screen`의 `LengthLimitingTextInputFormatter(15)`가 허용하는
-/// 최대 길이 점포명. 실제로 도달 가능한 입력이다.
-const _maxLengthTitle = '스튜디오찬스수원영통구중부대로점';
+import '../../../helpers/max_text_scale_wrapper.dart';
 
 Widget _wrap(Widget child, double width) {
   return MaterialApp(
@@ -47,7 +45,7 @@ void main() {
       await tester.pumpWidget(
         _wrap(
           TitleNavigationButton(
-            title: _maxLengthTitle,
+            title: longStoreName,
             content: '관리자',
             contentLeading: Container(
               key: leadingKey,
@@ -87,7 +85,7 @@ void main() {
       final row = tester.getRect(find.byType(TitleNavigationButton));
       // 왼쪽부터 놓이는 순서
       final ordered = [
-        tester.getRect(find.text(_maxLengthTitle)),
+        tester.getRect(find.text(longStoreName)),
         tester.getRect(find.byKey(leadingKey)),
         tester.getRect(find.text('관리자')),
         tester.getRect(find.byKey(badgeKey)),
@@ -118,7 +116,7 @@ void main() {
       await tester.pumpWidget(
         _wrap(
           TitleNavigationButton(
-            title: '$_maxLengthTitle 파티룸 2호점',
+            title: '$longStoreName 파티룸 2호점',
             titleLeading: Container(
               key: dotKey,
               width: 8,
@@ -134,7 +132,7 @@ void main() {
       );
 
       final title = tester.renderObject<RenderParagraph>(
-        find.text('$_maxLengthTitle 파티룸 2호점'),
+        find.text('$longStoreName 파티룸 2호점'),
       );
       final content = tester.renderObject<RenderParagraph>(find.text('관리자'));
 
@@ -144,11 +142,11 @@ void main() {
       expect(
         tester.getRect(find.byKey(dotKey)).right,
         lessThanOrEqualTo(
-          tester.getRect(find.text('$_maxLengthTitle 파티룸 2호점')).left,
+          tester.getRect(find.text('$longStoreName 파티룸 2호점')).left,
         ),
       );
       expect(
-        tester.getRect(find.text('$_maxLengthTitle 파티룸 2호점')).right,
+        tester.getRect(find.text('$longStoreName 파티룸 2호점')).right,
         lessThanOrEqualTo(tester.getRect(find.text('관리자')).left),
       );
     });

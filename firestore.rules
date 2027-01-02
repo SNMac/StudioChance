@@ -18,7 +18,8 @@ service cloud.firestore {
     //   → 이메일 같은 값이 앱 버그로 이 문서에 다시 들어오는 것을 막는다
     // 삭제: 금지. 계정을 삭제해도 닉네임을 남기고, 정리는 purgeDeletedUsers(Admin SDK)가 한다 (ADR-0005)
     //
-    // 아래 글자 수 제한은 거대한 문서를 막는 용도라 앱의 입력 제한보다 넉넉하다
+    // 닉네임은 다른 멤버의 화면과 알림 문구에 그대로 나오므로 앱과 같은 형식만 받는다.
+    // 나머지 글자 수 제한은 거대한 문서를 막는 용도라 앱의 입력 제한보다 넉넉하다
     match /users/{uid} {
       function isSelf() {
         return request.auth != null && request.auth.uid == uid;
@@ -31,12 +32,25 @@ service cloud.firestore {
       function isValidProfile(data) {
         return data.keys().hasOnly(['nickname', 'deletedAt'])
             && 'nickname' in data
-            && (data.nickname == null || isText(data.nickname, 200))
             && (!('deletedAt' in data) || data.deletedAt is timestamp);
       }
 
+      // 닉네임을 정하기 전에는 null이다. 형식은 앱의 NicknameFormState.isValid,
+      // maxNicknameCharCount와 같아야 한다 (계약 테스트가 검사한다)
+      function isValidNickname(nickname) {
+        return nickname == null
+            || (nickname is string && nickname.matches('^[a-zA-Z0-9가-힣]{1,10}$'));
+      }
+
       allow get: if request.auth != null;
-      allow create, update: if isSelf() && isValidProfile(request.resource.data);
+      allow create: if isSelf()
+          && isValidProfile(request.resource.data)
+          && isValidNickname(request.resource.data.nickname);
+      // 닉네임을 그대로 두는 수정은 형식을 보지 않는다. 형식이 바뀌어도 계정 삭제가 막히지 않는다
+      allow update: if isSelf()
+          && isValidProfile(request.resource.data)
+          && (request.resource.data.nickname == resource.data.get('nickname', null)
+              || isValidNickname(request.resource.data.nickname));
 
       // 경로: users/{uid}/private/account
       // 이메일·소셜 계정 이름·로그인 수단·가입 수단·전송과 수집 동의(ADR-0010). 본인만 읽고 쓴다
@@ -151,6 +165,8 @@ service cloud.firestore {
     //      이전 계정의 알림이 지금 쓰는 사람에게 가지 않기 때문이다
     //   → 그래서 남의 FID를 아는 사람은 그 기기로 가는 알림을 끊을 수 있다. FID는 본인만 읽을 수
     //      있고, 끊더라도 알림 내용이 그 사람에게 가지는 않는다. 앱을 다시 켜면 소유자가 돌아온다
+    //   → 문서 ID는 FID 형식(22자 base64url)만 받는다. 아무 ID로나 문서를 만들지 못하게 한다.
+    //      SDK가 만드는 FID는 c~f로 시작하지만, 서버가 다른 FID를 줄 수도 있어 첫 글자는 보지 않는다
     // Cloud Functions는 Admin SDK라 이 규칙을 우회한다.
     match /fcmInstallations/{fid} {
       function isOwner() {
@@ -164,7 +180,9 @@ service cloud.firestore {
       }
 
       allow read, delete: if isOwner();
-      allow create, update: if request.auth != null && isValidInstallation();
+      allow create, update: if request.auth != null
+          && fid.matches('^[A-Za-z0-9_-]{22}$')
+          && isValidInstallation();
     }
 
     // ─── stores 컬렉션 ───────────────────────────────────────────────────
@@ -180,6 +198,9 @@ service cloud.firestore {
     //      (역할 불문 — STAFF로 끼워넣는 것도 거부된다)
     //      (UseCase(createStore)도 이미 생성자를 ADMIN으로 강제하므로 앱 동작에는
     //      영향이 없다)
+    //   → 표식(storeIds/{storeId})이 없는 ID로만, 표식과 함께 만들 수 있다 (ADR-0013).
+    //      지워진 점포의 예약은 cascadeStoreDelete가 지울 때까지 남아 있어, 그 전에 같은 ID로
+    //      다시 만들 수 있으면 만든 사람이 멤버로 판정돼 남은 예약을 읽는다
     // 수정/삭제: ADMIN 역할 보유자만 허용
     //   → 수정 후에도 ADMIN이 정확히 1명이어야 한다 (ADR-0004)
     //   → 멤버로 추가할 수 있는 사람은 가입을 신청한 승인 대기자뿐이다
@@ -212,6 +233,13 @@ service cloud.firestore {
             && request.resource.data.get('waitingMemberById', {}).size() == 0;
       }
 
+      // 쓰기 전에는 표식이 없고 쓰기 뒤에는 있어야 한다. Rules는 예약이 남아 있는지 볼 수 없어
+      // 표식으로 대신한다
+      function claimsUnusedStoreId() {
+        return !exists(/databases/$(database)/documents/storeIds/$(storeId))
+            && existsAfter(/databases/$(database)/documents/storeIds/$(storeId));
+      }
+
       // 멤버는 본인이 가입 신청을 해야만 들어온다. 관리자는 쓰기 전에 승인 대기 중이던 사람만
       // 멤버로 추가할 수 있고, 승인 대기 명단에는 아무도 넣을 수 없다
       function addsOnlyApplicants() {
@@ -239,7 +267,8 @@ service cloud.firestore {
       // 점포의 ADMIN 수. Rules는 맵 값을 순회할 수 없으므로 {'role': 'ADMIN'}을 모두
       // 지운 목록과의 크기 차이로 센다 (ADR-0004).
       // 멤버 값이 정확히 {role} 하나라는 전제에 기댄다 — StoreMemberInfoModel에 필드가
-      // 늘면 관리자가 0명으로 세져 관리자의 모든 수정이 거부된다 (stores.test.ts가 고정)
+      // 늘면 hasOnlyRoleValues와 이 식 모두에서 관리자의 모든 수정이 거부되므로 함께 고친다
+      // (거부되는 것은 stores.test.ts가 고정)
       function adminCountOf(members) {
         return members.values().size()
             - members.values().removeAll([{'role': 'ADMIN'}]).size();
@@ -252,6 +281,22 @@ service cloud.firestore {
 
       function affectedKeys() {
         return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      // updatedAt을 쓴다면 서버 시각이어야 한다. 멤버가 아닌 사람도 쓸 수 있는 필드라, 앱이 읽지
+      // 못하는 값이 들어가면 그 점포의 모든 멤버가 점포를 열 수 없다
+      function updatedAtIsServerTime() {
+        return !('updatedAt' in affectedKeys())
+            || request.resource.data.updatedAt == request.time;
+      }
+
+      // 지금 유효한 초대 코드가 있는 점포. 15분과 경계는 functions/src/invite/invite_code.ts의
+      // isInviteExpired와 같아야 한다 (계약 테스트가 15분을 검사한다)
+      function hasValidInviteCode() {
+        let inviteInfo = resource.data.get('inviteInfo', null);
+        return inviteInfo != null
+            && inviteInfo.createdAt is timestamp
+            && request.time <= inviteInfo.createdAt + duration.value(15, 'm');
       }
 
       // 삭제 예정 점포 (ADR-0007). 읽기 전용이며 점포 복구·영구 삭제·점포 나가기만 남는다
@@ -288,7 +333,7 @@ service cloud.firestore {
       }
 
       allow read:   if isMember();
-      allow create: if isCreatorAdmin() && inviteInfoCleared();
+      allow create: if isCreatorAdmin() && inviteInfoCleared() && claimsUnusedStoreId();
       // 승인·역할 변경·추방·관리자 위임·점포 정보 수정이 모두 이 규칙을 거친다.
       // ADMIN으로 승인·승격, 관리자 강등·본인 추방은 관리자 수가 1이 아니게 되어 거부된다.
       // 삭제 예정 점포에서는 막고, 삭제 표시 필드는 아래 두 규칙으로만 바꾼다
@@ -318,23 +363,31 @@ service cloud.firestore {
       // - 신청 항목이 남는다면(추가) 스태프나 뷰어 역할 하나뿐이어야 하고, 이미 멤버인 사람은
       //   신청할 수 없음. 앱이 읽지 못하는 역할이 들어가면 그 점포의 모든 멤버가 점포를 열 수 없다.
       //   삭제 예정 점포에는 신청할 수 없다. 항목이 사라지는 신청 취소는 그대로 허용한다
+      // - 신청하려면 점포에 유효한 초대 코드가 있어야 함. 코드 없이도 받으면 추방된 사람처럼
+      //   점포 ID만 아는 사람이 신청을 되풀이해 관리자에게 알림을 계속 보낼 수 있다
+      // - 쓰기 전이나 후에 본인이 승인 대기 명단에 있어야 함. 아니면 신청하지 않은 사람도
+      //   updatedAt만 되풀이해 바꿔 notifyOnStoreUpdate를 계속 실행시킬 수 있다
       allow update: if request.auth != null
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['waitingMemberById', 'updatedAt'])
+          && affectedKeys().hasOnly(['waitingMemberById', 'updatedAt'])
+          && updatedAtIsServerTime()
+          && (request.auth.uid in resource.data.waitingMemberById
+              || request.auth.uid in request.resource.data.waitingMemberById)
           && resource.data.waitingMemberById.diff(request.resource.data.waitingMemberById)
               .affectedKeys().hasOnly([request.auth.uid])
           && (!(request.auth.uid in request.resource.data.waitingMemberById)
               || (request.resource.data.waitingMemberById[request.auth.uid]
                       in [{'role': 'STAFF'}, {'role': 'VIEWER'}]
                   && !(request.auth.uid in resource.data.memberById)
-                  && !scheduledForDeletion()));
+                  && !scheduledForDeletion()
+                  && hasValidInviteCode()));
 
       // 점포 나가기(leaveStore): 멤버가 memberById의 본인 항목을 지우는 것은 허용한다.
       // 키가 본인 uid로 정해져 있어 "관리자는 나갈 수 없다"를 여기서 직접 검증한다
       // (관리자는 위임하거나 점포를 삭제해야 한다)
-      allow update: if request.auth != null
-          && request.auth.uid in resource.data.memberById
+      allow update: if isMember()
           && resource.data.memberById[request.auth.uid].role != 'ADMIN'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberById', 'updatedAt'])
+          && affectedKeys().hasOnly(['memberById', 'updatedAt'])
+          && updatedAtIsServerTime()
           && resource.data.memberById.diff(request.resource.data.memberById)
               .affectedKeys().hasOnly([request.auth.uid])
           && !(request.auth.uid in request.resource.data.memberById);
@@ -382,6 +435,35 @@ service cloud.firestore {
             && request.resource.data.writerId == resource.data.writerId;
         allow delete: if canWrite();
       }
+    }
+
+    // ─── storeIds 컬렉션 (쓰이고 있는 점포 ID의 표식) ─────────────────────────
+    // 경로: storeIds/{storeId} = {} (빈 문서)
+    //
+    // 점포가 있거나, 점포는 지워졌지만 예약이 아직 정리되지 않은 ID라는 표식이다 (ADR-0013)
+    //
+    // 읽기: 금지. 앱이 읽을 일이 없고, 열면 어떤 점포 ID가 쓰이는지 알 수 있다
+    // 생성: 같은 쓰기에서 그 점포를 새로 만들 때만 허용
+    //   → 점포 없이 표식만 만들 수 있으면 다른 사람이 그 ID로 점포를 만들지 못하게 막을 수 있다
+    // 수정: 그 점포의 관리자가 빈 문서를 다시 쓰는 것만 허용. 바뀌는 것은 없다
+    //   → 앱은 저장 응답을 받지 못하면 같은 점포를 다시 저장하고(createStore), 이때 표식 쓰기는
+    //      수정으로 판정된다. 막으면 이미 저장된 점포의 저장이 계속 실패한다
+    // 삭제: 금지. cascadeStoreDelete(Admin SDK)가 예약을 모두 지운 뒤에 지운다
+    match /storeIds/{storeId} {
+      function isEmptyDocument() {
+        return request.resource.data.keys().size() == 0;
+      }
+
+      function isStoreAdmin() {
+        let members = get(/databases/$(database)/documents/stores/$(storeId)).data.memberById;
+        return request.auth.uid in members && members[request.auth.uid].role == 'ADMIN';
+      }
+
+      allow create: if request.auth != null
+          && isEmptyDocument()
+          && !exists(/databases/$(database)/documents/stores/$(storeId))
+          && existsAfter(/databases/$(database)/documents/stores/$(storeId));
+      allow update: if request.auth != null && isEmptyDocument() && isStoreAdmin();
     }
 
     // ─── holidays 컬렉션 (공휴일 달력) ──────────────────────────────────────

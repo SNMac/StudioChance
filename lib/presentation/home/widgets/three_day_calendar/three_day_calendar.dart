@@ -12,6 +12,7 @@ import 'package:studio_chance/presentation/commons/extensions/text_style_extensi
 import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
 import 'package:studio_chance/presentation/home/utils/calendar_day_kind.dart';
 import 'package:studio_chance/presentation/home/utils/calendar_events_utils.dart';
+import 'package:studio_chance/presentation/home/utils/calendar_page_utils.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/all_day_row.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/current_time_indicator.dart';
 import 'package:studio_chance/presentation/home/widgets/three_day_calendar/time_grid.dart';
@@ -20,6 +21,7 @@ import 'package:studio_chance/presentation/providers/holiday_calendar_controller
 import 'package:studio_chance/presentation/providers/home_calendar_controller.dart';
 import 'package:studio_chance/presentation/providers/home_reservations_provider.dart';
 import 'package:studio_chance/presentation/providers/home_store_filter_controller.dart';
+import 'package:studio_chance/presentation/providers/hour_height_preference_provider.dart';
 
 /// 3일 캘린더 최상위 위젯
 /// - 좌측 고정 시간 열 (시간 레이블 + 현재 시간 캡슐)
@@ -45,26 +47,19 @@ class ThreeDayCalendar extends ConsumerStatefulWidget {
 }
 
 class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
-  // 첫 페이지의 날짜는 calendarStart다
-  static final _pageCount = calendarEnd.difference(calendarStart).inDays;
+  static final _pageCount = calendarPageOf(calendarEnd);
 
-  // 오늘의 페이지 인덱스
-  static final _initialPage = _todayPageIndex();
-
-  static int _todayPageIndex() {
-    final now = DateTime.now();
-    return DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).difference(calendarStart).inDays;
-  }
+  // 오늘의 페이지 인덱스. 앱을 켠 채 자정을 넘길 수 있어 화면을 새로 만들 때마다 구한다
+  final int _initialPage = calendarPageOf(DateTime.now());
 
   late final PageController _pageController;
   late final ScrollController _timeColumnScrollController;
 
   /// 현재 수직 스크롤 오프셋 (모든 날짜 열과 시간 열이 공유)
   double _currentVerticalOffset = 0.0;
+
+  /// 처음 현재 시간으로 스크롤한 오프셋. [_currentVerticalOffset]과 다르면 그 뒤 스크롤한 것이다
+  double? _initialVerticalOffset;
 
   /// 재진입 방지 플래그 (_syncAllScrollControllers 무한 루프 방지)
   bool _isSyncing = false;
@@ -86,7 +81,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
   bool _isAllDayExpanded = true;
 
   /// 화면 왼쪽 첫 번째 열의 페이지 인덱스. 종일 행 높이 계산 기준.
-  int _visiblePage = _initialPage;
+  late int _visiblePage = _initialPage;
 
   @override
   void initState() {
@@ -96,7 +91,10 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
       viewportFraction: 1 / 3,
     );
     _timeColumnScrollController = ScrollController();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToCurrentTime());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollToCurrentTime();
+      _initialVerticalOffset = _currentVerticalOffset;
+    });
   }
 
   @override
@@ -244,31 +242,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
   }
 
   /// 현재 시간이 뷰포트 중앙에 오도록 스크롤
-  void _scrollToCurrentTime() {
-    final hourHeight = ref.read(homeCalendarControllerProvider).hourHeight;
-    final now = DateTime.now();
-    final currentOffset = hourHeight * (now.hour + now.minute / 60);
-
-    // 임의의 active controller로 viewportDimension 파악
-    double viewportHeight = 600; // fallback
-    for (final ctrl in _dayScrollControllers.values) {
-      if (ctrl.hasClients) {
-        viewportHeight = ctrl.position.viewportDimension;
-        break;
-      }
-    }
-    if (_timeColumnScrollController.hasClients) {
-      viewportHeight = _timeColumnScrollController.position.viewportDimension;
-    }
-
-    final maxExtent = (hourHeight * 24 - viewportHeight).clamp(
-      0.0,
-      double.infinity,
-    );
-    final target = (currentOffset - viewportHeight / 2).clamp(0.0, maxExtent);
-    _currentVerticalOffset = target;
-    _syncAllScrollControllers(target);
-  }
+  void _scrollToCurrentTime() => _scrollToTime(DateTime.now());
 
   /// 지정 시간이 뷰포트 중앙에 오도록 스크롤 (isContinuation 탭 후 호출)
   void _scrollToTime(DateTime time) {
@@ -295,19 +269,23 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
     _syncAllScrollControllers(target);
   }
 
-  DateTime _dateForPage(int page) {
-    return calendarStart.add(Duration(days: page));
+  /// [scrollToTimeTriggerProvider]에 남은 시간으로 스크롤하고 값을 비운다.
+  /// 비우지 않으면 같은 시간을 다시 요청할 때 값이 바뀌지 않아 스크롤하지 않는다
+  void _consumeScrollToTime() {
+    final time = ref.read(scrollToTimeTriggerProvider);
+    if (time == null) return;
+    _scrollToTime(time);
+    ref.read(scrollToTimeTriggerProvider.notifier).clear();
   }
 
   /// 화면에 보이는 3일 각각의 종일 이벤트 수.
   ///
   /// [allDayCountByDate]는 [buildEventsFromReservations]가 미리 만들어 둔 맵이다 —
-  /// build마다(핀치 줌 중에는 매 프레임) 전체 이벤트를 다시 스캔하지 않기 위함.
+  /// build마다 전체 이벤트를 다시 스캔하지 않기 위함.
   List<int> _visibleAllDayCounts(Map<DateTime, int> allDayCountByDate) {
     return [
       for (int i = 0; i < threeDayVisibleColumnCount; i++)
-        allDayCountByDate[DateUtils.dateOnly(_dateForPage(_visiblePage + i))] ??
-            0,
+        allDayCountByDate[calendarDateOf(_visiblePage + i)] ?? 0,
     ];
   }
 
@@ -352,9 +330,6 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
     // 탭에 다시 들어오면 다시 빌드해 오늘 날짜를 새로 구한다. 앱을 켠 채 자정을 넘길 수 있다
     TabScope.isActiveOf(context);
 
-    final hourHeight = ref.watch(
-      homeCalendarControllerProvider.select((s) => s.hourHeight),
-    );
     // 예약은 selectedStartDate 기준 과거 1달 + 현재 + 미래 2달 = 4개월 선로드
     // → 월간 캘린더 스크롤 시 예약 사라짐 방지 + 인접 달 즉시 표시
     final (prevMonth, currMonth, nextMonth, next2Month) = ref.watch(
@@ -411,12 +386,33 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
       }
     });
 
+    // isContinuation 탭 → 해당 시간으로 스크롤. 페이지를 넘기는 중이면 완료 후 실행한다.
+    // 여기서 듣고 있어야 그때까지 값이 남는다 (autoDispose)
+    ref.listen(scrollToTimeTriggerProvider, (_, next) {
+      if (next == null || _isPageAnimating) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _consumeScrollToTime();
+      });
+    });
+
+    // 처음 스크롤할 때는 저장된 확대 배율을 아직 읽지 못해 기본 높이로 계산한다. 읽은 뒤의
+    // 높이로 다시 맞춘다
+    ref.listen(sharedPreferencesProvider, (prev, next) {
+      if (!next.hasValue || (prev?.hasValue ?? false)) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _currentVerticalOffset != _initialVerticalOffset) {
+          return;
+        }
+        _scrollToCurrentTime();
+      });
+    });
+
     // 외부 날짜 변경 → PageView 동기화 (애니메이션 정책 분기)
     ref.listen(
       homeCalendarControllerProvider.select((s) => s.selectedStartDate),
       (prev, next) {
         if (prev == next) return;
-        final targetPage = next.difference(calendarStart).inDays;
+        final targetPage = calendarPageOf(next);
         if (!_pageController.hasClients ||
             _pageController.page?.round() == targetPage) {
           return;
@@ -438,18 +434,14 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
                   // 도착 페이지에서 날짜 동기화
                   ref
                       .read(homeCalendarControllerProvider.notifier)
-                      .selectDateFromSwipe(_dateForPage(targetPage));
+                      .selectDateFromSwipe(calendarDateOf(targetPage));
                   // 애니메이션 중 예약된 scrollToCurrentTime 실행
                   if (_scrollToCurrentTimePending) {
                     _scrollToCurrentTimePending = false;
                     _scrollToCurrentTime();
                   }
                   // isContinuation 탭 → 해당 시간으로 수직 스크롤
-                  final scrollToTime = ref.read(scrollToTimeTriggerProvider);
-                  if (scrollToTime != null) {
-                    _scrollToTime(scrollToTime);
-                    ref.read(scrollToTimeTriggerProvider.notifier).clear();
-                  }
+                  _consumeScrollToTime();
                 }
               });
         } else {
@@ -542,36 +534,7 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
                       child: SingleChildScrollView(
                         controller: _timeColumnScrollController,
                         physics: const NeverScrollableScrollPhysics(),
-                        child: SizedBox(
-                          height: hourHeight * 24,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              // 시간 레이블 (1~23시)
-                              // FractionalTranslation(-0.5) → 레이블 중앙이 구분선 y와 정확히 일치
-                              for (int hour = 1; hour < 24; hour++)
-                                Positioned(
-                                  top: hourHeight * hour,
-                                  right: 2,
-                                  child: FractionalTranslation(
-                                    translation: const Offset(0, -0.5),
-                                    child: Text(
-                                      '${hour.toString().padLeft(2, '0')}:00',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(
-                                            color: context.secondaryLabel,
-                                          )
-                                          .tabularFigures,
-                                    ),
-                                  ),
-                                ),
-                              // 현재 시간 캡슐: 구분선보다 나중에 paint → 구분선 위에 렌더링
-                              CurrentTimeCapsule(hourHeight: hourHeight),
-                            ],
-                          ),
-                        ),
+                        child: const _TimeLabelColumn(),
                       ),
                     ),
                   ],
@@ -604,13 +567,13 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
                     if (_isPageAnimating) return;
                     ref
                         .read(homeCalendarControllerProvider.notifier)
-                        .selectDateFromSwipe(_dateForPage(index));
+                        .selectDateFromSwipe(calendarDateOf(index));
                   },
                   itemBuilder: (context, index) {
                     // itemCount로 끝을 정하면 열 너비가 나누어떨어지지 않는 화면에서
                     // 2만 페이지 가까이 쌓인 소수점 오차가 Flutter의 assert에 걸린다
                     if (index >= _pageCount) return null;
-                    final date = _dateForPage(index);
+                    final date = calendarDateOf(index);
                     // Stack + Positioned(right border) → 헤더 행 아래부터만 right border 표시
                     return Stack(
                       children: [
@@ -702,6 +665,50 @@ class _ThreeDayCalendarState extends ConsumerState<ThreeDayCalendar> {
               child: ColoredBox(color: context.separator),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── 시간 열 ────────────────────────────────────────────────────────────────
+
+/// 시간 레이블과 현재 시간 캡슐. 핀치 줌 중에는 높이가 매 프레임 바뀌므로, 예약을 변환하는
+/// [ThreeDayCalendar]까지 다시 빌드하지 않도록 여기서 구독한다
+class _TimeLabelColumn extends ConsumerWidget {
+  const _TimeLabelColumn();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hourHeight = ref.watch(
+      homeCalendarControllerProvider.select((s) => s.hourHeight),
+    );
+    // 폭까지 고정하지 않으면 튕기는 중에 분이 바뀔 때 시간 레이블이 한 프레임 동안 날짜 열과
+    // 어긋난다 (이유는 [TimeGrid]의 주석)
+    return SizedBox(
+      width: double.infinity,
+      height: hourHeight * 24,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // 시간 레이블 (1~23시)
+          // FractionalTranslation(-0.5) → 레이블 중앙이 구분선 y와 정확히 일치
+          for (int hour = 1; hour < 24; hour++)
+            Positioned(
+              top: hourHeight * hour,
+              right: 2,
+              child: FractionalTranslation(
+                translation: const Offset(0, -0.5),
+                child: Text(
+                  '${hour.toString().padLeft(2, '0')}:00',
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: context.secondaryLabel)
+                      .tabularFigures,
+                ),
+              ),
+            ),
+          // 현재 시간 캡슐: 구분선보다 나중에 paint → 구분선 위에 렌더링
+          CurrentTimeCapsule(hourHeight: hourHeight),
         ],
       ),
     );

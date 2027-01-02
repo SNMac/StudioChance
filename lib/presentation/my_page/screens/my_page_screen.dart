@@ -309,10 +309,12 @@ class MyPageNicknameScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(currentUserProvider).value;
+    final nickname = ref.watch(
+      currentUserProvider.select((user) => user.value?.nickname),
+    );
 
     return NicknameSaveScreen(
-      initialNickname: user?.nickname,
+      initialNickname: nickname,
       title: '닉네임 변경',
       refreshCurrentUser: true,
       // 저장 실패는 뒤에 있는 마이페이지가 알린다. 저장하는 동안 이 화면을 떠났을 수 있다

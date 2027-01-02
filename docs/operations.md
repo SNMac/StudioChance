@@ -286,9 +286,9 @@ TTL과 `cascadeStoreDelete`는 에뮬레이터에서 돌릴 수 없어 dev에서
      점포가 있는지 보고, 있으면 먼저 콘솔에서 점포 문서를 지워 cascade를 돌린다
 3. 테스트 문서는 정책이 ACTIVE가 된 **뒤에** 넣는다 (위 이유로 그 전에 넣은 문서는 cascade 확인에 쓸 수 없다)
    - `stores/ttl-test`: `deletedAt`·`expiresAt`을 과거 시각으로, 하위에 `reservations/r1`·`r2`.
-     `memberById`에 `ttl-user: {role: 'STAFF'}`를 넣고 `users/ttl-user/storeInfos/ttl-test` 문서를 둔다
+     `memberById`에 `ttl-user: {role: 'STAFF'}`를 넣고 `users/ttl-user/storeInfos/ttl-test` 문서와 빈 문서 `storeIds/ttl-test`를 둔다
    - `inviteLookupAttempts/ttl-test`: `count: 1`, `windowStartAt`·`expiresAt`을 과거 시각으로
-4. 24시간 안에 점포·예약 2건·시도 문서와 `users/ttl-user/storeInfos/ttl-test`가 모두 사라졌는지 본다. 점포만 사라지고 예약이나 점포 항목이 남으면 `cascadeStoreDelete` 로그를 본다
+4. 24시간 안에 점포·예약 2건·시도 문서와 `users/ttl-user/storeInfos/ttl-test`, `storeIds/ttl-test`가 모두 사라졌는지 본다. 점포만 사라지고 예약이나 점포 항목, 표식(`storeIds`)이 남으면 `cascadeStoreDelete` 로그를 본다
 5. `purgeDeletedUsers`는 Cloud Scheduler 콘솔에서 "강제 실행"(또는 `gcloud scheduler jobs run firebase-schedule-purgeDeletedUsers-asia-northeast3 --location asia-northeast3 --project studio-chance`)해 확인한다. `users/purge-test`에 `{nickname, deletedAt}`만 넣되 `deletedAt`을 8일 이상 전으로 두고 실행하면 지워지고,
    `writerId: 'purge-test'`인 예약이 어느 점포에든 있으면 남아야 한다
    - 가입을 마치지 않은 계정도 함께 지운다. 만든 지 30일이 지난 계정만 대상이라 바로 확인하려면 로그의 `가입을 마치지 않았거나 삭제 뒤에 남은 계정 정리 완료`와 지운 수를 본다.
@@ -327,10 +327,10 @@ dev에서 토큰이 없어도 로그인·Firestore가 동작하는 것은 이 �
 
 ## Sign in with Apple 설정 (dev·prod)
 
-Apple 로그인은 Apple이 준 idToken만 검증하므로 아래 설정이 틀려도 성공한다. 틀린 설정은 계정 삭제의 Apple revoke에서야 드러나고,
-revoke가 실패해도 삭제는 계속되므로(#31) 화면에는 아무것도 보이지 않는다.
+Apple 로그인은 Apple이 준 idToken만 검증하므로 아래 설정이 틀려도 성공한다. 틀린 설정은 계정 삭제와 Apple 연동 해제의 Apple revoke에서야 드러난다.
+계정 삭제는 revoke가 실패해도 계속되므로(#31) 화면에는 아무것도 보이지 않는다. 연동 해제는 '서버 에러가 발생했습니다'라고 알리고 멈추므로, 설정을 고칠 때까지 Apple 연동을 해제할 수 없다.
 
-- **증상**: 계정 삭제 로그에 `Apple revoke 실패`가 찍히고 예외가 `invalid-credential`, 메시지가 `HttpMetadata{status=400, ...}`다.
+- **증상**: 계정 삭제나 Apple 연동 해제 로그에 `Apple revoke 실패`가 찍히고 예외가 `invalid-credential`, 메시지가 `HttpMetadata{status=400, ...}`다.
   Apple ID 이메일로 연결 해제 메일이 오지 않는다
 - **Apple Developer > Identifiers**: primary App ID `com.snmac.studio-chance`의 Sign in with Apple 그룹에 아래가 모두 있어야 한다
   - dev App ID `com.snmac.studio-chance.dev`

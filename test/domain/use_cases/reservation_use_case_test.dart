@@ -135,11 +135,9 @@ void main() {
     mockUserRepo = MockUserRepository();
     mockStoreRepo = MockStoreRepository();
     // 기본값: store 없음 → 가격 계산 스킵, 기존 값 유지
-    when(() => mockStoreRepo.getStore(any()))
-        .thenAnswer((_) async => right(null));
-    // 기본값: 시간이 겹치는 예약 없음
     when(() => mockStoreRepo.getSpaceOptions(any()))
         .thenAnswer((_) async => right(null));
+    // 기본값: 시간이 겹치는 예약 없음
     when(
       () => mockReservationRepo.getOverlappingReservations(
         storeId: any(named: 'storeId'),
@@ -161,6 +159,43 @@ void main() {
       holidayRepository: mockHolidayRepo,
     );
   });
+
+  /// [captureSaves]를 부른 뒤 등록·수정으로 Repository에 넘긴 예약
+  Reservation? capturedCreate;
+  Reservation? capturedUpdate;
+
+  void captureSaves() {
+    capturedCreate = null;
+    capturedUpdate = null;
+    when(
+      () => mockReservationRepo.createReservation(
+        reservation: any(named: 'reservation'),
+      ),
+    ).thenAnswer((invocation) async {
+      capturedCreate = invocation.namedArguments[#reservation] as Reservation;
+      return right(capturedCreate!);
+    });
+    when(
+      () => mockReservationRepo.updateReservation(
+        original: any(named: 'original'),
+        reservation: any(named: 'reservation'),
+      ),
+    ).thenAnswer((invocation) async {
+      capturedUpdate = invocation.namedArguments[#reservation] as Reservation;
+      return right(null);
+    });
+  }
+
+  /// [stored]가 저장돼 있는 것으로 한다
+  void stubStored(Reservation stored) {
+    when(
+      () => mockReservationRepo.getReservation(
+        storeId: stored.storeSummary.id,
+        reservationId: stored.id,
+        currentUid: fakeUser.id,
+      ),
+    ).thenAnswer((_) async => right(stored));
+  }
 
   // =========================================================================
   // createReservation
@@ -262,7 +297,7 @@ void main() {
     });
 
     test('Store 조회 실패 시 left를 반환하고 Repository를 호출하지 않는다', () async {
-      when(() => mockStoreRepo.getStore(any()))
+      when(() => mockStoreRepo.getSpaceOptions(any()))
           .thenAnswer((_) async => left(Exception('Store 조회 실패')));
 
       final result = await useCase.createReservation(
@@ -323,7 +358,7 @@ void main() {
     });
 
     test('Store 조회 실패 시 left를 반환하고 Repository를 호출하지 않는다', () async {
-      when(() => mockStoreRepo.getStore(any()))
+      when(() => mockStoreRepo.getSpaceOptions(any()))
           .thenAnswer((_) async => left(Exception('Store 조회 실패')));
 
       final result = await useCase.updateReservation(
@@ -370,31 +405,10 @@ void main() {
 
   // fakeReservation: 2026-05-01(금) 10:00~12:00, 4명, priceAdjustment -5,000원
   group('가격 계산', () {
-    Reservation? capturedCreate;
-    Reservation? capturedUpdate;
-
     setUp(() {
-      capturedCreate = null;
-      capturedUpdate = null;
+      captureSaves();
       when(() => mockUserRepo.getCurrentUser())
           .thenAnswer((_) async => right(fakeUser));
-      when(
-        () => mockReservationRepo.createReservation(
-          reservation: any(named: 'reservation'),
-        ),
-      ).thenAnswer((invocation) async {
-        capturedCreate = invocation.namedArguments[#reservation] as Reservation;
-        return right(capturedCreate!);
-      });
-      when(
-        () => mockReservationRepo.updateReservation(
-          original: any(named: 'original'),
-          reservation: any(named: 'reservation'),
-        ),
-      ).thenAnswer((invocation) async {
-        capturedUpdate = invocation.namedArguments[#reservation] as Reservation;
-        return right(null);
-      });
       // 기본값: 저장된 예약 없음 → 수정 시에도 현재 요금 적용
       when(
         () => mockReservationRepo.getReservation(
@@ -405,28 +419,17 @@ void main() {
       ).thenAnswer((_) async => right(null));
     });
 
-    void stubStoredReservation(Reservation stored) {
-      when(
-        () => mockReservationRepo.getReservation(
-          storeId: stored.storeSummary.id,
-          reservationId: stored.id,
-          currentUid: fakeUser.id,
-        ),
-      ).thenAnswer((_) async => right(stored));
-    }
-
     test(
       'createReservation: 점포 요금 설정으로 calculatedPrice/totalPrice를 계산해 저장한다',
       () async {
-        when(() => mockStoreRepo.getStore(any()))
-            .thenAnswer((_) async => right(_pricedStore));
+        when(() => mockStoreRepo.getSpaceOptions(fakeStoreSummary.id))
+            .thenAnswer((_) async => right(_pricedStore.spaceOptions));
 
         final result = await useCase.createReservation(
           reservation: fakeReservation.copyWith(spaceOptionId: 'space-a'),
         );
 
         expectRight(result);
-        verify(() => mockStoreRepo.getStore(fakeStoreSummary.id)).called(1);
         // 기본 10,000 × 2시간 + 추가 인원 2명 × 1,000 × 2시간 = 24,000
         expect(capturedCreate?.calculatedPrice, 24000);
         // 24,000 + (-5,000)
@@ -437,8 +440,8 @@ void main() {
     );
 
     test('createReservation: spaceOptionId에 해당하는 공간의 요금 설정을 사용한다', () async {
-      when(() => mockStoreRepo.getStore(any()))
-          .thenAnswer((_) async => right(_pricedStore));
+      when(() => mockStoreRepo.getSpaceOptions(any()))
+          .thenAnswer((_) async => right(_pricedStore.spaceOptions));
 
       await useCase.createReservation(
         reservation: fakeReservation.copyWith(spaceOptionId: 'space-b'),
@@ -450,8 +453,8 @@ void main() {
     });
 
     test('createReservation: 점포에 공간(요금 설정)이 없으면 기존 가격을 유지한다', () async {
-      when(() => mockStoreRepo.getStore(any()))
-          .thenAnswer((_) async => right(fakeStore.copyWith(spaceOptions: [])));
+      when(() => mockStoreRepo.getSpaceOptions(any()))
+          .thenAnswer((_) async => right([]));
 
       await useCase.createReservation(
         // 화면이 보낸 요금표는 저장하지 않는다
@@ -466,8 +469,8 @@ void main() {
     });
 
     test('updateReservation: 저장된 요금표가 없으면 현재 요금으로 계산하고 요금표를 저장한다', () async {
-      when(() => mockStoreRepo.getStore(any()))
-          .thenAnswer((_) async => right(_pricedStore));
+      when(() => mockStoreRepo.getSpaceOptions(fakeStoreSummary.id))
+          .thenAnswer((_) async => right(_pricedStore.spaceOptions));
 
       final result = await useCase.updateReservation(
         original: fakeReservation,
@@ -476,15 +479,14 @@ void main() {
 
       // 화면이 보여줄 금액이므로 저장한 예약을 그대로 돌려준다
       expect(expectRight(result), capturedUpdate);
-      verify(() => mockStoreRepo.getStore(fakeStoreSummary.id)).called(1);
       expect(capturedUpdate?.calculatedPrice, 24000);
       expect(capturedUpdate?.totalPrice, 19000);
       expect(capturedUpdate?.priceSetting, _weekdayHourlySetting(10000));
     });
 
     test('updateReservation: 점포에 공간(요금 설정)이 없으면 기존 가격을 유지한다', () async {
-      when(() => mockStoreRepo.getStore(any()))
-          .thenAnswer((_) async => right(fakeStore.copyWith(spaceOptions: [])));
+      when(() => mockStoreRepo.getSpaceOptions(any()))
+          .thenAnswer((_) async => right([]));
 
       await useCase.updateReservation(
         original: fakeReservation,
@@ -503,9 +505,9 @@ void main() {
       );
 
       setUp(() {
-        stubStoredReservation(stored);
-        when(() => mockStoreRepo.getStore(any()))
-            .thenAnswer((_) async => right(_pricedStore));
+        stubStored(stored);
+        when(() => mockStoreRepo.getSpaceOptions(any()))
+            .thenAnswer((_) async => right(_pricedStore.spaceOptions));
       });
 
       test('updateReservation: 점포 요금이 바뀌어도 저장된 요금표로 재계산한다', () async {
@@ -523,7 +525,8 @@ void main() {
         expect(capturedUpdate?.calculatedPrice, 62000);
         expect(capturedUpdate?.totalPrice, 57000);
         expect(capturedUpdate?.priceSetting, _weekdayHourlySetting(30000));
-        verifyNever(() => mockStoreRepo.getStore(any()));
+        // 겹치는 예약을 확인할 때만 읽고, 요금 계산에는 읽지 않는다
+        verify(() => mockStoreRepo.getSpaceOptions(any())).called(1);
       });
 
       test(
@@ -544,9 +547,8 @@ void main() {
       test(
         'updateReservation: 현재 요금표를 구할 수 없으면 화면이 보낸 요금표 대신 저장된 요금표를 남긴다',
         () async {
-          when(() => mockStoreRepo.getStore(any())).thenAnswer(
-            (_) async => right(fakeStore.copyWith(spaceOptions: [])),
-          );
+          when(() => mockStoreRepo.getSpaceOptions(any()))
+              .thenAnswer((_) async => right([]));
 
           await useCase.updateReservation(
             original: stored,
@@ -589,50 +591,22 @@ void main() {
         },
       },
     );
-    Reservation? captured;
 
     setUp(() {
-      captured = null;
+      captureSaves();
       when(() => mockUserRepo.getCurrentUser())
           .thenAnswer((_) async => right(fakeUser));
-      when(() => mockStoreRepo.getStore(any()))
-          .thenAnswer((_) async => right(_holidayPricedStore));
+      when(() => mockStoreRepo.getSpaceOptions(any()))
+          .thenAnswer((_) async => right(_holidayPricedStore.spaceOptions));
       when(() => mockHolidayRepo.getHolidayCalendar(years: any(named: 'years')))
           .thenAnswer((_) async => right(mayFirstHoliday));
-      when(
-        () => mockReservationRepo.createReservation(
-          reservation: any(named: 'reservation'),
-        ),
-      ).thenAnswer((invocation) async {
-        captured = invocation.namedArguments[#reservation] as Reservation;
-        return right(captured!);
-      });
-      when(
-        () => mockReservationRepo.updateReservation(
-          original: any(named: 'original'),
-          reservation: any(named: 'reservation'),
-        ),
-      ).thenAnswer((invocation) async {
-        captured = invocation.namedArguments[#reservation] as Reservation;
-        return right(null);
-      });
     });
-
-    void stubStored(Reservation stored) {
-      when(
-        () => mockReservationRepo.getReservation(
-          storeId: stored.storeSummary.id,
-          reservationId: stored.id,
-          currentUid: fakeUser.id,
-        ),
-      ).thenAnswer((_) async => right(stored));
-    }
 
     test('createReservation: 현재 공휴일 달력으로 계산하고 공휴일 스냅샷을 저장한다', () async {
       await useCase.createReservation(reservation: reservation);
 
-      expect(captured?.calculatedPrice, 100000);
-      expect(captured?.holidayDates, ['2026-05-01']);
+      expect(capturedCreate?.calculatedPrice, 100000);
+      expect(capturedCreate?.holidayDates, ['2026-05-01']);
     });
 
     test('createReservation: 공휴일 달력을 읽지 못하면 평일로 계산한다', () async {
@@ -642,8 +616,8 @@ void main() {
       final result = await useCase.createReservation(reservation: reservation);
 
       expectRight(result);
-      expect(captured?.calculatedPrice, 20000);
-      expect(captured?.holidayDates, isEmpty);
+      expect(capturedCreate?.calculatedPrice, 20000);
+      expect(capturedCreate?.holidayDates, isEmpty);
     });
 
     group('저장된 공휴일 스냅샷이 있을 때', () {
@@ -665,8 +639,8 @@ void main() {
           ),
         );
 
-        expect(captured?.calculatedPrice, 20000);
-        expect(captured?.holidayDates, isEmpty);
+        expect(capturedUpdate?.calculatedPrice, 20000);
+        expect(capturedUpdate?.holidayDates, isEmpty);
       });
 
       test(
@@ -678,8 +652,8 @@ void main() {
             applyCurrentPrice: true,
           );
 
-          expect(captured?.calculatedPrice, 100000);
-          expect(captured?.holidayDates, ['2026-05-01']);
+          expect(capturedUpdate?.calculatedPrice, 100000);
+          expect(capturedUpdate?.holidayDates, ['2026-05-01']);
         },
       );
 
@@ -692,8 +666,8 @@ void main() {
           ),
         );
 
-        expect(captured?.calculatedPrice, 100000);
-        expect(captured?.holidayDates, ['2026-05-08']);
+        expect(capturedUpdate?.calculatedPrice, 100000);
+        expect(capturedUpdate?.holidayDates, ['2026-05-08']);
       });
     });
   });
@@ -732,8 +706,8 @@ void main() {
           currentUid: moverInStoreB.id,
         ),
       ).thenAnswer((_) async => right(stored));
-      when(() => mockStoreRepo.getStore(any()))
-          .thenAnswer((_) async => right(_pricedStore));
+      when(() => mockStoreRepo.getSpaceOptions(storeB.id))
+          .thenAnswer((_) async => right(_pricedStore.spaceOptions));
       when(
         () => mockReservationRepo.moveReservation(
           reservation: any(named: 'reservation'),
@@ -775,7 +749,6 @@ void main() {
         reservation: stored.copyWith(storeSummary: storeB),
       );
 
-      verify(() => mockStoreRepo.getStore(storeB.id)).called(1);
       expect(capturedMove?.calculatedPrice, 24000);
       expect(capturedMove?.priceSetting, _weekdayHourlySetting(10000));
     });
@@ -1001,10 +974,16 @@ void main() {
 
     // 공간을 모르면 다른 공간의 예약을 겹친다고 하거나 겹치는 예약을 놓친다
     test('등록: 공간 목록을 받지 못하면 저장하지 않고 그 이유를 알린다', () async {
+      // 요금을 계산할 때는 받았지만 겹치는 예약을 확인할 때 받지 못했다
+      final answers = <Either<Exception, List<SpaceOption>?>>[
+        right(_pricedStore.spaceOptions),
+        left(Exception('점포 조회 실패')),
+      ];
       when(() => mockStoreRepo.getSpaceOptions(any()))
-          .thenAnswer((_) async => left(Exception('점포 조회 실패')));
+          .thenAnswer((_) async => answers.removeAt(0));
 
       expectLeft(await useCase.createReservation(reservation: saved));
+      expect(answers, isEmpty);
       expect(written, isEmpty);
     });
 
@@ -1063,7 +1042,8 @@ void main() {
 
       expect(expectLeft(result), isA<ReservationOverlapException>());
       expect(written, isEmpty);
-      verify(() => mockStoreRepo.getSpaceOptions(storeB.id)).called(1);
+      // 요금 계산과 겹치는 예약 확인에 한 번씩 읽는다
+      verify(() => mockStoreRepo.getSpaceOptions(storeB.id)).called(2);
       verify(
         () => mockReservationRepo.getOverlappingReservations(
           storeId: storeB.id,

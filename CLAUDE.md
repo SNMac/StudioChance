@@ -119,6 +119,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 - 위젯 테스트는 픽셀 크기·색상 hex·폰트 스타일·레이아웃 구조 등 UI 구현 디테일을 직접 assert하지 않음 — 상태 전이·콜백 호출·크래시 방지 등 동작(behavior)만 검증 (UI 리팩터링 시 무관한 테스트가 깨지는 것 방지)
 - 예외: 테스트 대상 자체가 색상 팔레트 등 디자인 토큰 lookup table인 경우(`store_color_extensions_test.dart`)는 정확한 값 검증이 불가피하므로 허용
 - Either 결과는 `test/helpers/either_expectations.dart`의 `expectRight`·`expectLeft`로 검증한다 — 테스트에서도 `isRight()`·`getRight().toNullable()` 명령형 스타일을 쓰지 않는다 (실패 시 실제 예외·값이 메시지에 찍힌다)
+- CI는 서머타임 전환일 계산을 검증하려고 테스트를 `TZ=America/New_York`으로 돌린다. 한국 시간대에서는 서머타임 테스트가 늘 통과하므로 로컬에서는 `TZ=America/New_York fvm flutter test <파일>`로 확인한다
 
 ## 폰트 및 디자인
 - 기본 폰트: Pretendard (400, 500, 600, 700)
@@ -212,6 +213,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
   - `stores.expiresAt`: 점포 삭제 후 8일. 화면의 기한(`deletedAt` + `storeSoftDeleteDays`일)보다 하루 늦게 둬 TTL이 기한 전에 지우지 않게 한다 (ADR-0007)
   - `inviteLookupAttempts.expiresAt`: 시도 창이 끝나는 시각(`expiresAtOf`)
 - **`cascadeStoreDelete`** (`functions/src/stores/`): 점포 문서가 지워지면(TTL·영구 삭제·계정 삭제) `recursiveDelete`로 예약 등 서브컬렉션을 지우고, 멤버·승인 대기자의 점포 항목(`users/{uid}/storeInfos/{storeId}`)을 지운다. TTL은 서브컬렉션을 지우지 않고, 점포 삭제는 점포 항목을 남긴다
+  - 점포 ID의 표식(`storeIds/{storeId}`)은 반드시 맨 마지막에 지운다. 점포를 만들 때 함께 쓰며, 표식이 있는 동안 Rules가 같은 ID로 점포를 다시 만들어 남은 예약을 읽는 것을 막는다 (ADR-0013)
 - **`purgeDeletedUsers`** (`functions/src/users/`): 매주 월요일 04:30 KST. 삭제한 지 7일(`PURGE_GRACE_DAYS`)이 지났고 작성한 예약이 하나도 남지 않은 삭제된 계정의 문서와 남은 기기 등록을 지운다 (ADR-0005)
   - 만든 지 30일이 지나도록 닉네임을 정하지 않은 계정도 로그인 정보(Auth)까지 지운다 (ADR-0011). 계정을 삭제한 뒤에 남은 로그인 정보나 다시 만들어진 문서도 지운다 (ADR-0005)
 - 메일로 받은 계정 삭제 요청은 `npm run delete-account`(`functions/src/scripts/delete_account.ts`)로 처리한다. 점포 정리 규칙은 앱의 `AuthUseCase.delete`와 같아야 하므로 한쪽을 바꾸면 다른 쪽도 바꾼다. 본인 확인을 포함한 절차: `docs/operations.md`
@@ -229,6 +231,7 @@ Clean Architecture + MVVM. 폴더별 세부 구성은 `lib/`를 직접 본다.
 - Rules보다 Functions가 먼저여야 한다. 반대로 하면 Rules만 조여진 구간에서 초대 코드 조회와 발급이 실패한다
 - 사용 데이터 수집 동의도 같다. `deleteAnalyticsData`가 없는 동안 철회한 계정의 Analytics 데이터는 지워지지 않는다
 - TTL(`firestore:indexes`)보다 `cascadeStoreDelete`가 먼저여야 한다. 반대로 하면 그 사이 지워진 점포의 예약이 고아가 된다
+- 점포 생성은 Rules와 앱이 함께 바뀌어야 한다. Rules를 배포한 뒤 앱을 업데이트하기 전까지는 표식을 쓰지 않는 예전 앱에서 점포를 만들 수 없다 (ADR-0013)
 
 ## Presentation → Domain 접근 규칙
 

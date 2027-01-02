@@ -14,6 +14,7 @@ import 'package:studio_chance/presentation/commons/widgets/input_form/text_actio
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_selection_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
+import 'package:studio_chance/presentation/commons/widgets/store_load_failure.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
 import 'package:studio_chance/presentation/providers/store_membership_controller.dart';
@@ -42,10 +43,24 @@ class _DelegateAdminScreenState extends ConsumerState<DelegateAdminScreen> {
     final myUid = ref.watch(
       currentUserProvider.select((user) => user.value?.id),
     );
-    final store = ref.watch(storeDetailProvider(widget.storeId)).asData?.value;
+    final storeAsync = ref.watch(storeDetailProvider(widget.storeId));
+    final store = storeAsync.value;
     final isWorking = ref.watch(
       storeMembershipControllerProvider.select((s) => s.isLoading),
     );
+
+    if (store == null && storeAsync.hasError) {
+      return Scaffold(
+        backgroundColor: context.systemGroupedBackground,
+        appBar: const CustomAppBar(title: '관리자 위임'),
+        body: Center(
+          child: StoreLoadFailure(
+            storeId: widget.storeId,
+            title: '멤버를 불러오지 못했습니다',
+          ),
+        ),
+      );
+    }
 
     final candidates = [
       for (final member in store?.sortedMemberInfos ?? <StoreMemberInfo>[])
@@ -75,8 +90,7 @@ class _DelegateAdminScreenState extends ConsumerState<DelegateAdminScreen> {
                     header: const GroupedFormCaption.header('새 관리자'),
                     children: [
                       for (final member in candidates)
-                        TitleSelectionButton<String>(
-                          value: member.user.id,
+                        TitleSelectionButton(
                           title: member.user.displayName,
                           isSelected: member.user.id == _targetUid,
                           onPressed: () =>
@@ -88,8 +102,7 @@ class _DelegateAdminScreenState extends ConsumerState<DelegateAdminScreen> {
                     header: const GroupedFormCaption.header('위임 후 내 역할'),
                     children: [
                       for (final role in [UserRole.staff, UserRole.viewer])
-                        TitleSelectionButton<UserRole>(
-                          value: role,
+                        TitleSelectionButton(
                           title: role.displayName,
                           isSelected: role == _myNewRole,
                           onPressed: () => setState(() => _myNewRole = role),

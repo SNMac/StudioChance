@@ -45,9 +45,11 @@ abstract interface class ReservationDataSource {
     DateTime end,
   );
 
-  /// 날짜 범위 예약 실시간 구독
+  /// 이용 시간이 [start]~[end]와 겹치는 예약을 시작 시각 순서로 실시간 구독
   ///
-  /// Firestore 변경 시 즉시 방출됩니다.
+  /// [start] 전에 시작해 아직 끝나지 않은 예약도 넣는다. [start]에 끝나거나 [end]에 시작하는
+  /// 예약은 넣지 않는다. Firestore 변경 시 즉시 방출됩니다.
+  /// `firestore.indexes.json`의 reservations 복합 인덱스가 필요하다.
   Stream<List<ReservationModel>> watchReservationsByDateRange(
     String storeId,
     DateTime start,
@@ -70,9 +72,10 @@ abstract interface class ReservationDataSource {
   /// [fromStoreId] 점포의 문서를 지우고 [reservation].storeId 점포에 같은 id로 새로 만든다.
   /// 생성 시각은 원래 값을 유지한다.
   ///
-  /// 원래 문서가 없고 옮길 점포에 있으면, 옮겼는데 응답만 받지 못해 다시 부른 것으로 보고
-  /// 새 내용만 저장한다. 다만 옮긴 사람(작성자)이 다르면 다른 멤버가 먼저 옮긴 것이므로
-  /// [ReservationUpdateConflictException]을 던진다. 둘 다 없으면 [ReservationNotFoundException]을 던진다.
+  /// 원래 문서가 없고 옮길 점포에 있으면 이미 옮겨진 것이다. 작성자와 입력한 내용이
+  /// [reservation]과 같을 때만, 옮겼는데 응답만 받지 못해 다시 부른 것으로 보고 통과시킨다.
+  /// 다르면 다른 멤버가 먼저 옮겼거나 옮긴 뒤에 고친 것이므로 [ReservationUpdateConflictException]을
+  /// 던진다. 둘 다 없으면 [ReservationNotFoundException]을 던진다.
   ///
   /// [canOverwrite]는 [updateReservation]과 같고, 원래 문서가 있을 때만 확인한다.
   Future<void> moveReservation(
@@ -150,19 +153,45 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
         .collection('reservations');
   }
 
+  /// 이용 시간이 [start]~[end]와 겹치는 예약
+  Query<Map<String, dynamic>> _overlappingQuery(
+    String storeId,
+    DateTime start,
+    DateTime end,
+  ) {
+    return _reservationsRef(storeId)
+        .where('endTime', isGreaterThan: Timestamp.fromDate(start))
+        .where('startTime', isLessThan: Timestamp.fromDate(end))
+        // 인덱스에서 훑는 양은 첫 정렬 필드의 조건만 줄인다. startTime을 앞에 두면 계속 쌓이는
+        // 지난 예약을 저장할 때마다 모두 훑는다
+        .orderBy('endTime')
+        .orderBy('startTime');
+  }
+
+  /// 문서가 없으면 null
+  ReservationModel? _toModel(DocumentSnapshot<Map<String, dynamic>> snapshot) {
+    final data = snapshot.data();
+    if (data == null) return null;
+    data['id'] = snapshot.id;
+    return ReservationModel.fromJson(data);
+  }
+
+  List<ReservationModel> _toModels(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) => snapshot.docs.map((doc) => _toModel(doc)!).toList();
+
   /// 고치거나 옮기려는 예약이 있고 [canOverwrite]가 받아들이는지 확인한다
   void _checkOverwritable(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
     bool Function(ReservationModel current) canOverwrite,
   ) {
-    final data = snapshot.data();
-    if (data == null) {
+    final current = _toModel(snapshot);
+    if (current == null) {
       throw ReservationNotFoundException(
         message: '수정할 예약을 찾을 수 없습니다. id: ${snapshot.id}',
       );
     }
-    data['id'] = snapshot.id;
-    if (!canOverwrite(ReservationModel.fromJson(data))) {
+    if (!canOverwrite(current)) {
       throw ReservationUpdateConflictException(
         message: '예약 창을 연 뒤 예약이 바뀌었습니다. id: ${snapshot.id}',
       );
@@ -207,12 +236,7 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
           .doc(reservationId)
           .get();
 
-      if (docSnapshot.exists && docSnapshot.data() != null) {
-        final data = docSnapshot.data()!;
-        data['id'] = docSnapshot.id;
-        return ReservationModel.fromJson(data);
-      }
-      return null;
+      return _toModel(docSnapshot);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
@@ -233,11 +257,7 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
           .get();
 
       return (
-        reservations: querySnapshot.docs.map((doc) {
-          final data = doc.data();
-          data['id'] = doc.id;
-          return ReservationModel.fromJson(data);
-        }).toList(),
+        reservations: _toModels(querySnapshot),
         isFromCache: querySnapshot.metadata.isFromCache,
       );
     } catch (e, stackTrace) {
@@ -252,20 +272,13 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
     DateTime end,
   ) async {
     try {
-      final querySnapshot = await _reservationsRef(storeId)
-          .where('endTime', isGreaterThan: Timestamp.fromDate(start))
-          .where('startTime', isLessThan: Timestamp.fromDate(end))
-          // 인덱스에서 훑는 양은 첫 정렬 필드의 조건만 줄인다. startTime을 앞에 두면 계속 쌓이는
-          // 지난 예약을 저장할 때마다 모두 훑는다
-          .orderBy('endTime')
-          .orderBy('startTime')
-          .get(const GetOptions(source: Source.server));
+      final querySnapshot = await _overlappingQuery(
+        storeId,
+        start,
+        end,
+      ).get(const GetOptions(source: Source.server));
 
-      return querySnapshot.docs.map((doc) {
-        final data = doc.data();
-        data['id'] = doc.id;
-        return ReservationModel.fromJson(data);
-      }).toList();
+      return _toModels(querySnapshot);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
@@ -277,17 +290,16 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
     DateTime start,
     DateTime end,
   ) {
-    return _reservationsRef(storeId)
-        .where('startTime', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('startTime', isLessThan: Timestamp.fromDate(end))
-        .orderBy('startTime')
+    return _overlappingQuery(storeId, start, end)
         .snapshots()
         .map(
-          (snapshot) => snapshot.docs.map((doc) {
-            final data = doc.data();
-            data['id'] = doc.id;
-            return ReservationModel.fromJson(data);
-          }).toList(),
+          (snapshot) => _toModels(snapshot)
+            // 달력은 온종일 이어지는 예약들의 좌우 순서를 이 목록의 순서로 정한다. 종료 시각
+            // 순서로 두면 날마다 좌우가 바뀐다
+            ..sort((a, b) {
+              final byStart = a.startTime.compareTo(b.startTime);
+              return byStart != 0 ? byStart : a.id.compareTo(b.id);
+            }),
         )
         .handleError((Object e, StackTrace stackTrace) {
           Error.throwWithStackTrace(
@@ -344,8 +356,12 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
           currentDoc,
           fromDoc.exists
               ? canOverwrite
-              // Rules는 작성자를 바꾸는 저장을 거부하므로 권한 오류가 나기 전에 확인한다
-              : (moved) => moved.writerId == reservation.writerId,
+              // Rules는 작성자를 바꾸는 저장을 거부하므로 권한 오류가 나기 전에 확인한다.
+              // canOverwrite는 창을 열 때의 내용과 같아도 받아들이는데, 옮긴 뒤에 그 내용이면
+              // 다른 멤버가 되돌린 것일 수 있어 쓰지 않는다
+              : (moved) =>
+                    moved.writerId == reservation.writerId &&
+                    moved.hasSameInputAs(reservation),
         );
 
         final json = reservation.toJson();
@@ -354,7 +370,7 @@ class ReservationFirestoreDataSource extends FirestoreDataSourceBase
 
         tx.set(toRef, json);
         if (fromDoc.exists) tx.delete(fromRef);
-      });
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }

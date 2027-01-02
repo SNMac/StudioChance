@@ -2,11 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:studio_chance/common/exceptions/store_exceptions.dart';
+import 'package:studio_chance/domain/entities/day_group.dart';
 import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/price_setting.dart';
 import 'package:studio_chance/domain/entities/user_store_info.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
+import 'package:studio_chance/common/enums/weekday.dart';
 import 'package:studio_chance/domain/use_cases/store_use_case.dart';
 
 import '../../helpers/fake_entities.dart';
@@ -188,6 +190,35 @@ void main() {
 
       expect(expectLeft(result), isA<SpaceNameDuplicateException>());
     });
+
+    // 요금표 규칙은 price_setting_test.dart에서 검증한다. 여기서는 updateStore에서도 걸리는지만 본다
+    test('요금을 입력하지 않은 요일이 있으면 left(StorePriceSettingInvalidException)를 반환하고 Repository를 호출하지 않는다', () async {
+      when(() => mockUserRepo.getCurrentUser())
+          .thenAnswer((_) async => right(fakeUser));
+
+      final result = await useCase.updateStore(
+        original: fakeStore,
+        store: fakeStore.copyWith(
+          spaceOptions: [
+            SpaceOption.empty().copyWith(
+              priceSetting: PriceSetting(
+                dayGroups: [
+                  DayGroup.empty().copyWith(days: [Weekday.monday]),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+      expect(expectLeft(result), isA<StorePriceSettingInvalidException>());
+      verifyNever(
+        () => mockStoreRepo.updateStore(
+          original: any(named: 'original'),
+          store: any(named: 'store'),
+        ),
+      );
+    });
   });
 
   group('getStoreForEdit', () {
@@ -200,14 +231,19 @@ void main() {
       expect(expectRight(result), fakeStore);
     });
 
-    test('삭제됐거나 없는 점포면 StoreNotFoundException으로 실패한다', () async {
-      when(() => mockStoreRepo.getStore(fakeStore.id))
-          .thenAnswer((_) async => right(null));
+    for (final (name, store) in [
+      ('없는 점포', null),
+      ('삭제 예정 점포', fakeStore.copyWith(deletedAt: DateTime(2026, 5, 1))),
+    ]) {
+      test('$name면 StoreNotFoundException으로 실패한다', () async {
+        when(() => mockStoreRepo.getStore(fakeStore.id))
+            .thenAnswer((_) async => right(store));
 
-      final result = await useCase.getStoreForEdit(fakeStore.id);
+        final result = await useCase.getStoreForEdit(fakeStore.id);
 
-      expect(expectLeft(result), isA<StoreNotFoundException>());
-    });
+        expect(expectLeft(result), isA<StoreNotFoundException>());
+      });
+    }
 
     test('조회에 실패하면 그 예외를 그대로 돌려준다', () async {
       final error = StoreNetworkException(message: '네트워크');

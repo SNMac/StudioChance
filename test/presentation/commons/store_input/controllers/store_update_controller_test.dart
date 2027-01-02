@@ -18,10 +18,7 @@ void main() {
   late MockStoreUseCase mockStoreUseCase;
   late ProviderContainer container;
 
-  // fakeStore의 공간은 이름이 비어 있어 isValid를 통과하지 못한다
-  final opened = fakeStore.copyWith(
-    spaceOptions: [fakeStore.spaceOptions.first.copyWith(name: '기본 공간')],
-  );
+  final opened = fakeEditableStore;
 
   setUpAll(() {
     registerFallbackValue(fakeStore);

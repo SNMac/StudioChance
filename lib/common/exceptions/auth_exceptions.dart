@@ -39,38 +39,38 @@ sealed class AuthException extends AppException {
   @override
   String get content => switch (this) {
     // 1. 입력값 에러
-    AuthInvalidEmailException() => '이메일 주소를 올바르게 입력해주세요.',
-    AuthWrongPasswordException() => '비밀번호가 일치하지 않습니다.\n다시 확인해주세요.',
+    AuthInvalidEmailException() => '이메일 주소를 올바르게 입력해 주세요.',
+    AuthWrongPasswordException() => '비밀번호가 일치하지 않습니다.\n다시 확인해 주세요.',
     AuthEmailAlreadyInUseException() =>
-      '같은 이메일로 가입한 다른 계정이 있습니다.\n다른 소셜 계정으로 시도해주세요.',
+      '같은 이메일로 가입한 다른 계정이 있습니다.\n다른 소셜 계정으로 시도해 주세요.',
 
     // 2. 계정 연동 에러
     AuthCredentialAlreadyInUseException() =>
-      '이미 다른 계정에 연결된 소셜 계정입니다.\n그 계정에서 연결을 해제하거나, 쓰지 않는 계정이면 삭제한 뒤 다시 시도해주세요.',
+      '이미 다른 계정에 연결된 소셜 계정입니다.\n그 계정에서 연결을 해제하거나, 쓰지 않는 계정이면 삭제한 뒤 다시 시도해 주세요.',
     AuthProviderAlreadyLinkedException() => '이미 현재 계정에 연결되어 있습니다.',
     AuthLastProviderException() => '로그인 방법이 하나만 남아 있습니다.\n해제하면 다시 로그인할 수 없습니다.',
     AuthSignUpProviderException() => '가입할 때 사용한 계정은 해제할 수 없습니다.',
     AuthAccountExistsException() =>
-      '가입할 때 쓴 방법으로 로그인해주세요.\n로그인한 뒤 계정 화면에서 다른 로그인 방법을 연결할 수 있습니다.',
+      '가입할 때 쓴 방법으로 로그인해 주세요.\n로그인한 뒤 계정 화면에서 다른 로그인 방법을 연결할 수 있습니다.',
 
     // 3. 일반적인 자격 증명 에러
-    AuthInvalidCredentialException() => '인증 정보가 만료되었습니다.\n다시 로그인해주세요.',
-    AuthUserMismatchException() => '지금 계정에 연결된 소셜 계정으로 인증해주세요.',
+    AuthInvalidCredentialException() => '인증 정보가 만료되었습니다.\n다시 로그인해 주세요.',
+    AuthUserMismatchException() => '지금 계정에 연결된 소셜 계정으로 인증해 주세요.',
 
     // 4. 사용자 상태 에러
-    AuthUserNotFoundException() => '가입된 정보가 없습니다.\n회원가입을 진행해주세요.',
-    AuthUserDisabledException() => '운영 정책에 의해 정지된 계정입니다.\n개발자에게 문의해주세요.',
+    AuthUserNotFoundException() => '가입된 정보가 없습니다.\n회원가입을 진행해 주세요.',
+    AuthUserDisabledException() => '운영 정책에 의해 정지된 계정입니다.\n개발자에게 문의해 주세요.',
     AuthRequiresRecentLoginException() => '정보 보호를 위해 재로그인이 필요합니다.',
 
     // 5. 네트워크 및 기타
-    AuthNetworkException() => '인터넷 연결 상태를 확인해주세요.',
-    AuthTooManyRequestsException() => '잠시 후 다시 시도해주세요.',
-    AuthOperationNotAllowedException() => '일시적인 에러입니다. 나중에 다시 시도해주세요.',
+    AuthNetworkException() => '인터넷 연결 상태를 확인해 주세요.',
+    AuthTooManyRequestsException() => '잠시 후 다시 시도해 주세요.',
+    AuthOperationNotAllowedException() => '일시적인 에러입니다. 나중에 다시 시도해 주세요.',
     AuthCancelledException() => '로그인 과정이 중단되었습니다.',
     AuthMethodNotSupportedException() => '현재 기기에서는 지원하지 않는 기능입니다.',
 
     // 6. 알 수 없는 에러
-    AuthUnknownException() => '일시적인 에러가 발생했습니다.\n잠시 후 다시 시도해주세요.',
+    AuthUnknownException() => '일시적인 에러가 발생했습니다.\n잠시 후 다시 시도해 주세요.',
   };
 
   @override
@@ -216,7 +216,7 @@ class AuthEmailAlreadyInUseException extends AuthException {
 /// 자격 증명(Credential) 자체가 유효하지 않을 때 발생하는 예외
 ///
 /// 토큰이 만료되었거나, 변조되었거나, 인증 정보가 불일치할 때 발생합니다.
-/// Firebase Code: `invalid-credential`, `no-such-provider` 등
+/// Firebase Code: `invalid-credential`, `no-such-provider`, `user-token-expired` 등
 class AuthInvalidCredentialException extends AuthException {
   AuthInvalidCredentialException({required String message, String? code})
     : super(message, code: code);

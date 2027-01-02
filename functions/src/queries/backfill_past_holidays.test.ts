@@ -1,25 +1,10 @@
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, test } from 'node:test';
-
-import { type App, deleteApp, initializeApp } from 'firebase-admin/app';
-import { type Firestore, getFirestore } from 'firebase-admin/firestore';
+import { test } from 'node:test';
 
 import { backfillPastHolidays } from '../holidays/backfill_past_holidays.js';
-import { projectIdFor } from '../rules/helpers.js';
+import { setUpFirestore } from './helpers.js';
 
-let app: App;
-let db: Firestore;
-
-before(() => {
-  app = initializeApp({ projectId: projectIdFor('backfill-past-holidays') }, 'backfill');
-  db = getFirestore(app);
-});
-
-after(() => deleteApp(app));
-
-beforeEach(async () => {
-  await db.recursiveDelete(db.collection('holidays'));
-});
+const db = setUpFirestore('backfill-past-holidays', ['holidays']);
 
 /** 그 달의 공휴일 응답. [day]가 없으면 공휴일이 없는 달이다 */
 function monthResponse(year: number, month: number, day?: number): Response {

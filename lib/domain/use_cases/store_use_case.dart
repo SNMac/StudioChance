@@ -46,7 +46,8 @@ abstract interface class StoreUseCase {
 
   /// 점포 참여 요청 (대기열 등록)
   /// - [storeName]: 초대 코드로 조회한 점포 이름. 승인 전에는 점포 문서를 읽을 수 없어 넘겨받는다
-  /// - [alias]: 점포 별명. 비어 있으면 별명 없이 신청한다. 검증 규칙은 `normalizeStoreAlias`
+  /// - [alias]: 점포 별명. 비어 있으면 별명 없이 신청한다. 점포 이름이 내 다른 점포와 겹치면
+  ///   비울 수 없다 (`StoreAliasRequiredException`). 검증 규칙은 `normalizeStoreAlias`
   /// - ADMIN 역할로는 신청할 수 없다 (`StoreAdminRoleChangeException`)
   Future<Either<Exception, void>> joinStore({
     required String storeId,
@@ -117,7 +118,8 @@ abstract interface class StoreUseCase {
   /// - 기기 시계가 서버 시각과 너무 다르면 `StoreDeviceClockMismatchException`
   Future<Either<Exception, void>> softDeleteStore(String storeId);
 
-  /// 점포 복구 (관리자용) — 기한이 지나면 Rules가 거부한다
+  /// 점포 복구 (관리자용)
+  /// - 서버 시각으로 기한이 지났으면 `StoreRestoreDeadlinePassedException`
   Future<Either<Exception, void>> restoreStore(String storeId);
 
   /// 영구 삭제 (관리자용) — 점포와 예약을 바로 지운다. 되돌릴 수 없다
@@ -174,6 +176,12 @@ class StoreUseCaseImpl implements StoreUseCase {
     return null;
   }
 
+  /// 공간마다 요금표를 요금 계산에 쓸 수 있는지 검증한다.
+  StoreException? _findPriceSettingError(Store store) =>
+      store.spaceOptions.every((space) => space.priceSetting.isValid)
+      ? null
+      : StorePriceSettingInvalidException(message: '요금표에 빈 요금이나 잘못된 시간대가 있음');
+
   @override
   Future<Either<Exception, Store>> createStore({
     required Store store,
@@ -181,12 +189,11 @@ class StoreUseCaseImpl implements StoreUseCase {
     required String memo,
   }) {
     return getCurrentUserOrThrow(_userRepository).flatMap((currentUser) {
-      final duplicateError = _findDuplicateNameError(
-        store: store,
-        currentUser: currentUser,
-      );
-      if (duplicateError != null) {
-        return TaskEither<Exception, Store>.left(duplicateError);
+      final validationError =
+          _findDuplicateNameError(store: store, currentUser: currentUser) ??
+          _findPriceSettingError(store);
+      if (validationError != null) {
+        return TaskEither<Exception, Store>.left(validationError);
       }
 
       final adminMemberInfo = StoreMemberInfo(
@@ -252,28 +259,31 @@ class StoreUseCaseImpl implements StoreUseCase {
     required StoreColor color,
     required String memo,
   }) {
-    return _rejectAdminRole(
-      role,
-      'ADMIN 역할로 가입 신청할 수 없습니다',
-    ).flatMap((_) => getCurrentUserOrThrow(_userRepository)).flatMap((
-      currentUser,
-    ) {
-      return TaskEither.fromEither(
-        normalizeStoreAlias(alias, currentUser: currentUser, storeId: storeId),
-      ).flatMap(
-        (normalizedAlias) => TaskEither(
-          () => _storeRepository.requestJoinStore(
-            storeId: storeId,
-            uid: currentUser.id,
-            role: role,
-            color: color,
-            storeName: storeName,
-            alias: normalizedAlias,
-            memo: memo,
-          ),
-        ),
-      );
-    }).run();
+    return _rejectAdminRole(role, 'ADMIN 역할로 가입 신청할 수 없습니다')
+        .flatMap((_) => getCurrentUserOrThrow(_userRepository))
+        .flatMap((currentUser) {
+          return TaskEither.fromEither(
+            normalizeStoreAlias(
+              alias,
+              currentUser: currentUser,
+              storeId: storeId,
+              storeName: storeName,
+            ),
+          ).flatMap(
+            (normalizedAlias) => TaskEither(
+              () => _storeRepository.requestJoinStore(
+                storeId: storeId,
+                uid: currentUser.id,
+                role: role,
+                color: color,
+                storeName: storeName,
+                alias: normalizedAlias,
+                memo: memo,
+              ),
+            ),
+          );
+        })
+        .run();
   }
 
   @override
@@ -448,12 +458,11 @@ class StoreUseCaseImpl implements StoreUseCase {
     required Store store,
   }) {
     return getCurrentUserOrThrow(_userRepository).flatMap((currentUser) {
-      final duplicateError = _findDuplicateNameError(
-        store: store,
-        currentUser: currentUser,
-      );
-      if (duplicateError != null) {
-        return TaskEither<Exception, void>.left(duplicateError);
+      final validationError =
+          _findDuplicateNameError(store: store, currentUser: currentUser) ??
+          _findPriceSettingError(store);
+      if (validationError != null) {
+        return TaskEither<Exception, void>.left(validationError);
       }
 
       return TaskEither(
@@ -492,9 +501,33 @@ class StoreUseCaseImpl implements StoreUseCase {
     return _storeRepository.softDeleteStore(storeId);
   }
 
+  /// 쓰기 전에 기한이 지났는지 서버 시각으로 확인한다. 기한이 지나도 TTL이 지우기 전까지는
+  /// 점포가 남아 있어, 그대로 쓰면 Rules가 거부해 권한 오류로만 보인다.
+  /// 서버 시각을 구하지 못하면 [softDeleteStore]처럼 확인 없이 시도한다
   @override
   Future<Either<Exception, void>> restoreStore(String storeId) {
-    return _storeRepository.restoreStore(storeId);
+    return getCurrentUserOrThrow(_userRepository).flatMap((currentUser) {
+      final info = currentUser.storeInfoOf(storeId);
+      return TaskEither(() async {
+        if (info != null && info.isScheduledForDeletion) {
+          final offsetResult = await _serverClockRepository
+              .getServerClockOffset();
+          final isDeadlinePassed = offsetResult.fold(
+            (_) => false,
+            (offset) =>
+                info.isDeletionDeadlinePassedAt(DateTime.now().add(offset)),
+          );
+          if (isDeadlinePassed) {
+            return left<Exception, void>(
+              StoreRestoreDeadlinePassedException(
+                message: '복구 기한이 지났습니다: $storeId',
+              ),
+            );
+          }
+        }
+        return _storeRepository.restoreStore(storeId);
+      });
+    }).run();
   }
 
   @override

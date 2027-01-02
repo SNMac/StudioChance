@@ -17,12 +17,15 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  ProviderContainer buildContainer({required List<String> storeIds}) {
+  ProviderContainer buildContainer({
+    required List<String> storeIds,
+    String uid = 'user-123',
+  }) {
     final container = ProviderContainer(
       overrides: [
         currentUserProvider.overrideWith(
           (ref) async => userError == null
-              ? fakeUserWithStores(storeIds)
+              ? fakeUserWithStores(storeIds).copyWith(id: uid)
               : throw userError!,
         ),
       ],
@@ -30,31 +33,6 @@ void main() {
     addTearDown(container.dispose);
     return container;
   }
-
-  test('선택되지 않은 점포를 선택에 추가한다', () async {
-    final container = buildContainer(storeIds: ['s1', 's2']);
-    await container.read(currentUserProvider.future);
-
-    final notifier = container.read(homeStoreFilterControllerProvider.notifier);
-    notifier.toggle('s1'); // s1 해제
-    expect(container.read(homeStoreFilterControllerProvider), {'s2'});
-
-    notifier.ensureSelected('s1');
-
-    expect(container.read(homeStoreFilterControllerProvider), {'s1', 's2'});
-  });
-
-  test('이미 선택된 점포면 상태가 그대로다', () async {
-    final container = buildContainer(storeIds: ['s1', 's2']);
-    await container.read(currentUserProvider.future);
-
-    final before = container.read(homeStoreFilterControllerProvider);
-    container
-        .read(homeStoreFilterControllerProvider.notifier)
-        .ensureSelected('s1');
-
-    expect(container.read(homeStoreFilterControllerProvider), before);
-  });
 
   test('사용자 정보를 다시 불러오는 동안에도 선택 상태를 유지한다', () async {
     final container = buildContainer(storeIds: ['s1', 's2']);
@@ -91,6 +69,41 @@ void main() {
     expect(container.read(currentUserProvider).hasError, isTrue);
     expect(selected.read(), {'s2'});
     expect(isFiltered.read(), isTrue);
+  });
+
+  group('계정별 저장', () {
+    /// [uid]로 로그인해 저장된 선택까지 불러온다
+    Future<ProviderContainer> signIn(String uid) async {
+      final container = buildContainer(storeIds: ['s1', 's2'], uid: uid);
+      container.listen(homeStoreFilterControllerProvider, (_, _) {});
+      await container.read(currentUserProvider.future);
+      await container.read(sharedPreferencesProvider.future);
+      return container;
+    }
+
+    Future<void> toggle(ProviderContainer container, String storeId) async {
+      container
+          .read(homeStoreFilterControllerProvider.notifier)
+          .toggle(storeId);
+      await pumpEventQueue();
+    }
+
+    test('다른 계정이 저장한 값은 적용되지 않는다', () async {
+      await toggle(await signIn('user-a'), 's1');
+
+      final other = await signIn('user-b');
+
+      expect(other.read(homeStoreFilterControllerProvider), {'s1', 's2'});
+    });
+
+    test('저장해도 다른 계정의 값을 바꾸지 않는다', () async {
+      await toggle(await signIn('user-a'), 's1');
+
+      await toggle(await signIn('user-b'), 's2');
+
+      final again = await signIn('user-a');
+      expect(again.read(homeStoreFilterControllerProvider), {'s2'});
+    });
   });
 
   test('뺀 점포가 있을 때만 필터 중이고 사용자 정보가 없으면 아니다', () async {

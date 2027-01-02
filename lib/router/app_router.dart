@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:studio_chance/presentation/commons/admin_store_registration/screens/admin_store_registration_screen.dart';
 import 'package:studio_chance/presentation/commons/consent_notice/consent_notice.dart';
 import 'package:studio_chance/presentation/commons/consent_notice/consent_notice_screen.dart';
 import 'package:studio_chance/presentation/commons/invite_code/controllers/invite_code_verification_controller.dart';
@@ -46,33 +45,15 @@ import 'package:studio_chance/router/router_path.dart';
 
 part 'app_router.g.dart';
 
-/// 역할 선택 → 점포 등록/초대 코드 하위 라우트 (onboarding, myPage 공유)
+/// 역할 선택 → 점포 생성/초대 코드 하위 라우트 (onboarding, myPage 공유)
 List<GoRoute> _roleSubRoutes() => [
+  // 점포 생성 (admin)
   GoRoute(
-    path: SCRoute.adminStoreRegistration.path,
-    builder: (context, state) => const AdminStoreRegistrationScreen(),
-    routes: [
-      // 점포 생성
-      GoRoute(
-        path: SCRoute.storeCreation.path,
-        builder: (context, state) => const StoreFormScreen(),
-        routes: _storeFormSubRoutes(),
-      ),
-      // 초대 코드 입력 (admin)
-      GoRoute(
-        path: SCRoute.inviteCodeForm.path,
-        builder: (context, state) => const InviteCodeInputScreen(),
-        routes: [
-          GoRoute(
-            path: SCRoute.inviteCodeVerified.path,
-            builder: (context, state) => const InviteCodeVerifiedScreen(),
-            routes: [_inviteCodeColorRoute()],
-          ),
-        ],
-      ),
-    ],
+    path: SCRoute.storeCreation.path,
+    builder: (context, state) => const StoreFormScreen(),
+    routes: _storeFormSubRoutes(),
   ),
-  // 초대 코드 입력 (staff, viewer)
+  // 초대 코드 입력 (staff, viewer). 가입 신청으로는 관리자가 될 수 없어 admin에는 두지 않는다
   GoRoute(
     path: SCRoute.inviteCodeForm.path,
     builder: (context, state) => const InviteCodeInputScreen(),
@@ -203,7 +184,7 @@ GoRoute myPageRoute() => GoRoute(
   pageBuilder: (context, state) =>
       _fadePage(state: state, child: const MyPageScreen()),
   routes: [
-    // 점포 추가 — 온보딩과 동일한 역할 선택 → 등록/초대 코드 플로우 재사용
+    // 점포 추가 — 온보딩과 동일한 역할 선택 → 점포 생성/초대 코드 플로우 재사용
     GoRoute(
       path: SCRoute.role.path,
       builder: (context, state) => const RoleSelectionScreen(),
@@ -363,9 +344,9 @@ GoRouter goRouter(Ref ref) {
 
       // 온보딩 섹션
       GoRoute(
-        path: '/onboarding',
+        path: onboardingPath,
         redirect: (context, state) {
-          if (state.fullPath == '/onboarding') {
+          if (state.fullPath == onboardingPath) {
             return SCRoute.onboardingConsent.fullPath;
           }
           return null;
@@ -416,7 +397,7 @@ GoRouter goRouter(Ref ref) {
 
       final isSplash = state.matchedLocation == SCRoute.splash.path;
       final isLoggingIn = state.matchedLocation == SCRoute.signIn.path;
-      final isOnboarding = state.matchedLocation.startsWith('/onboarding');
+      final isOnboarding = state.matchedLocation.startsWith(onboardingPath);
 
       // [Case 2] 로그인 필요
       if (status == AppStatus.unauthenticated) {

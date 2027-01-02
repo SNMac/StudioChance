@@ -22,6 +22,7 @@ import 'package:studio_chance/domain/use_cases/reservation_stats_use_case.dart';
 import 'package:studio_chance/domain/use_cases/reservation_stats_use_case_provider.dart';
 import 'package:studio_chance/presentation/home/widgets/home_tab_bar.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
+import 'package:studio_chance/presentation/stats/widgets/stats_totals_card.dart';
 import 'package:studio_chance/router/app_router.dart';
 import 'package:studio_chance/router/router_path.dart';
 
@@ -258,12 +259,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('점포별 비교'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('점포 필터'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('점포 s2').last);
-      await tester.pumpAndSettle();
-      Navigator.of(tester.element(find.text('점포 선택'))).pop();
-      await tester.pumpAndSettle();
+      await toggleStore(tester, '점포 s2');
 
       expect(find.text('점포별 비교'), findsNothing);
       expect(find.text('35,000원'), findsNothing);
@@ -776,24 +772,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 넘치면 RenderFlex overflow 예외로 실패한다. 오늘·이번 달·올해는 칸 폭도 확인한다
+      // 넘치면 RenderFlex overflow 예외로 실패한다
       expect(tester.takeException(), isNull);
-      final cellWidth = (width - horizontalPadding * 2) / 3;
-      for (final title in ['오늘', '이번 달', '올해']) {
-        final cell = find.ancestor(
-          of: find.text(title),
-          matching: find.byType(Column),
-        );
-        final amount = tester.renderObject<RenderParagraph>(
-          find.descendant(
-            of: cell.first,
-            matching: find.text('24,691,357,802원'),
-          ),
-        );
-        // 칸을 넘으면 예외 없이 잘리므로, 잘리지 않았을 때의 폭을 잰다
+      // 오늘·이번 달·올해의 금액은 칸을 넘어도 예외 없이 잘리므로 따로 확인한다
+      final amounts = find.descendant(
+        of: find.byType(StatsTotalsCard),
+        matching: find.text('24,691,357,802원'),
+      );
+      expect(amounts, findsNWidgets(3));
+      for (final amount in tester.renderObjectList<RenderParagraph>(amounts)) {
         expect(
-          amount.getMaxIntrinsicWidth(double.infinity),
-          lessThanOrEqualTo(cellWidth),
+          amount.size.width,
+          greaterThanOrEqualTo(amount.getMaxIntrinsicWidth(double.infinity)),
         );
       }
     });

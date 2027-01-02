@@ -2,12 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/common/enums/weekday.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_controllerable.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_update_controller.dart';
+import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_providers.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
@@ -25,21 +22,10 @@ class PriceDaysInputScreen extends ConsumerWidget {
     final int spaceIndex = args['spaceIndex'] as int;
     final int groupIndex = args['groupIndex'] as int;
 
-    final List<SpaceOption> spaceOptions;
-    final StoreFormControllerable notifier;
-
-    if (storeToEdit != null) {
-      spaceOptions = ref.watch(
-        storeUpdateControllerProvider(storeToEdit)
-            .select((s) => s.spaceOptions),
-      );
-      notifier = ref.read(storeUpdateControllerProvider(storeToEdit).notifier);
-    } else {
-      spaceOptions = ref.watch(
-        storeCreationControllerProvider.select((s) => s.spaceOptions),
-      );
-      notifier = ref.read(storeCreationControllerProvider.notifier);
-    }
+    final spaceOptions = ref.watch(
+      storeFormProviderOf(storeToEdit).select((s) => s.spaceOptions),
+    );
+    final notifier = ref.read(storeFormNotifierOf(storeToEdit));
 
     if (spaceIndex >= spaceOptions.length ||
         groupIndex >= spaceOptions[spaceIndex].priceSetting.dayGroups.length) {
@@ -90,8 +76,7 @@ class PriceDaysInputScreen extends ConsumerWidget {
                 final isSelected = selectedDays.contains(day);
                 final isDisabled = unavailableDays.contains(day);
 
-                return TitleSelectionButton<Weekday>(
-                  value: day,
+                return TitleSelectionButton(
                   title: day.displayName,
                   isSelected: isSelected,
                   onPressed: isDisabled

@@ -2,12 +2,20 @@ import 'package:material_ui/material_ui.dart';
 
 final RegExp _hangulPattern = RegExp(r'\p{Script=Hangul}', unicode: true);
 
+/// '확인해 주세요'처럼 한글 뒤에 오는 '주세요' 앞의 공백
+final RegExp _spaceBeforeRequestPattern = RegExp(
+  r'(?<=\p{Script=Hangul}) (?=주세요)',
+  unicode: true,
+);
+
 extension StringExtension on String {
   /// 한글이 단어 중간에서 줄바꿈되지 않게 한글과 붙어 있는 글자 사이에 ZWJ를 넣은 [TextSpan]
   ///
   /// 영문·주소·오류 코드는 원래 단어나 기호에서 줄이 바뀌므로 그대로 둔다. ZWJ를 넣으면
   /// 오히려 단어 중간에서 끊긴다. 이모지는 여러 코드로 이루어지기도 해서 쪼개지지 않게
   /// 눈에 보이는 글자 단위로 다룬다
+  ///
+  /// '주세요.'만 다음 줄에 남지 않게 그 앞의 공백은 줄바꿈 없는 공백(U+00A0)으로 바꾼다
   ///
   /// 자간은 ZWJ에도 붙어 한글 사이만 두 배로 벌어지므로, ZWJ를 자간이 없는 조각으로 나눈다
   TextSpan toZwjSpan({TextStyle? style}) => TextSpan(
@@ -26,7 +34,8 @@ extension StringExtension on String {
     final pieces = <String>[];
     final buffer = StringBuffer();
     String? previous;
-    for (final current in characters) {
+    final text = replaceAll(_spaceBeforeRequestPattern, '\u00A0');
+    for (final current in text.characters) {
       if (previous != null && _shouldJoin(previous, current)) {
         pieces.add(buffer.toString());
         buffer.clear();

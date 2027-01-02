@@ -34,18 +34,6 @@ abstract class UserStoreInfoModel with _$UserStoreInfoModel {
   factory UserStoreInfoModel.fromJson(Map<String, dynamic> json) =>
       _$UserStoreInfoModelFromJson(json);
 
-  factory UserStoreInfoModel.fromEntity(UserStoreInfo entity) {
-    return UserStoreInfoModel(
-      name: entity.name,
-      alias: entity.alias,
-      role: entity.role,
-      color: entity.color,
-      memo: entity.memo,
-      isPending: entity.isPending,
-      deletedAt: entity.deletedAt,
-    );
-  }
-
   UserStoreInfo toEntity({required String storeId}) {
     return UserStoreInfo(
       id: storeId,

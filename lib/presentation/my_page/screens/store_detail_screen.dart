@@ -24,6 +24,7 @@ import 'package:studio_chance/presentation/commons/widgets/safe_area_with_paddin
 import 'package:studio_chance/presentation/my_page/widgets/pending_member_modal.dart';
 import 'package:studio_chance/presentation/commons/widgets/store_color_dot.dart';
 import 'package:studio_chance/presentation/commons/widgets/store_deletion_notice.dart';
+import 'package:studio_chance/presentation/commons/widgets/store_load_failure.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/my_store_settings_controller.dart';
 import 'package:studio_chance/presentation/providers/server_clock_offset_provider.dart';
@@ -81,7 +82,7 @@ class _StoreDetailScreenState extends ConsumerState<StoreDetailScreen>
     final isAdmin = myInfo.role == UserRole.admin;
     final deletionDeadline = myInfo.deletionDeadline;
     final canManageStore = myInfo.canManageStore;
-    final store = storeAsync.asData?.value;
+    final store = storeAsync.value;
     // 점포 자체를 관리하는 화면이라 앱바와 확인 문구에 내 별명이 아니라 점포 이름을 쓴다.
     // 별명은 '내 설정' 첫 행에 보인다
     final storeName = store?.name ?? myInfo.name;
@@ -121,7 +122,10 @@ class _StoreDetailScreenState extends ConsumerState<StoreDetailScreen>
                         ),
                         TitleNavigationButton(
                           title: '승인 대기',
-                          content: '${store?.waitingMemberInfos.length ?? 0}명',
+                          // 점포를 읽기 전에는 대기자가 없는 것처럼 보이지 않게 비운다
+                          content: store == null
+                              ? null
+                              : '${store.waitingMemberInfos.length}명',
                           isChangeable: true,
                           onPressed: () =>
                               showPendingMemberModal(context, _storeId),
@@ -132,8 +136,10 @@ class _StoreDetailScreenState extends ConsumerState<StoreDetailScreen>
                   _MySettingsSection(info: myInfo),
 
                   _MembersSection(
+                    storeId: _storeId,
                     store: store,
                     isLoading: storeAsync.isLoading,
+                    hasError: storeAsync.hasError,
                     myUid: myUid,
                     // 삭제 예정 점포에서는 멤버 관리를 할 수 없다
                     canManageMembers: canManageStore,
@@ -319,20 +325,28 @@ class _MySettingsSection extends ConsumerWidget {
 /// 멤버 목록. 멤버를 관리할 수 있으면 내가 아닌 행을 탭해 멤버 화면을 연다
 class _MembersSection extends StatelessWidget {
   const _MembersSection({
+    required this.storeId,
     required this.store,
     required this.isLoading,
+    required this.hasError,
     required this.myUid,
     required this.canManageMembers,
     required this.onMemberPressed,
   });
 
+  final String storeId;
   final Store? store;
   final bool isLoading;
+
+  /// 자동으로 다시 시도하는 동안에는 [isLoading]과 함께 true다
+  final bool hasError;
   final String myUid;
 
   /// 관리자이고 점포가 삭제 예정이 아닐 때만 역할 변경·추방을 한다
   final bool canManageMembers;
   final ValueChanged<StoreMemberInfo> onMemberPressed;
+
+  static const _loadFailureTitle = '멤버를 불러오지 못했습니다';
 
   @override
   Widget build(BuildContext context) {
@@ -341,14 +355,23 @@ class _MembersSection extends StatelessWidget {
       return GroupedFormContainer(
         header: const GroupedFormCaption.header('멤버'),
         children: [
-          SizedBox(
-            height: 48,
-            child: Center(
-              child: isLoading
-                  ? const CircularProgressIndicator.adaptive()
-                  : const Text('멤버를 불러오지 못했습니다'),
+          if (hasError)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 16),
+              child: StoreLoadFailure(
+                storeId: storeId,
+                title: _loadFailureTitle,
+              ),
+            )
+          else
+            SizedBox(
+              height: 48,
+              child: Center(
+                child: isLoading
+                    ? const CircularProgressIndicator.adaptive()
+                    : const Text(_loadFailureTitle),
+              ),
             ),
-          ),
         ],
       );
     }

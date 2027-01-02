@@ -114,6 +114,29 @@ void main() {
       ).called(1);
     });
 
+    test('비어 있고 점포 이름이 다른 점포의 화면 이름과 같으면 지우지 않는다', () async {
+      // store-123에 store-456의 점포 이름을 별명으로 붙인 상태
+      when(() => mockRepo.getCurrentUser()).thenAnswer(
+        (_) async => right(
+          user.copyWith(
+            storeInfos: [
+              user.storeInfos.first.copyWith(alias: '강남역 2호점'),
+              user.storeInfos.last,
+            ],
+          ),
+        ),
+      );
+
+      final result = await save('store-456', '   ');
+
+      expect(expectLeft(result), isA<StoreAliasRequiredException>());
+      verifyNeverSaved();
+    });
+
+    test('비어 있고 내 점포 항목을 찾지 못하면 겹치는지 확인하지 않고 지운다', () async {
+      expectRight(await save('store-unknown', ''));
+    });
+
     test('점포 이름과 같은 별명도 저장한다', () async {
       expectRight(await save('store-123', '테스트 점포'));
     });

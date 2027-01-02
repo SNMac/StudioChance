@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/common/exceptions/auth_exceptions.dart';
 import 'package:studio_chance/domain/entities/user.dart';
+import 'package:studio_chance/domain/use_cases/auth_use_case.dart';
 import 'package:studio_chance/domain/use_cases/auth_use_case_provider.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 
@@ -15,22 +16,25 @@ class SignInController extends _$SignInController {
     return const AsyncData(null);
   }
 
-  Future<void> signInWithGoogle() async {
-    state = const AsyncLoading();
-
-    final useCase = ref.read(authUseCaseProvider);
-    final result = await useCase.signInWithGoogle();
-
-    _handleAuthResult(result);
+  Future<void> signInWithGoogle() {
+    return _signIn((useCase) => useCase.signInWithGoogle());
   }
 
-  Future<void> signInWithApple() async {
-    state = const AsyncLoading();
+  Future<void> signInWithApple() {
+    return _signIn((useCase) => useCase.signInWithApple());
+  }
 
-    final useCase = ref.read(authUseCaseProvider);
-    final result = await useCase.signInWithApple();
-
-    _handleAuthResult(result);
+  Future<void> _signIn(
+    Future<Either<Exception, User>> Function(AuthUseCase useCase) request,
+  ) async {
+    // autoDispose라 요청하는 동안 화면이 닫히면 정리되고, 그 뒤 state나 ref를 쓰면 예외가 난다
+    final link = ref.keepAlive();
+    try {
+      state = const AsyncLoading();
+      _handleAuthResult(await request(ref.read(authUseCaseProvider)));
+    } finally {
+      link.close();
+    }
   }
 
   void _handleAuthResult(Either<Exception, User> result) {

@@ -13,6 +13,7 @@ Flutter는 한글을 글자 단위로 줄바꿈하고, 단어 단위로 바꾸�
 - 메모와 입금·확정 안내문에는 입력하는 곳과 미리 보는 화면 모두 적용하지 않는다. 사용자가 쓰거나 복사해 보내는 글이라 ZWJ가 섞이면 안 된다
 - 길게 눌러 복사할 수 있는 동의 안내문(`ConsentNoticeBody`)도 복사한 글에 ZWJ가 섞이지 않게 `Text`를 쓴다
 - `AppText`를 쓸 수 없는 곳(`TextSpan`, `TextPainter`)에서는 `toZwjSpan()`을 쓴다. ZWJ를 직접 넣은 문자열을 그리면 자간이 ZWJ에도 붙어 한글 사이만 벌어진다. ZWJ가 들어간 글은 저장·비교·검색·복사할 값에 쓰지 않는다
+- '확인해 주세요'의 '주세요' 앞 공백에서도 줄이 바뀌지 않는다. `toZwjSpan()`이 그릴 때만 줄바꿈 없는 공백(`U+00A0`)으로 바꾸므로 원문에는 보통 공백을 쓴다
 - ZWJ는 앞뒤 글자 중 하나라도 한글일 때만 넣는다. 영문·주소·오류 코드에 넣으면 `/`나 `-`에서 줄이 바뀌지 못해 오히려 단어 중간에서 끊긴다
 
 ## 고정 폭 숫자
@@ -40,14 +41,16 @@ Pretendard의 숫자는 기본으로 글자마다 폭이 다르다(`1`이 `4`보
 
 ## 화면 전환 전 데이터 로딩 패턴
 
-화면/모달을 열기 전에 데이터를 조회할 때 (구현 예시: `home_screen.dart` `_onAddReservation`):
-- 탭 즉시 `_isLoading = true`로 중복 호출을 막고, fetch와 동시에 1초 `Timer`를 시작해 만료되면 `_showOverlay = true`로 `LoadingOverlay`(Stack 최상단, Scaffold 전체를 덮음)를 띄운다
+화면/모달을 열기 전에 데이터를 조회할 때 (구현 예시: `home_screen.dart` `_loadSpaceOptionsForModal`):
+- 탭 즉시 `_isLoadingForModal = true`로 두고(부르는 쪽이 이 값을 먼저 보고 중복 호출을 막는다), fetch와 동시에 1초 `Timer`를 시작해 만료되면 `_showLoadingOverlay = true`로 `LoadingOverlay`(Stack 최상단, Scaffold 전체를 덮음)를 띄운다
 - 1초를 기다리는 이유: 바로 띄우면 캐시 히트처럼 빠른 응답에서도 오버레이가 깜빡인다. 느릴 때만 보이게 한다
-- 완료·오류 모두 `finally`에서 타이머 취소와 두 플래그 reset. 화면 전환은 `finally` 이후에 한다
+- 완료·오류 모두 `finally`에서 타이머 취소와 두 플래그 reset. 화면 전환은 그 뒤에 부르는 쪽(`_onOpenDetailModal`·`_onAddReservation`)이 한다
 - `dispose()`에서 타이머를 취소한다
 
 ## 불러오지 못했을 때
 
 - 보여줄 것이 하나도 없으면 `LoadFailure`(`commons/widgets/load_failure.dart`)로 알리고 다시 시도하게 한다
 - Provider가 예외를 던지면 Riverpod이 자동으로 다시 시도한다(기본 10번, 약 38초). 그동안 `isLoading`은 계속 true이고 `.future`는 완료되지 않으므로, 오류를 바로 알리려면 `isLoading`과 관계없이 `hasError`를 본다
+  - 이때의 상태는 `AsyncLoading`이라 `asData`는 이전 값이 있어도 null이고 `when`은 `error`가 아니라 `loading`을 부른다. 이전 값은 `value`로 읽는다
 - 로그인한 사용자의 정보(`currentUserProvider`)는 화면에서 `value`로, Provider에서 `watchLatestUser`로 읽는다. `asData`는 다시 읽지 못하면 null이 되어 예약과 점포가 모두 사라지고, 추방된 것처럼 보인다
+- 점포 정보(`storeDetailProvider`)는 점포가 없거나 읽을 권한이 없을 때만 null이고, 그 밖의 실패는 오류다. 네트워크 오류만 자동으로 다시 시도한다. 화면에서는 `StoreLoadFailure`(`commons/widgets/store_load_failure.dart`)로 알린다

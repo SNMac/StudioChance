@@ -7,6 +7,12 @@ import 'package:studio_chance/constants/ui_constants.dart';
 /// 320은 가장 좁은 Android 기기, 375는 iOS 최소 지원 기기(iPhone SE) 논리 폭이다.
 const maxTextScaleTestScreenWidths = [320.0, 375.0];
 
+/// 입력할 수 있는 길이(`maxStoreNameCharCount`)보다 한 글자 긴 점포명
+const longStoreName = '스튜디오찬스수원영통구중부대로점';
+
+/// `formattedDateTime`이 만드는 가장 긴 형태 (두 자리 월·일, 요일, 시각)
+const longestDateTimeText = '2026. 11. 01. (일) 22:00';
+
 /// [child]를 앱 상한 배율([maxTextScaleFactor])로 렌더링한다.
 ///
 /// 폭은 모달 시트의 폼 컨테이너와 같다 — 화면 폭에서 시트 좌우 여백

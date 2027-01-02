@@ -28,9 +28,6 @@ class MonthlyCalendarGrid extends ConsumerWidget {
     required this.reservationDots,
   });
 
-  /// 해당 월의 날짜 수 계산
-  int _daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final year = displayedMonth.year;
@@ -41,17 +38,10 @@ class MonthlyCalendarGrid extends ConsumerWidget {
     final firstDayOfMonth = DateTime(year, month, 1);
     final startWeekday = firstDayOfMonth.weekday % 7;
 
-    final totalDays = _daysInMonth(year, month);
-
     // 탭에 다시 들어오면 다시 빌드해 오늘 날짜를 새로 구한다. 앱을 켠 채 자정을 넘길 수 있다
     TabScope.isActiveOf(context);
     // 오늘 날짜 — 루프 밖에서 한 번만 계산 (35개 셀 공유)
     final today = DateTime.now();
-
-    // 이전 달 정보
-    final prevMonth = month == 1 ? 12 : month - 1;
-    final prevYear = month == 1 ? year - 1 : year;
-    final prevMonthDays = _daysInMonth(prevYear, prevMonth);
 
     // 선택된 3일 범위. 3일 캘린더를 넘길 때마다 바뀌므로, 점을 계산하는 부모 대신 여기서 구독한다
     final selectedStartDate = ref.watch(
@@ -62,8 +52,17 @@ class MonthlyCalendarGrid extends ConsumerWidget {
       selectedStartDate.month,
       selectedStartDate.day,
     );
-    final selectedDay2 = selectedDay1.add(const Duration(days: 1));
-    final selectedDay3 = selectedDay1.add(const Duration(days: 2));
+    // 서머타임이 있는 시간대에서도 자정이 되도록 24시간을 더하지 않고 날짜로 만든다
+    final selectedDay2 = DateTime(
+      selectedDay1.year,
+      selectedDay1.month,
+      selectedDay1.day + 1,
+    );
+    final selectedDay3 = DateTime(
+      selectedDay1.year,
+      selectedDay1.month,
+      selectedDay1.day + 2,
+    );
 
     final holidays = ref.watch(
       holidayCalendarControllerProvider.select((s) => s.calendar),
@@ -76,45 +75,21 @@ class MonthlyCalendarGrid extends ConsumerWidget {
             children: List.generate(7, (col) {
               final cellIndex = row * 7 + col;
 
-              // 날짜 및 현재 달 여부 결정
-              final bool isCurrentMonth;
-              final int day;
-              final int cellYear;
-              final int cellMonth;
-
-              if (cellIndex < startWeekday) {
-                // 이전 달 날짜
-                isCurrentMonth = false;
-                day = prevMonthDays - startWeekday + cellIndex + 1;
-                cellYear = prevYear;
-                cellMonth = prevMonth;
-              } else if (cellIndex < startWeekday + totalDays) {
-                // 현재 달 날짜
-                isCurrentMonth = true;
-                day = cellIndex - startWeekday + 1;
-                cellYear = year;
-                cellMonth = month;
-              } else {
-                // 다음 달 날짜
-                isCurrentMonth = false;
-                day = cellIndex - startWeekday - totalDays + 1;
-                final nextMonth = month == 12 ? 1 : month + 1;
-                final nextYear = month == 12 ? year + 1 : year;
-                cellYear = nextYear;
-                cellMonth = nextMonth;
-              }
-
-              final cellDate = DateTime(cellYear, cellMonth, day);
+              // 1일보다 앞이거나 말일보다 뒤인 칸은 이전·다음 달의 날짜가 된다
+              final cellDate = DateTime(
+                year,
+                month,
+                cellIndex - startWeekday + 1,
+              );
+              final day = cellDate.day;
+              final isCurrentMonth = cellDate.month == month;
               // 첫 달과 마지막 달에는 캘린더 범위 밖의 날짜도 보인다
               final isInCalendar =
                   !cellDate.isBefore(calendarStart) &&
                   cellDate.isBefore(calendarEnd);
 
               // 오늘 날짜 판별 (today는 루프 밖에서 한 번만 계산)
-              final bool isToday =
-                  cellDate.year == today.year &&
-                  cellDate.month == today.month &&
-                  cellDate.day == today.day;
+              final isToday = DateUtils.isSameDay(cellDate, today);
 
               // 기본 텍스트 색상 (요일·공휴일 기준)
               final baseColor = switch (calendarDayKindOf(cellDate, holidays)) {

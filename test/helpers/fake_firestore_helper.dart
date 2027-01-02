@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -39,24 +38,23 @@ import 'package:studio_chance/constants/data_constants.dart';
 /// - `FieldValue.serverTimestamp()`: 패키지 내부 clock으로 대체되어 null이 아닌 실제 Timestamp를 반환한다
 /// - `AggregateQuery.count()`: 3.x 이상에서 지원하며, 이하 버전은 테스트가 실패할 수 있다
 /// - Firestore Security Rules: 적용되지 않는다
+/// - `runTransaction`: 핸들러를 한 번만 실행하고(충돌 재시도 없음), 핸들러가 실패해도 앞서 한 쓰기를
+///   되돌리지 않는다. 없는 문서를 `update`해도 트랜잭션은 성공하고, 오류는 트랜잭션 밖에서
+///   처리되지 않은 비동기 오류로 난다
 /// - `where(field, isNull: true)`: 필드가 아예 없는 문서도 매치시킨다. 실제 Firestore는
 ///   필터 대상 필드가 없는 문서를 결과에서 제외하므로, 이 필터에 의존하는 쿼리는
 ///   테스트를 통과해도 실제 환경에서 빈 결과를 낸다 (getStoreByInviteCode에서 실제로 발생.
 ///   이 쿼리는 지금 Functions의 lookupInviteCode로 옮겨져 에뮬레이터 테스트가 지킨다).
 class FakeFirestoreHelper {
-  static final _random = Random();
+  static int _generatedIdCount = 0;
 
   /// 격리된 FakeFirebaseFirestore 인스턴스를 만든다.
   ///
   /// 각 테스트의 setUp에서 호출해 깨끗한 상태로 시작한다.
   static FakeFirebaseFirestore create() => FakeFirebaseFirestore();
 
-  /// 테스트별 고유 문서 ID를 만든다. 테스트 데이터의 가독성을 위해 쓴다.
-  static String generateId() {
-    final ms = DateTime.now().millisecondsSinceEpoch;
-    final suffix = _random.nextInt(99999).toString().padLeft(5, '0');
-    return '${ms}_$suffix';
-  }
+  /// 겹치지 않는 문서 ID를 만든다. 실패 메시지에서 구분하기 쉽도록 차례로 센 번호를 쓴다.
+  static String generateId() => 'id-${++_generatedIdCount}';
 }
 
 /// 나눠 저장된 사용자 정보(ADR-0009)를 테스트에서 읽고 쓰는 도우미

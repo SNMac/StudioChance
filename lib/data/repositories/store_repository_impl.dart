@@ -88,9 +88,10 @@ class StoreRepositoryImpl implements StoreRepository {
       }
 
       final memberInfosFuture = _fetchMembersWithRoles(storeModel.memberById);
+      // 위 조회가 먼저 실패하면 이 결과는 기다리지 않는다. 그때 처리되지 않은 오류로 남지 않게 한다
       final waitingInfosFuture = _fetchMembersWithRoles(
         storeModel.waitingMemberById,
-      );
+      )..ignore();
       final memberInfos = await memberInfosFuture;
       final waitingInfos = await waitingInfosFuture;
 

@@ -21,6 +21,9 @@ abstract interface class StoreDataSource {
   ///
   /// [store].id를 문서 ID로 쓴다. 저장됐는데 응답만 받지 못해 다시 저장해도
   /// 같은 문서에 쓰므로 점포가 두 개가 되지 않는다.
+  ///
+  /// 점포 ID의 표식(`storeIds/{storeId}`)을 함께 쓴다. Rules가 표식 없는 점포 생성을 거부하고,
+  /// 점포가 지워지면 Functions의 `cascadeStoreDelete`가 표식을 지운다 (ADR-0013).
   Future<StoreModel> createStore(
     StoreModel store,
     String uid,
@@ -177,6 +180,10 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
 
       await writeToServer(_firestore, (tx) {
         tx.set(docRef, json);
+        tx.set(
+          _firestore.collection(storeIdsCollection).doc(store.id),
+          <String, dynamic>{},
+        );
         tx.set(_storeInfoRef(uid, store.id), {
           ...creatorInfo.toJson(),
           'updatedAt': FieldValue.serverTimestamp(),
@@ -249,7 +256,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
-      });
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
@@ -330,7 +337,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
-      });
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
@@ -359,11 +366,13 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
     }
   }
 
-  /// 점포 문서가 없어졌으면 [uid]의 점포 항목만 지운다. 점포가 남아 있으면 지우지 않고 false
+  /// 점포 문서가 없어졌거나 [uid]가 이미 점포에서 빠졌으면 [uid]의 점포 항목만 지운다.
+  /// 점포를 읽을 수 있으면 지우지 않고 false
   ///
-  /// 점포 항목만 남으면 나가기와 계정 삭제가 없는 점포를 고치려다 계속 거부된다. Rules는 없는
-  /// 문서도 권한 없음으로 거부하므로, 나가기에 이어 점포 읽기까지 거부되면 없어진 것으로 본다.
-  /// - 점포가 남아 있으면 관리자의 나가기만 거부되고, 관리자는 점포를 읽을 수 있다
+  /// 점포 항목만 남으면 나가기와 계정 삭제가 점포를 고치려다 계속 거부된다. Rules는 없는 문서도
+  /// 권한 없음으로 거부하므로, 나가기에 이어 점포 읽기까지 거부되면 점포 항목만 남은 것으로 본다.
+  /// - 추방되거나 거절되어 멤버와 승인 대기 명단에서 빠진 사람은 나가기와 점포 읽기가 모두 거부된다
+  /// - 관리자도 나가기가 거부되지만 점포를 읽을 수 있다
   /// - 이 전제는 `functions/src/rules/stores.test.ts`가 고정한다
   Future<bool> _deleteStoreInfoIfStoreGone(String storeId, String uid) {
     return _firestore.runTransaction((transaction) async {
@@ -375,7 +384,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
       }
       transaction.delete(_storeInfoRef(uid, storeId));
       return true;
-    });
+    }, maxAttempts: serverWriteMaxAttempts);
   }
 
   @override
@@ -397,6 +406,17 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
           'updatedAt': FieldValue.serverTimestamp(),
         });
       });
+    } on FirebaseException catch (e, stackTrace) {
+      // 초대 코드를 조회한 뒤 만료된 경우가 대부분이라 일반 권한 오류로 알리지 않는다
+      throw handleFirestoreError(
+        e.code == 'permission-denied'
+            ? StoreJoinRequestDeniedException(
+                message: e.message ?? '가입 신청이 거부되었습니다: $storeId',
+                code: e.code,
+              )
+            : e,
+        stackTrace,
+      );
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
@@ -489,7 +509,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         for (final uid in applicantUids) {
           transaction.delete(_storeInfoRef(uid, storeId));
         }
-      });
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
@@ -527,7 +547,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
-      });
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }
@@ -553,7 +573,7 @@ class StoreFirestoreDataSource extends FirestoreDataSourceBase
         for (final uid in uids) {
           transaction.delete(_storeInfoRef(uid, storeId));
         }
-      });
+      }, maxAttempts: serverWriteMaxAttempts);
     } catch (e, stackTrace) {
       throw handleFirestoreError(e, stackTrace);
     }

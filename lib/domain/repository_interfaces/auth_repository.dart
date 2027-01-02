@@ -36,8 +36,17 @@ abstract interface class AuthRepository {
   /// 서버의 최신 상태를 받아 연동된 소셜 계정을 돌려준다
   Future<Either<Exception, List<SocialProvider>>> refreshLinkedProviders();
 
+  /// 서버가 이 기기의 로그인을 아직 받아 주는지. 계정이 삭제·정지되었거나 세션이 끊겼으면 false다
+  /// - 네트워크 오류처럼 알 수 없으면 left
+  Future<Either<Exception, bool>> isSessionValid();
+
   /// 소셜 계정 연동
   Future<Either<Exception, void>> linkProvider(SocialProvider provider);
+
+  /// Apple로 재인증해 Apple 토큰을 revoke한다. Apple 연동을 해제하기 전에 부른다
+  /// - 재인증이나 revoke가 실패하면 left. [prepareDeletion]과 달리 설정 오류여도 넘어가지 않는다
+  /// - 취소·네트워크 오류가 아닌 revoke 실패는 `AuthOperationNotAllowedException`
+  Future<Either<Exception, void>> reauthenticateAndRevokeApple();
 
   /// 소셜 계정 연동 해제. 마지막 하나인지는 확인하지 않는다
   Future<Either<Exception, void>> unlinkProvider(SocialProvider provider);

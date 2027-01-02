@@ -61,8 +61,9 @@ class _PrivacySettingsScreenState extends ConsumerState<PrivacySettingsScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen(currentUserProvider, (_, user) {
+      // 다시 읽지 못했으면 값은 저장하기 전의 것이다
+      if (user.isLoading || user.hasError || !user.hasValue) return;
       // 저장하는 동안 온 것은 저장하기 전의 값일 수 있다
-      if (user.isLoading || !user.hasValue) return;
       if (ref.read(consentControllerProvider).isLoading) return;
       setState(_changed.clear);
     });

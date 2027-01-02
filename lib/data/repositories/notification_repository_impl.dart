@@ -32,7 +32,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
   final OfflineChecker _isOffline;
   final NonFatalErrorRecorder _recordNonFatalError;
 
-  /// 마지막으로 등록한 이 기기의 FID. 로그아웃할 때 지울 문서를 찾는 데 쓴다
+  /// 이번 실행에서 마지막으로 등록한 이 기기의 FID. 로그아웃할 때 지울 문서를 찾는 데 쓴다
   String? _lastFid;
 
   NotificationRepositoryImpl({
@@ -53,8 +53,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
       _logger.i('알림 권한 요청 결과: ${settings.authorizationStatus}');
       return right(granted);
-    } catch (e) {
-      _logger.e('알림 권한 요청 실패');
+    } catch (e, stackTrace) {
+      _logger.e('알림 권한 요청 실패', error: e, stackTrace: stackTrace);
       return left(toException(e));
     }
   }
@@ -64,8 +64,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
     try {
       await _notificationDataSource.enableForegroundPresentation();
       return right(null);
-    } catch (e) {
-      _logger.e('포그라운드 알림 표시 설정 실패');
+    } catch (e, stackTrace) {
+      _logger.e('포그라운드 알림 표시 설정 실패', error: e, stackTrace: stackTrace);
       return left(toException(e));
     }
   }
@@ -76,7 +76,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
       await _notificationDataSource.register();
       return right(null);
     } catch (e, stackTrace) {
-      _logger.e('FCM 등록 실패');
+      _logger.e('FCM 등록 실패', error: e, stackTrace: stackTrace);
       unawaited(_recordRegisterFailure(e, stackTrace));
       return left(toException(e));
     }
@@ -109,15 +109,15 @@ class NotificationRepositoryImpl implements NotificationRepository {
       final fidHead = fid.length > 8 ? fid.substring(0, 8) : fid;
       _logger.i('기기 등록 완료\nuid: $uid\nFID 앞부분: $fidHead');
       return right(null);
-    } catch (e) {
-      _logger.e('기기 등록 실패');
+    } catch (e, stackTrace) {
+      _logger.e('기기 등록 실패', error: e, stackTrace: stackTrace);
       return left(toException(e));
     }
   }
 
   @override
   Future<void> unregister() async {
-    final fid = _lastFid;
+    final fid = _lastFid ?? await _findInstallationId();
     if (fid == null) return;
     _lastFid = null;
 
@@ -143,6 +143,18 @@ class NotificationRepositoryImpl implements NotificationRepository {
       );
     } catch (e) {
       _logger.w('FCM 등록 해제 실패 (무시)', error: e);
+    }
+  }
+
+  /// 이번 실행에서 등록하지 못했어도 지난 실행에서 만든 문서가 남아 있을 수 있어 FID를 직접 구한다
+  Future<String?> _findInstallationId() async {
+    try {
+      return await _notificationDataSource.getInstallationId().timeout(
+        _unregisterStepTimeout,
+      );
+    } catch (e, stackTrace) {
+      _logger.w('FID 조회 실패 (무시)', error: e, stackTrace: stackTrace);
+      return null;
     }
   }
 
@@ -173,8 +185,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
         },
       );
       return right(null);
-    } catch (e) {
-      _logger.e('로컬 알림 초기화 실패');
+    } catch (e, stackTrace) {
+      _logger.e('로컬 알림 초기화 실패', error: e, stackTrace: stackTrace);
       return left(toException(e));
     }
   }
@@ -190,8 +202,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
         payload: jsonEncode(message.data),
       );
       return right(null);
-    } catch (e) {
-      _logger.e('로컬 알림 표시 실패');
+    } catch (e, stackTrace) {
+      _logger.e('로컬 알림 표시 실패', error: e, stackTrace: stackTrace);
       return left(toException(e));
     }
   }

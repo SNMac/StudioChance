@@ -14,18 +14,8 @@ double currentTimeTopPosition(double hourHeight) {
       currentTimeCapsuleHeight / 2;
 }
 
-/// 현재 시간 캡슐 위젯 (고정 시간 열 Stack의 직접 자식으로 배치)
-/// Positioned를 직접 반환하므로 타이머 rebuild 시 top 위치가 자동 갱신됨
-class CurrentTimeCapsule extends StatefulWidget {
-  const CurrentTimeCapsule({super.key, required this.hourHeight});
-
-  final double hourHeight;
-
-  @override
-  State<CurrentTimeCapsule> createState() => _CurrentTimeCapsuleState();
-}
-
-class _CurrentTimeCapsuleState extends State<CurrentTimeCapsule> {
+/// 분이 바뀔 때마다 다시 빌드한다
+mixin _MinuteTicker<T extends StatefulWidget> on State<T> {
   late Timer _timer;
 
   @override
@@ -58,7 +48,21 @@ class _CurrentTimeCapsuleState extends State<CurrentTimeCapsule> {
     _timer.cancel();
     super.dispose();
   }
+}
 
+/// 현재 시간 캡슐 위젯 (고정 시간 열 Stack의 직접 자식으로 배치)
+/// Positioned를 직접 반환하므로 타이머 rebuild 시 top 위치가 자동 갱신됨
+class CurrentTimeCapsule extends StatefulWidget {
+  const CurrentTimeCapsule({super.key, required this.hourHeight});
+
+  final double hourHeight;
+
+  @override
+  State<CurrentTimeCapsule> createState() => _CurrentTimeCapsuleState();
+}
+
+class _CurrentTimeCapsuleState extends State<CurrentTimeCapsule>
+    with _MinuteTicker {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
@@ -105,40 +109,7 @@ class CurrentTimeLine extends StatefulWidget {
   State<CurrentTimeLine> createState() => _CurrentTimeLineState();
 }
 
-class _CurrentTimeLineState extends State<CurrentTimeLine> {
-  late Timer _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _scheduleNextUpdate();
-  }
-
-  void _scheduleNextUpdate() {
-    final now = DateTime.now();
-    final nextMinute = DateTime(
-      now.year,
-      now.month,
-      now.day,
-      now.hour,
-      now.minute,
-    ).add(const Duration(minutes: 1));
-    _timer = Timer(nextMinute.difference(now), () {
-      if (!mounted) return;
-      setState(() {});
-      _timer = Timer.periodic(const Duration(minutes: 1), (_) {
-        if (!mounted) return;
-        setState(() {});
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
+class _CurrentTimeLineState extends State<CurrentTimeLine> with _MinuteTicker {
   @override
   Widget build(BuildContext context) {
     // 선의 세로 중심 = 캡슐의 세로 중심

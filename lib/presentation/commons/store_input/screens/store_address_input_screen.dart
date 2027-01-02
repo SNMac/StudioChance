@@ -7,11 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:kpostal/kpostal.dart';
 
 import 'package:studio_chance/domain/entities/store.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
 import 'package:studio_chance/presentation/colors.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_controllerable.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_update_controller.dart';
+import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_providers.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_back_button.dart';
@@ -43,10 +40,6 @@ class _StoreAddressInputScreenState
     super.initState();
     _addressDetaillController = TextEditingController();
     _addressGuideController = TextEditingController();
-
-    _addressDetaillController.addListener(() {
-      setState(() {});
-    });
   }
 
   @override
@@ -55,14 +48,7 @@ class _StoreAddressInputScreenState
 
     if (!_isInitialized) {
       final storeToEdit = GoRouterState.of(context).extra as Store?;
-
-      StoreFormState state;
-
-      if (storeToEdit != null) {
-        state = ref.read(storeUpdateControllerProvider(storeToEdit));
-      } else {
-        state = ref.read(storeCreationControllerProvider);
-      }
+      final state = ref.read(storeFormProviderOf(storeToEdit));
 
       _address = state.address;
       _addressDetaillController.text = state.addressDetail;
@@ -82,13 +68,7 @@ class _StoreAddressInputScreenState
   @override
   Widget build(BuildContext context) {
     final storeToEdit = GoRouterState.of(context).extra as Store?;
-
-    StoreFormControllerable notifier;
-    if (storeToEdit != null) {
-      notifier = ref.read(storeUpdateControllerProvider(storeToEdit).notifier);
-    } else {
-      notifier = ref.read(storeCreationControllerProvider.notifier);
-    }
+    final notifier = ref.read(storeFormNotifierOf(storeToEdit));
 
     return Scaffold(
       appBar: CustomAppBar(

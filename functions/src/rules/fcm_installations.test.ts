@@ -23,6 +23,10 @@ import { createTestEnv } from './helpers.js';
 
 let env: RulesTestEnvironment;
 
+/** 기기의 FID. Rules가 22자 base64url만 받는다 */
+const PHONE = 'cPhone-00000000000_001';
+const TABLET = 'cTablet-0000000000_002';
+
 before(async () => {
   env = await createTestEnv('fcm-installations-rules');
 });
@@ -34,7 +38,7 @@ after(async () => {
 beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), 'fcmInstallations/phone'), {
+    await setDoc(doc(ctx.firestore(), `fcmInstallations/${PHONE}`), {
       uid: 'u1',
       updatedAt: Timestamp.now(),
     });
@@ -48,48 +52,75 @@ const installationOf = (uid: string) => ({ uid, updatedAt: serverTimestamp() });
 
 test('새 기기를 자기 것으로 등록할 수 있다', async () => {
   await assertSucceeds(
-    setDoc(doc(dbOf('u1'), 'fcmInstallations/tablet'), installationOf('u1')),
+    setDoc(doc(dbOf('u1'), `fcmInstallations/${TABLET}`), installationOf('u1')),
   );
 });
 
 test('이미 등록한 자기 기기를 다시 등록할 수 있다', async () => {
   await assertSucceeds(
-    setDoc(doc(dbOf('u1'), 'fcmInstallations/phone'), installationOf('u1')),
+    setDoc(doc(dbOf('u1'), `fcmInstallations/${PHONE}`), installationOf('u1')),
   );
 });
 
 test('같은 기기에서 다른 계정이 등록하면 소유자가 옮겨 간다', async () => {
   await assertSucceeds(
-    setDoc(doc(dbOf('u2'), 'fcmInstallations/phone'), installationOf('u2')),
+    setDoc(doc(dbOf('u2'), `fcmInstallations/${PHONE}`), installationOf('u2')),
   );
-  await assertFails(getDoc(doc(dbOf('u1'), 'fcmInstallations/phone')));
-  await assertSucceeds(getDoc(doc(dbOf('u2'), 'fcmInstallations/phone')));
+  await assertFails(getDoc(doc(dbOf('u1'), `fcmInstallations/${PHONE}`)));
+  await assertSucceeds(getDoc(doc(dbOf('u2'), `fcmInstallations/${PHONE}`)));
 });
 
 test('기기를 다른 사람 것으로 등록하지 못한다', async () => {
   // 새 문서와 자기 문서 어느 쪽으로도 남에게 알림을 떠넘길 수 없어야 한다
   await assertFails(
-    setDoc(doc(dbOf('u1'), 'fcmInstallations/tablet'), installationOf('u2')),
+    setDoc(doc(dbOf('u1'), `fcmInstallations/${TABLET}`), installationOf('u2')),
   );
   await assertFails(
-    setDoc(doc(dbOf('u1'), 'fcmInstallations/phone'), installationOf('u2')),
+    setDoc(doc(dbOf('u1'), `fcmInstallations/${PHONE}`), installationOf('u2')),
   );
 });
 
 test('비로그인 사용자는 등록하지 못한다', async () => {
   const db = env.unauthenticatedContext().firestore();
-  await assertFails(setDoc(doc(db, 'fcmInstallations/tablet'), installationOf('u1')));
+  await assertFails(setDoc(doc(db, `fcmInstallations/${TABLET}`), installationOf('u1')));
+});
+
+test('FID 형식이 아닌 문서 ID로는 등록하지 못한다', async () => {
+  const register = (id: string) =>
+    setDoc(doc(dbOf('u1'), 'fcmInstallations', id), installationOf('u1'));
+
+  // SDK가 만드는 첫 글자는 c~f지만 서버가 다른 FID를 줄 수도 있어 첫 글자는 제한하지 않는다
+  await assertSucceeds(register('0AZaz9_-AZaz9_-AZaz9_-'));
+
+  await assertFails(register('a'.repeat(21)));
+  await assertFails(register('a'.repeat(23)));
+  for (const invalid of ['.', '=', '+', ' ', '가', '\n']) {
+    await assertFails(register('a'.repeat(21) + invalid));
+  }
+});
+
+test('FID 형식이 아닌 문서는 이미 있어도 고치지 못하고 지울 수만 있다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'fcmInstallations/old'), {
+      uid: 'u1',
+      updatedAt: Timestamp.now(),
+    });
+  });
+  const old = doc(dbOf('u1'), 'fcmInstallations/old');
+  await assertFails(setDoc(old, installationOf('u1')));
+  await assertSucceeds(getDoc(old));
+  await assertSucceeds(deleteDoc(old));
 });
 
 test('정해진 필드 말고는 쓰지 못한다', async () => {
-  const phone = doc(dbOf('u1'), 'fcmInstallations/phone');
+  const phone = doc(dbOf('u1'), `fcmInstallations/${PHONE}`);
   await assertFails(setDoc(phone, { ...installationOf('u1'), memo: '추가 필드' }));
   await assertFails(setDoc(phone, { uid: 'u1' }));
 });
 
 test('갱신 시각은 서버 시각으로만 쓸 수 있다', async () => {
   await assertFails(
-    updateDoc(doc(dbOf('u1'), 'fcmInstallations/phone'), {
+    updateDoc(doc(dbOf('u1'), `fcmInstallations/${PHONE}`), {
       updatedAt: Timestamp.fromDate(new Date('2099-01-01')),
     }),
   );
@@ -101,12 +132,12 @@ test('자기 기기는 uid로 조회해 지울 수 있다', async () => {
   await assertSucceeds(
     getDocs(query(collection(db, 'fcmInstallations'), where('uid', '==', 'u1'))),
   );
-  await assertSucceeds(deleteDoc(doc(db, 'fcmInstallations/phone')));
+  await assertSucceeds(deleteDoc(doc(db, `fcmInstallations/${PHONE}`)));
 });
 
 test('다른 사람의 기기는 읽지 못한다', async () => {
   const db = dbOf('u2');
-  await assertFails(getDoc(doc(db, 'fcmInstallations/phone')));
+  await assertFails(getDoc(doc(db, `fcmInstallations/${PHONE}`)));
   await assertFails(
     getDocs(query(collection(db, 'fcmInstallations'), where('uid', '==', 'u1'))),
   );
@@ -114,5 +145,5 @@ test('다른 사람의 기기는 읽지 못한다', async () => {
 });
 
 test('다른 사람의 기기는 지우지 못한다', async () => {
-  await assertFails(deleteDoc(doc(dbOf('u2'), 'fcmInstallations/phone')));
+  await assertFails(deleteDoc(doc(dbOf('u2'), `fcmInstallations/${PHONE}`)));
 });

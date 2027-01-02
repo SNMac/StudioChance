@@ -48,7 +48,7 @@ final class InviteCodeVerificationControllerProvider
 }
 
 String _$inviteCodeVerificationControllerHash() =>
-    r'd29edd336b7be7aac36fc25bf5f6e4fcca4cdca1';
+    r'ce0e852cb953a9e8a934d36df1969614e9bc01ba';
 
 abstract class _$InviteCodeVerificationController
     extends $Notifier<InviteCodeVerificationState> {

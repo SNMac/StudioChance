@@ -222,8 +222,8 @@ return $default(_that.days,_that.headcountRule,_that.timeSlots);case _:
 /// @nodoc
 
 
-class _DayGroup implements DayGroup {
-  const _DayGroup({required  List<Weekday> days, required this.headcountRule, required  List<TimeSlot> timeSlots}): _days = days,_timeSlots = timeSlots;
+class _DayGroup extends DayGroup {
+  const _DayGroup({required  List<Weekday> days, required this.headcountRule, required  List<TimeSlot> timeSlots}): _days = days,_timeSlots = timeSlots,super._();
   
 
  final  List<Weekday> _days;

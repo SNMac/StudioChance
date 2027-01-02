@@ -61,7 +61,9 @@ mixin StoreEditLauncher<T extends ConsumerStatefulWidget> on ConsumerState<T> {
           }
         });
 
-    if (!mounted || !context.isInVisibleTab) return false;
+    if (!mounted || !context.isInVisibleTab || !context.isCurrentScreen) {
+      return false;
+    }
     return result.fold<Future<bool>>((e) async {
       _showLoadError(e);
       return false;

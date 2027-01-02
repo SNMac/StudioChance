@@ -26,13 +26,10 @@ abstract interface class ReservationUseCase {
     bool allowOverlap = false,
   });
 
-  /// 예약 단일 조회
-  Future<Either<Exception, Reservation?>> getReservation({
-    required String storeId,
-    required String reservationId,
-  });
-
-  /// 날짜 범위 예약 실시간 구독
+  /// 이용 시간이 [start]~[end]와 겹치는 예약을 시작 시각 순서로 실시간 구독
+  ///
+  /// [start] 전에 시작해 아직 끝나지 않은 예약도 넣는다. [start]에 끝나거나 [end]에 시작하는
+  /// 예약은 넣지 않는다.
   ///
   /// 내부적으로 최초 구독 시점에 현재 로그인 유저를 1회 조회하여 이후
   /// Repository 스트림에 고정 전달한다. 조회 시점에 로그인 상태가 아직
@@ -154,22 +151,6 @@ class ReservationUseCaseImpl implements ReservationUseCase {
         );
       }).run(),
     );
-  }
-
-  @override
-  Future<Either<Exception, Reservation?>> getReservation({
-    required String storeId,
-    required String reservationId,
-  }) {
-    return getCurrentUserOrThrow(_userRepository).flatMap((currentUser) {
-      return TaskEither(
-        () => _reservationRepository.getReservation(
-          storeId: storeId,
-          reservationId: reservationId,
-          currentUid: currentUser.id,
-        ),
-      );
-    }).run();
   }
 
   @override
@@ -379,11 +360,11 @@ class ReservationUseCaseImpl implements ReservationUseCase {
     Reservation reservation,
     HolidayCalendar calendar,
   ) async {
-    final storeResult = await _storeRepository.getStore(
+    final spacesResult = await _storeRepository.getSpaceOptions(
       reservation.storeSummary.id,
     );
 
-    return storeResult.fold(
+    return spacesResult.fold(
       (error) {
         _logger.w(
           '가격 계산을 위한 Store 조회 실패 — storeId: ${reservation.storeSummary.id}',
@@ -391,15 +372,15 @@ class ReservationUseCaseImpl implements ReservationUseCase {
         );
         return left(error);
       },
-      (store) {
-        if (store == null) {
+      (spaces) {
+        if (spaces == null) {
           _logger.w('점포가 없어 예약에 저장된 가격을 유지한다');
           return right(reservation);
         }
 
-        final priceSetting = store.priceSettingForSpace(
-          reservation.spaceOptionId,
-        );
+        final priceSetting = spaces
+            .spaceFor(reservation.spaceOptionId)
+            ?.priceSetting;
         if (priceSetting == null) {
           _logger.w(
             '공간의 요금표가 없어 예약에 저장된 가격을 유지한다 — spaceOptionId: ${reservation.spaceOptionId}',

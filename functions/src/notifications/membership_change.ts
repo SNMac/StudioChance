@@ -1,8 +1,13 @@
 import type { FidMessage } from 'firebase-admin/messaging';
 
 import { STORE_SOFT_DELETE_DAYS, deletionDeadlineOf } from '../stores/store_deletion.js';
-import { adminUidsOf } from './join_request_payload.js';
-import { ROLE_DISPLAY_NAMES, isAdmin, type MemberInfo, type Role } from './member_role.js';
+import {
+  ROLE_DISPLAY_NAMES,
+  adminUidsOf,
+  isAdmin,
+  type MemberInfo,
+  type Role,
+} from './member_role.js';
 import { buildFidMessage } from './fid_message.js';
 
 /**
@@ -170,11 +175,15 @@ export function classifyMembershipChanges(
  * | 영구 삭제 | `deletedAt + 7일` 전 | 관리자를 뺀 멤버 |
  * | 계정 삭제가 혼자 쓰던 점포를 지움 | `deletedAt` 없음 | 관리자를 뺀 멤버, 승인 대기자 |
  *
+ * 기한은 문서가 지워진 시각([removedAt])으로 판정한다.
  * 문서 삭제 트리거에는 쓴 사람이 없으므로 지운 사람인 관리자를 역할로 뺀다.
  */
-export function classifyStoreRemoval(removed: StoreSnapshot, now: Date): StoreDeletedEvent[] {
+export function classifyStoreRemoval(
+  removed: StoreSnapshot,
+  removedAt: Date,
+): StoreDeletedEvent[] {
   const deletedAt = toDate(removed.deletedAt);
-  if (deletedAt && now >= deletionDeadlineOf(deletedAt)) {
+  if (deletedAt && removedAt >= deletionDeadlineOf(deletedAt)) {
     return [];
   }
 

@@ -24,15 +24,29 @@ TaskEither<Exception, User> getCurrentUserOrThrow(
 
 /// [storeId] 점포에 붙일 점포 별명을 검증하고 저장할 값으로 바꾼다.
 /// - 앞뒤 공백을 지운다. 비어 있으면 별명이 없다는 뜻이라 null을 돌려준다
+/// - 별명이 없으면 [storeName]이 화면 이름이 되므로, [currentUser]의 다른 점포(승인 대기 포함)의
+///   화면 이름과 같으면 실패한다. [storeName]을 모르면(null) 확인하지 않는다
 /// - 입력 화면과 같이 글자(grapheme) 단위로 [maxStoreNameCharCount]자까지 받는다
-/// - [currentUser]의 다른 점포(승인 대기 포함)의 화면 이름과 같으면 실패한다
+/// - 별명이 [currentUser]의 다른 점포(승인 대기 포함)의 화면 이름과 같으면 실패한다
 Either<Exception, String?> normalizeStoreAlias(
   String alias, {
   required User currentUser,
   required String storeId,
+  required String? storeName,
 }) {
   final trimmed = alias.trim();
-  if (trimmed.isEmpty) return right(null);
+  if (trimmed.isEmpty) {
+    final needsAlias =
+        storeName != null &&
+        currentUser.hasOtherStoreDisplayedAs(storeName, exceptStoreId: storeId);
+    return needsAlias
+        ? left(
+            StoreAliasRequiredException(
+              message: '별명 없이는 중복되는 점포 이름: $storeName',
+            ),
+          )
+        : right(null);
+  }
   if (trimmed.characters.length > maxStoreNameCharCount) {
     return left(StoreAliasTooLongException(message: '점포 별명 길이 초과: $trimmed'));
   }

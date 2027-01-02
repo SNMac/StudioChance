@@ -1,5 +1,6 @@
 import 'package:studio_chance/domain/entities/price_breakdown.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
+import 'package:studio_chance/presentation/commons/extensions/time_formatter.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 
 /// 요금 계산 내역 항목의 표시 문구.
@@ -29,7 +30,7 @@ extension PriceItemFormatter on PriceItem {
       _joinFactors([
         unitPrice.formattedPrice,
         if (perPersonCount != null) '$perPersonCount명',
-        if (isHourly) _duration(endMinute - startMinute),
+        if (isHourly) (endMinute - startMinute).formattedDuration,
       ]),
     final HeadcountCharge charge => _headcountFormula(charge),
     UnpricedRange() => '요금 설정 없음',
@@ -41,7 +42,7 @@ String _headcountFormula(HeadcountCharge charge) {
   final minutes = charge.minutes;
   final rate = [
     charge.unitPrice.formattedPrice,
-    if (minutes != null) _duration(minutes),
+    if (minutes != null) minutes.formattedDuration,
   ];
   final base = '기준 ${charge.headcountBase}명 초과';
   // 1인당이 아니면 초과 인원 수와 무관한 금액이므로 인원 수를 곱하지 않는다
@@ -62,12 +63,3 @@ String _rangeTitle(int startMinute, int endMinute) {
 String _clock(int minute) =>
     '${(minute ~/ 60).toString().padLeft(2, '0')}:'
     '${(minute % 60).toString().padLeft(2, '0')}';
-
-/// 분을 "2시간 5분", "30분", "3시간"으로.
-String _duration(int minutes) {
-  final hours = minutes ~/ 60;
-  final rest = minutes % 60;
-  if (hours == 0) return '$rest분';
-  if (rest == 0) return '$hours시간';
-  return '$hours시간 $rest분';
-}

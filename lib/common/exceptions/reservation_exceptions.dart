@@ -26,8 +26,7 @@ sealed class ReservationException extends AppException {
     // 5. 앱 버전/파싱 문제
     ReservationDataParsingException() => '데이터 형식이 일치하지 않습니다',
 
-    // 6. 유효성 검사 / 알 수 없는 에러
-    ReservationValidationException() ||
+    // 6. 알 수 없는 에러
     ReservationUnknownException() => '에러가 발생했습니다',
   };
 
@@ -41,7 +40,7 @@ sealed class ReservationException extends AppException {
     ReservationNotFoundException() => '이미 삭제되었거나 존재하지 않는 예약입니다.',
 
     // 3. 네트워크 및 리소스 이슈
-    ReservationNetworkException() => '인터넷 연결 상태를 확인해주세요.',
+    ReservationNetworkException() => '인터넷 연결 상태를 확인해 주세요.',
     ReservationResourceExhaustedException() =>
       '잠시 후 다시 시도해 주세요.\n문제가 지속되면 개발자에게 문의해 주세요.',
 
@@ -59,10 +58,9 @@ sealed class ReservationException extends AppException {
 
     // 5. 파싱 에러
     ReservationDataParsingException() =>
-      '스토어에서 최신 버전으로 업데이트해주세요.\n문제가 지속되면 개발자에게 문의해 주세요.',
+      '스토어에서 최신 버전으로 업데이트해 주세요.\n문제가 지속되면 개발자에게 문의해 주세요.',
 
-    // 6. 유효성 검사 / 알 수 없는 에러
-    ReservationValidationException() ||
+    // 6. 알 수 없는 에러
     ReservationUnknownException() => '일시적인 에러가 발생했습니다.\n잠시 후 다시 시도해 주세요.',
   };
 
@@ -79,7 +77,6 @@ sealed class ReservationException extends AppException {
     ReservationAlreadyModifiedException() ||
     ReservationUpdateConflictException() ||
     ReservationDataParsingException() ||
-    ReservationValidationException() ||
     ReservationUnknownException() => false,
   };
 }
@@ -182,10 +179,4 @@ class ReservationCancelledException extends ReservationException {
     String message = 'Operation cancelled',
     String? code,
   }) : super(message, code: code);
-}
-
-/// 예약 등록, 수정 시 형식에 맞지 않는 데이터가 있을 때 발생하는 예외
-class ReservationValidationException extends ReservationException {
-  ReservationValidationException({required String message, String? code})
-    : super(message, code: code);
 }

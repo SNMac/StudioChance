@@ -75,3 +75,29 @@ test('다시 요청해도 소용없는 오류는 바로 예외를 던진다', as
   await assert.rejects(fetchOfficialYear('key', 2026, api.deps), /HTTP 401/);
   assert.equal(api.requestedAt.length, 1);
 });
+
+test('다시 보내는 요청까지 요청마다 시간 제한을 새로 건다', async () => {
+  const api = fakeApi((url, index) => (index === 4 ? rateLimitedResponse() : okResponse(url)));
+  const signals: AbortSignal[] = [];
+
+  await fetchOfficialYear('key', 2026, {
+    ...api.deps,
+    fetch: (url, { signal }) => {
+      signals.push(signal);
+      return api.deps.fetch(url);
+    },
+  });
+
+  assert.ok(signals.every((signal) => signal instanceof AbortSignal));
+  assert.equal(new Set(signals).size, 13);
+});
+
+test('요청이 시간 초과되면 그 연도를 포기하고 예외를 던진다', async () => {
+  const api = fakeApi((url, index) => {
+    if (index === 3) throw new DOMException('시간 초과', 'TimeoutError');
+    return okResponse(url);
+  });
+
+  await assert.rejects(fetchOfficialYear('key', 2026, api.deps), { name: 'TimeoutError' });
+  assert.equal(api.requestedAt.length, 4);
+});

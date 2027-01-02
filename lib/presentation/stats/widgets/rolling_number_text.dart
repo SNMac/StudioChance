@@ -55,10 +55,35 @@ class _RollingNumberTextState extends State<RollingNumberText>
   }
 
   void _rollFrom(String previous) {
-    _rolls = _rollsBetween(previous, widget.text);
+    _rolls = _rollsBetween(
+      _placesOf(previous),
+      widget.text,
+      isIncreasing: _valueOf(widget.text) >= _valueOf(previous),
+    );
     _controller
       ..duration = StatsMotion.read(context).duration
       ..forward(from: 0);
+  }
+
+  /// 지금 화면에 보이는 [text]의 자리들. 일의 자리부터 센다
+  List<_Place> _placesOf(String text) {
+    final rolling = {
+      if (!_animation.isCompleted)
+        for (final roll in _rolls) roll.index: roll,
+    };
+    final progress = _animation.value;
+    return [
+      for (var index = text.length - 1; index >= 0; index--)
+        if (int.tryParse(text[index]) case final digit?)
+          if (rolling[index] case final roll?)
+            (
+              digit: digit,
+              position: roll.positionAt(progress),
+              remaining: roll.steps * (1 - progress),
+            )
+          else
+            (digit: digit, position: digit.toDouble(), remaining: 0),
+    ];
   }
 
   @override
@@ -85,30 +110,44 @@ class _RollingNumberTextState extends State<RollingNumberText>
   }
 }
 
-/// 텍스트의 [index]번째 글자를 숫자 [from]에서 [steps]칸 굴린다. 음수면 거꾸로 굴린다
-typedef _DigitRoll = ({int index, int from, int steps});
+/// 텍스트의 [index]번째 글자를 위치 [from]에서 [steps]칸 굴린다. 음수면 거꾸로 굴린다.
+///
+/// 위치는 보이는 숫자이고 소수는 다음 숫자로 넘어간 정도다. 예: 3.4는 3에서 4로 넘어가는 중
+typedef _DigitRoll = ({int index, double from, double steps});
 
-/// [previous]에서 [next]로 바뀔 때 굴릴 자리. 값이 커지면 위로, 작아지면 아래로 굴린다
-List<_DigitRoll> _rollsBetween(String previous, String next) {
-  final previousDigits = [
-    for (final char in previous.split('').reversed) ?int.tryParse(char),
-  ];
-  final isIncreasing = _valueOf(next) >= _valueOf(previous);
+extension on _DigitRoll {
+  double positionAt(double progress) => from + steps * progress;
+}
 
+/// 숫자 [digit]이 있는 자리. 굴러가는 중이면 [position]은 지금 보이는 위치이고 [remaining]은
+/// [digit]까지 남은 칸이다. 멈춰 있으면 [digit]에 있고 남은 칸이 없다
+typedef _Place = ({int digit, double position, double remaining});
+
+/// 일의 자리부터 센 [previous]에서 [next]의 숫자로 굴릴 자리. [isIncreasing]이면 위로, 아니면
+/// 아래로 굴린다. 숫자가 그대로인 자리는 굴러가던 중이었으면 가던 방향으로 남은 만큼만 굴린다.
+/// 방향을 다시 정하면 거의 다 온 자리가 한 바퀴를 돈다
+List<_DigitRoll> _rollsBetween(
+  List<_Place> previous,
+  String next, {
+  required bool isIncreasing,
+}) {
   final rolls = <_DigitRoll>[];
   // 자릿수가 달라도 같은 자리끼리 짝지어지도록 일의 자리부터 센다. 없던 자리는 0으로 본다
   var place = 0;
   for (var index = next.length - 1; index >= 0; index--) {
     final digit = int.tryParse(next[index]);
     if (digit == null) continue;
-    final from = place < previousDigits.length ? previousDigits[place] : 0;
+    final (digit: target, position: from, :remaining) = place < previous.length
+        ? previous[place]
+        : (digit: 0, position: 0.0, remaining: 0.0);
     place++;
-    if (digit == from) continue;
-    rolls.add((
-      index: index,
-      from: from,
-      steps: isIncreasing ? (digit - from) % 10 : -((from - digit) % 10),
-    ));
+    final steps = digit == target
+        ? remaining
+        : isIncreasing
+        ? (digit - from) % 10
+        : -((from - digit) % 10);
+    if (steps == 0) continue;
+    rolls.add((index: index, from: from, steps: steps));
   }
   return rolls;
 }
@@ -238,7 +277,7 @@ class _RenderRollingDigits extends RenderProxyBox {
         ),
       );
     for (final (i, roll) in _rolls.indexed) {
-      final position = roll.from + roll.steps * _animation.value;
+      final position = roll.positionAt(_animation.value);
       final digit = position.floor();
       final progress = position - digit;
       _paintDigit(context.canvas, digit, slots[i], -progress);

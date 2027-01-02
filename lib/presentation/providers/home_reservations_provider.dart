@@ -5,6 +5,7 @@ import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:studio_chance/common/exceptions/reservation_exceptions.dart';
+import 'package:studio_chance/common/exceptions/user_exceptions.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/use_cases/reservation_use_case.dart';
@@ -25,8 +26,9 @@ typedef LoadedHomeReservations = ({
 /// 현재 사용자가 접근 가능한 점포 중 필터에서 선택된 점포의 [month] 기간 예약을
 /// 실시간으로 병합하여 스트림으로 반환한다.
 ///
+/// - [month]와 겹치는 예약을 모두 넣는다. 여러 달에 걸친 예약은 걸친 달마다 들어 있다
 /// - 각 점포의 Firestore 변경을 직접 구독 → fetch 없이 즉시 반영
-/// - [ReservationNetworkException] 발생 시 5초 후 재연결 시도
+/// - 네트워크 에러 발생 시 5초 후 재연결 시도
 /// - 그 외 에러(권한 거부 등)는 재연결하지 않는다
 /// - 불러오지 못한 점포는 [LoadedHomeReservations.failedStoreIds]에 넣고 나머지 점포만 보여준다
 /// - 필터/사용자 변경 시 provider 재실행으로 새 구독 세트 생성
@@ -101,7 +103,7 @@ Map<DateTime, Set<String>> visibleReservationFailures(Ref ref) {
 ///
 /// - 모든 점포가 최소 1회 응답한 후 첫 방출
 /// - 이후 어느 점포든 변경 시 즉시 방출
-/// - [ReservationNetworkException] 발생 시 5초 후 재연결
+/// - 네트워크 에러 발생 시 5초 후 재연결
 Stream<LoadedHomeReservations> _buildMergedStream({
   required Ref ref,
   required List<String> storeIds,
@@ -144,15 +146,20 @@ Stream<LoadedHomeReservations> _buildMergedStream({
             failedStores.add(id);
             respondedStores.add(id);
             emitIfReady();
-            // Firestore snapshots() 스트림은 에러 후 종료됨
-            // 네트워크 에러만 재연결, 그 외(권한 거부·파싱 오류 등)는 재연결 없이 종료
+            // 네트워크 에러만 재연결, 그 외(권한 거부·파싱 오류 등)는 재연결하지 않는다.
+            // 예약에 붙일 점포 항목과 작성자를 읽다가 끊기면 UserNetworkException이 온다
             final willReconnect =
-                e is ReservationNetworkException && !controller.isClosed;
+                (e is ReservationNetworkException ||
+                    e is UserNetworkException) &&
+                !controller.isClosed;
             Logger().w(
               '예약 실시간 조회 끊김 — storeId: $id, 재연결: $willReconnect',
               error: e,
             );
             if (willReconnect) {
+              // 점포 항목·작성자 조회의 에러는 예약 구독을 끝내지 않는다. 그대로 두면 다시
+              // 연결할 때마다 구독이 쌓인다
+              subscriptionByStore.remove(id)?.cancel();
               Future.delayed(const Duration(seconds: 5), () {
                 if (!controller.isClosed) connectStore(id);
               });

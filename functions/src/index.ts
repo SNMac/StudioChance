@@ -2,12 +2,14 @@ import { initializeApp } from 'firebase-admin/app';
 import { logger } from 'firebase-functions/v2';
 import { onDocumentUpdatedWithAuthContext } from 'firebase-functions/v2/firestore';
 
-import { adminUidsOf, buildJoinRequestMessages } from './notifications/join_request_payload.js';
+import { buildJoinRequestMessages } from './notifications/join_request_payload.js';
+import { adminUidsOf } from './notifications/member_role.js';
 import {
   buildMembershipMessages,
   classifyMembershipChanges,
   type StoreSnapshot,
 } from './notifications/membership_change.js';
+import { sendIndependently } from './notifications/send_independently.js';
 import { displayNameOf, sendToUsers } from './notifications/send_to_users.js';
 import { collectNewWaitingUids } from './notifications/waiting_member_diff.js';
 
@@ -110,23 +112,29 @@ async function notifyNewJoinRequests({
     return;
   }
 
-  for (const applicantUid of newApplicantUids) {
-    const applicantName = await displayNameOf(applicantUid);
-    await sendToUsers({
-      // 신청자 본인에게는 보내지 않는다 (정상 흐름에서는 발생하지 않지만 방어적으로 처리)
-      uids: adminUids.filter((uid) => uid !== applicantUid),
-      buildMessages: (fids) =>
-        buildJoinRequestMessages({
-          fids,
-          applicantName,
-          applicantUid,
-          storeId,
-          storeName,
-        }),
-      label: '가입 신청 알림',
-      logContext: { storeId, applicantUid },
-    });
-  }
+  const label = '가입 신청 알림';
+  await sendIndependently({
+    items: newApplicantUids,
+    send: async (applicantUid) => {
+      const applicantName = await displayNameOf(applicantUid);
+      await sendToUsers({
+        // 신청자 본인에게는 보내지 않는다 (정상 흐름에서는 발생하지 않지만 방어적으로 처리)
+        uids: adminUids.filter((uid) => uid !== applicantUid),
+        buildMessages: (fids) =>
+          buildJoinRequestMessages({
+            fids,
+            applicantName,
+            applicantUid,
+            storeId,
+            storeName,
+          }),
+        label,
+        logContext: { storeId, applicantUid },
+      });
+    },
+    label,
+    logContextOf: () => ({ storeId }),
+  });
 }
 
 /**
@@ -144,14 +152,20 @@ async function notifyMembershipChanges({
   const changes = classifyMembershipChanges(before, after, authId);
   if (changes.length === 0) return;
 
-  for (const change of changes) {
-    const subjectName = change.subjectUid ? await displayNameOf(change.subjectUid) : '';
-    await sendToUsers({
-      uids: change.recipientUids,
-      buildMessages: (fids) =>
-        buildMembershipMessages({ fids, event: change, storeId, storeName, subjectName }),
-      label: '멤버 구성 변화 알림',
-      logContext: { storeId, type: change.type },
-    });
-  }
+  const label = '멤버 구성 변화 알림';
+  await sendIndependently({
+    items: changes,
+    send: async (change) => {
+      const subjectName = change.subjectUid ? await displayNameOf(change.subjectUid) : '';
+      await sendToUsers({
+        uids: change.recipientUids,
+        buildMessages: (fids) =>
+          buildMembershipMessages({ fids, event: change, storeId, storeName, subjectName }),
+        label,
+        logContext: { storeId, type: change.type },
+      });
+    },
+    label,
+    logContextOf: (change) => ({ storeId, type: change.type }),
+  });
 }

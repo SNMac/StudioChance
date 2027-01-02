@@ -13,14 +13,16 @@ import 'package:studio_chance/presentation/home/widgets/three_day_calendar/reser
 /// [monthly]의 null은 아직 한 번도 불러오지 못한 달이다. 호출부는 `AsyncValue.value`를 넘긴다:
 /// 사용자·필터가 바뀌어 다시 구독하는 동안에도 직전 목록을 돌려주므로 캘린더가 비지 않는다.
 /// 그 직전 목록에는 필터에서 방금 해제한 점포의 예약도 들어 있으므로 여기서 거른다.
+///
+/// 달 경계에 걸친 예약은 걸친 달마다 들어 있어 id로 하나만 남긴다.
 List<Reservation> visibleReservationsOf(
   Iterable<List<Reservation>?> monthly, {
   required Set<String> selectedStoreIds,
-}) => [
+}) => {
   for (final reservations in monthly)
     for (final r in reservations ?? const <Reservation>[])
-      if (selectedStoreIds.contains(r.storeSummary.id)) r,
-];
+      if (selectedStoreIds.contains(r.storeSummary.id)) r.id: r,
+}.values.toList();
 
 /// Reservation 목록을 화면 표시용 데이터 구조로 변환한다.
 ///
@@ -110,7 +112,8 @@ List<ReservationDisplayData> eventsForDate(
   required bool allDay,
 }) {
   final dateStart = DateTime(date.year, date.month, date.day);
-  final dateMidnight = dateStart.add(const Duration(days: 1));
+  // 서머타임이 있는 시간대에서도 자정이 되도록 24시간을 더하지 않고 날짜로 만든다
+  final dateMidnight = DateTime(date.year, date.month, date.day + 1);
   final result = <ReservationDisplayData>[];
 
   for (final e in allEvents) {
@@ -128,12 +131,13 @@ List<ReservationDisplayData> eventsForDate(
 
     final start = e.summary.startTime;
     final end = e.summary.endTime;
+    final continuesNextDay = end.isAfter(dateMidnight);
 
     // 이 날짜에 시작하는 이벤트
     if (start.year == date.year &&
         start.month == date.month &&
         start.day == date.day) {
-      if (end.isAfter(dateMidnight)) {
+      if (continuesNextDay) {
         result.add(
           ReservationDisplayData(
             summary: e.summary.copyWith(endTime: dateMidnight),
@@ -146,12 +150,17 @@ List<ReservationDisplayData> eventsForDate(
       continue;
     }
 
-    // 이전 날에 시작해서 이 날짜까지 이어지는 이벤트 → 연속 셀
+    // 이전 날에 시작해서 이 날짜까지 이어지는 이벤트 → 연속 셀. 다음 날로도 이어지면 그날 끝에서
+    // 자른다
     if (start.isBefore(dateStart) && end.isAfter(dateStart)) {
       result.add(
         ReservationDisplayData(
-          summary: e.summary.copyWith(startTime: dateStart),
+          summary: e.summary.copyWith(
+            startTime: dateStart,
+            endTime: continuesNextDay ? dateMidnight : end,
+          ),
           isContinuation: true,
+          continuesNextDay: continuesNextDay,
         ),
       );
     }

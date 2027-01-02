@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 extension IntPriceFormatter on int {
   /// 천 단위 쉼표 + '원' 접미사 (읽기 전용 표시용)
@@ -35,6 +36,32 @@ String _addCommas(String digits) {
   return digits.replaceAllMapped(
     RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
     (m) => '${m[1]},',
+  );
+}
+
+/// [IntPriceFormatter.formattedPrice]로 쓴 글에서 쉼표와 '원'을 뺀다
+String unformatPrice(String text) =>
+    text.replaceAll(',', '').replaceAll('원', '');
+
+/// 요금 입력란의 포커스가 바뀔 때 부른다. 입력하는 동안에는 숫자만 두고, 마치면 쉼표와 '원'을 붙인다
+void formatPriceOnFocusChange(
+  TextEditingController controller,
+  FocusNode focusNode,
+) {
+  final raw = unformatPrice(controller.text);
+  if (focusNode.hasFocus) {
+    controller.value = TextEditingValue(
+      text: raw,
+      selection: TextSelection.collapsed(offset: raw.length),
+    );
+    return;
+  }
+  final price = int.tryParse(raw);
+  if (price == null || price < 0) return;
+  final formatted = price.formattedPrice;
+  controller.value = TextEditingValue(
+    text: formatted,
+    selection: TextSelection.collapsed(offset: formatted.length),
   );
 }
 

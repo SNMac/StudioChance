@@ -80,7 +80,7 @@ class _StoreAliasScreenState extends ConsumerState<StoreAliasScreen> {
           ),
           child: GroupedFormContainer(
             footer: const GroupedFormCaption.footer(
-              '비워 두면 점포 이름이 보입니다. 점포 별명은 다른 멤버의 화면에 보이지 않습니다.',
+              '점포 별명은 다른 멤버의 화면에 보이지 않습니다',
             ),
             children: [
               TitleTextField(

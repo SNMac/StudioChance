@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'package:studio_chance/common/utils/date_time_calendar_days.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/day_group.dart';
 import 'package:studio_chance/domain/entities/headcount_rule.dart';
@@ -35,10 +36,10 @@ List<DateTime> pricedDatesOf({
   return [
     for (
       int dayOffset = 0;
-      dayOffset < end.difference(start).inDays;
+      dayOffset < start.calendarDaysUntil(end);
       dayOffset++
     )
-      startDate.add(Duration(days: dayOffset)),
+      startDate.addCalendarDays(dayOffset),
   ];
 }
 
@@ -65,6 +66,9 @@ abstract class PriceSetting with _$PriceSetting {
   /// 공휴일 요금을 따로 정했는지 여부. 없으면 공휴일 여부가 가격에 영향을 주지 않는다.
   bool get hasHolidayDayGroup =>
       dayGroups.any((g) => g.days.contains(Weekday.holiday));
+
+  /// 저장할 수 있는 요금표인지 여부. 규칙은 [DayGroup.isValid]에 있다.
+  bool get isValid => dayGroups.every((group) => group.isValid);
 
   /// 예약 시간 및 인원 기반 기본 요금 계산 — [breakdownPrice]의 합계.
   ///
@@ -93,6 +97,8 @@ abstract class PriceSetting with _$PriceSetting {
   /// 예약 구간과 겹치는 모든 슬롯을 겹친 시간만큼 계산해 더한다. 하루종일 예약은 날짜마다
   /// 00:00~24:00을 예약한 것으로 보고, 시간 지정 예약이 자정을 넘으면 날짜별로 나눠 각 날짜의
   /// 요일 그룹으로 계산한다.
+  /// 슬롯이 시계 시각이라 예약 시간도 자정부터 지난 시간이 아니라 시계 시각으로 잰다. 서머타임
+  /// 전환일에는 둘이 한 시간 다르다.
   /// 요일 그룹이나 슬롯이 없는 날짜·시간대는 0원 항목([UnpricedRange])으로 남긴다.
   PriceBreakdown breakdownPrice({
     required DateTime start,
@@ -117,10 +123,10 @@ abstract class PriceSetting with _$PriceSetting {
     for (final date in dates) {
       final nextDate = DateTime(date.year, date.month, date.day + 1);
       final startMinute = start.isAfter(date)
-          ? start.difference(date).inMinutes
+          ? start.hour * 60 + start.minute
           : 0;
       final endMinute = end.isBefore(nextDate)
-          ? end.difference(date).inMinutes
+          ? end.hour * 60 + end.minute
           : minutesPerDay;
       final dayIsHoliday = holidayChecker(date);
       final group = _dayGroupFor(date, isHoliday: dayIsHoliday);
@@ -168,13 +174,10 @@ abstract class PriceSetting with _$PriceSetting {
   ) {
     final charges = <SlotCharge>[];
     for (final slot in group?.timeSlots ?? const <TimeSlot>[]) {
-      final slotStart = slot.isAllDay ? 0 : slot.startTime;
-      // 저장된 endTime 0은 하위 호환을 위해 하루의 끝으로 처리
-      final slotEnd = slot.isAllDay || slot.endTime == 0
-          ? minutesPerDay
-          : slot.endTime;
-      final overlapStart = max(startMinute, slotStart);
-      final overlapEnd = min(endMinute, slotEnd);
+      // 요금을 입력하지 않은 채 저장된 슬롯은 없는 것으로 본다. 그대로 곱하면 음수 요금이 된다
+      if (!slot.hasPrice) continue;
+      final overlapStart = max(startMinute, slot.effectiveStart);
+      final overlapEnd = min(endMinute, slot.effectiveEnd);
       if (overlapStart >= overlapEnd) continue;
       charges.add(_slotCharge(slot, overlapStart, overlapEnd, headCount));
     }
@@ -235,6 +238,8 @@ abstract class PriceSetting with _$PriceSetting {
     int headCount, {
     required int minutes,
   }) {
+    // 입력하지 않은 채 저장된 규칙으로는 받지 않는다. 그대로 계산하면 음수 요금이 된다
+    if (!rule.isComplete) return null;
     final extraPeople = max(0, headCount - rule.headcountBase);
     if (extraPeople == 0 || rule.headcountExtraPrice == 0) return null;
     int amount = rule.headcountExtraPrice;

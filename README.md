@@ -130,6 +130,9 @@ Firestore
 │   ├── private/account                                        ← 서브컬렉션 (본인만 읽는 계정 정보)
 │   └── storeInfos/{storeId}                                   ← 서브컬렉션 (사용자별 점포 항목)
 ├── fcmInstallations/{fid}                                    ← 최상위 컬렉션 (알림을 받을 기기)
+├── holidays/{year}                                           ← 최상위 컬렉션 (공휴일 달력)
+├── inviteLookupAttempts/{uid}                                ← 최상위 컬렉션 (초대 코드 조회 실패 횟수 · 서버 전용)
+├── storeIds/{storeId}                                        ← 최상위 컬렉션 (쓰이고 있거나 정리 중인 점포 ID의 표식)
 └── stores/{storeId}                                          ← 최상위 컬렉션
     ├── memberById: { [uid]: StoreMemberInfo }                 ← 내장 맵 (승인된 멤버)
     ├── waitingMemberById: { [uid]: StoreMemberInfo }          ← 내장 맵 (가입 대기)

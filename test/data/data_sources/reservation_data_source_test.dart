@@ -52,6 +52,27 @@ void main() {
     dataSource = ReservationFirestoreDataSource(fakeFirestore);
   });
 
+  CollectionReference<Map<String, dynamic>> reservationsRef(String storeId) =>
+      fakeFirestore
+          .collection('stores')
+          .doc(storeId)
+          .collection('reservations');
+
+  DocumentReference<Map<String, dynamic>> docRef(String storeId, String id) =>
+      reservationsRef(storeId).doc(id);
+
+  /// 고객 이름과 문서 ID가 [name]인 예약을 넣는다
+  Future<void> seed(String name, DateTime start, DateTime end) =>
+      dataSource.createReservation(
+        _testReservation(
+          id: name,
+          storeId: storeId,
+          customerName: name,
+          startTime: start,
+          endTime: end,
+        ),
+      );
+
   // =========================================================================
   // createReservation
   // =========================================================================
@@ -66,12 +87,7 @@ void main() {
       expect(result.customerName, reservation.customerName);
       expect(result.storeId, storeId);
       // 점포 서브컬렉션 경로(stores/{storeId}/reservations/{id})에 저장되어야 한다
-      final doc = await fakeFirestore
-          .collection('stores')
-          .doc(storeId)
-          .collection('reservations')
-          .doc(result.id)
-          .get();
+      final doc = await docRef(storeId, result.id).get();
       expect(doc.exists, true);
     });
 
@@ -82,25 +98,16 @@ void main() {
       /// (fake는 필드마다 시각을 따로 구해 미세하게 다르므로 직접 넣는다)
       Future<ReservationModel> seedSaved({required Timestamp updatedAt}) async {
         final reservation = _testReservation(storeId: storeId);
-        await fakeFirestore
-            .collection('stores')
-            .doc(storeId)
-            .collection('reservations')
-            .doc(reservation.id)
-            .set({
-              ...reservation.toJson(),
-              'createdAt': createdAt,
-              'updatedAt': updatedAt,
-            });
+        await docRef(storeId, reservation.id).set({
+          ...reservation.toJson(),
+          'createdAt': createdAt,
+          'updatedAt': updatedAt,
+        });
         return reservation;
       }
 
       Future<List<Object?>> savedNames() async {
-        final saved = await fakeFirestore
-            .collection('stores')
-            .doc(storeId)
-            .collection('reservations')
-            .get();
+        final saved = await reservationsRef(storeId).get();
         return saved.docs.map((d) => d.data()['customerName']).toList();
       }
 
@@ -178,23 +185,10 @@ void main() {
   // 기간으로 예약 조회
   // =========================================================================
 
-  // 홈은 구독하고 통계는 한 번 조회하지만 같은 기간 조건을 쓴다
-  final rangeQueries =
-      <
-        String,
-        Future<List<ReservationModel>> Function(DateTime start, DateTime end)
-      >{
-        'watchReservationsByDateRange': (start, end) =>
-            dataSource.watchReservationsByDateRange(storeId, start, end).first,
-        'getReservationsWithSource': (start, end) async =>
-            (await dataSource.getReservationsWithSource(
-              storeId,
-              start,
-              end,
-            )).reservations,
-      };
-  for (final MapEntry(key: name, value: query) in rangeQueries.entries) {
-    test('$name: start 이상 end 미만에 시작하는 예약만 시작 시각 순서로 준다', () async {
+  // 통계는 시작 시각으로 집계한다. 홈 달력의 구독과 달리 걸친 예약은 넣지 않는다
+  test(
+    'getReservationsWithSource: start 이상 end 미만에 시작하는 예약만 시작 시각 순서로 준다',
+    () async {
       for (final startTime in [
         DateTime(2026, 7),
         DateTime(2026, 6, 30, 23, 59),
@@ -210,14 +204,18 @@ void main() {
         );
       }
 
-      final result = await query(DateTime(2026, 6), DateTime(2026, 7));
+      final result = await dataSource.getReservationsWithSource(
+        storeId,
+        DateTime(2026, 6),
+        DateTime(2026, 7),
+      );
 
-      expect(result.map((r) => r.startTime), [
+      expect(result.reservations.map((r) => r.startTime), [
         DateTime(2026, 6),
         DateTime(2026, 6, 30, 23, 59),
       ]);
-    });
-  }
+    },
+  );
 
   // =========================================================================
   // getOverlappingReservations
@@ -232,17 +230,6 @@ void main() {
       ))
         r.customerName,
     ];
-
-    Future<void> seed(String name, DateTime start, DateTime end) =>
-        dataSource.createReservation(
-          _testReservation(
-            id: name,
-            storeId: storeId,
-            customerName: name,
-            startTime: start,
-            endTime: end,
-          ),
-        );
 
     test('먼저 시작해 아직 끝나지 않은 예약까지 겹치는 예약을 모두 반환한다', () async {
       await seed(
@@ -269,15 +256,43 @@ void main() {
   // =========================================================================
 
   group('watchReservationsByDateRange', () {
+    Future<List<String>> namesInJune() async => [
+      for (final r
+          in await dataSource
+              .watchReservationsByDateRange(
+                storeId,
+                DateTime(2026, 6),
+                DateTime(2026, 7),
+              )
+              .first)
+        r.customerName,
+    ];
+
+    test('그 기간에 걸친 예약을 모두 시작 시각 순서로 준다', () async {
+      await seed('당일', DateTime(2026, 6, 10, 10), DateTime(2026, 6, 10, 12));
+      await seed('다음 달까지', DateTime(2026, 6, 30), DateTime(2026, 7, 2));
+      await seed('지난달부터', DateTime(2026, 5, 31, 22), DateTime(2026, 6, 1, 2));
+      await seed('몇 달 내내', DateTime(2026, 2), DateTime(2026, 9));
+
+      expect(await namesInJune(), ['몇 달 내내', '지난달부터', '당일', '다음 달까지']);
+    });
+
+    test('1일 0시에 끝난 예약과 다음 달 1일 0시에 시작하는 예약은 넣지 않는다', () async {
+      await seed('지난달', DateTime(2026, 5, 31, 22), DateTime(2026, 6));
+      await seed('다음 달', DateTime(2026, 7), DateTime(2026, 7, 1, 2));
+      await seed('첫날', DateTime(2026, 6), DateTime(2026, 6, 1, 2));
+      await seed('마지막 날', DateTime(2026, 6, 30, 22), DateTime(2026, 7));
+
+      expect(await namesInJune(), ['첫날', '마지막 날']);
+    });
+
     test('파싱 실패 시 도메인 예외로 변환되어 스트림 에러로 방출된다', () async {
       // customerName 등 필수 필드가 없는 손상된 문서를 직접 주입하여
       // ReservationModel.fromJson이 TypeError를 던지도록 유도한다.
-      await fakeFirestore
-          .collection('stores')
-          .doc(storeId)
-          .collection('reservations')
-          .doc('broken-doc')
-          .set({'startTime': Timestamp.fromDate(DateTime(2026, 6, 15))});
+      await docRef(storeId, 'broken-doc').set({
+        'startTime': Timestamp.fromDate(DateTime(2026, 6, 15, 10)),
+        'endTime': Timestamp.fromDate(DateTime(2026, 6, 15, 12)),
+      });
 
       final stream = dataSource.watchReservationsByDateRange(
         storeId,
@@ -295,12 +310,10 @@ void main() {
     // ArgumentError를 던진다
     test('모르는 enum 값이 담긴 문서도 파싱 오류로 알린다', () async {
       final reservation = _testReservation(storeId: storeId);
-      await fakeFirestore
-          .collection('stores')
-          .doc(storeId)
-          .collection('reservations')
-          .doc(reservation.id)
-          .set({...reservation.toJson(), 'paymentMethod': 'ADDED_LATER'});
+      await docRef(
+        storeId,
+        reservation.id,
+      ).set({...reservation.toJson(), 'paymentMethod': 'ADDED_LATER'});
 
       await expectLater(
         dataSource.watchReservationsByDateRange(
@@ -315,12 +328,10 @@ void main() {
     test('스트림 에러 전파 시 원본 StackTrace(파싱 실패 지점)가 보존된다', () async {
       // handleFirestoreError가 새 스택트레이스로 throw하지 않고
       // Error.throwWithStackTrace로 원본 StackTrace를 그대로 전달하는지 검증한다.
-      await fakeFirestore
-          .collection('stores')
-          .doc(storeId)
-          .collection('reservations')
-          .doc('broken-doc')
-          .set({'startTime': Timestamp.fromDate(DateTime(2026, 6, 15))});
+      await docRef(storeId, 'broken-doc').set({
+        'startTime': Timestamp.fromDate(DateTime(2026, 6, 15, 10)),
+        'endTime': Timestamp.fromDate(DateTime(2026, 6, 15, 12)),
+      });
 
       final stream = dataSource.watchReservationsByDateRange(
         storeId,
@@ -413,13 +424,6 @@ void main() {
   group('moveReservation', () {
     const toStoreId = 'other-store';
 
-    DocumentReference<Map<String, dynamic>> docRef(String storeId, String id) =>
-        fakeFirestore
-            .collection('stores')
-            .doc(storeId)
-            .collection('reservations')
-            .doc(id);
-
     test('새 점포에 같은 id로 문서를 만들고 원래 점포의 문서를 삭제한다', () async {
       final created = await dataSource.createReservation(
         _testReservation(storeId: storeId),
@@ -451,57 +455,106 @@ void main() {
     });
 
     // 서버에서는 옮겼는데 응답만 받지 못하면 앱은 실패로 알고 다시 옮긴다
-    test('이미 옮긴 예약을 다시 옮기면 생성 시각은 두고 새 내용을 저장한다', () async {
-      final created = await dataSource.createReservation(
-        _testReservation(storeId: storeId),
-      );
-      final originalCreatedAt = (await docRef(
-        storeId,
-        created.id,
-      ).get()).data()!['createdAt'];
-      final moving = created.copyWith(storeId: toStoreId);
-      await dataSource.moveReservation(
-        storeId,
-        moving,
-        canOverwrite: (_) => true,
-      );
+    group('이미 옮긴 예약을 다시 옮길 때', () {
+      late ReservationModel created;
+      late ReservationModel moving;
 
-      await dataSource.moveReservation(
-        storeId,
-        moving.copyWith(memo: '다시 저장한 메모'),
-        // 옮긴 뒤에는 원래 문서가 없어 확인하지 않는다
-        canOverwrite: (_) => false,
-      );
+      setUp(() async {
+        created = await dataSource.createReservation(
+          _testReservation(storeId: storeId),
+        );
+        moving = created.copyWith(storeId: toStoreId, memo: '옮기며 고친 메모');
+        await dataSource.moveReservation(
+          storeId,
+          moving,
+          canOverwrite: (_) => true,
+        );
+      });
 
-      expect((await docRef(storeId, created.id).get()).exists, false);
-      final moved = (await docRef(toStoreId, created.id).get()).data()!;
-      expect(moved['memo'], '다시 저장한 메모');
-      expect(moved['createdAt'], originalCreatedAt);
+      test('옮긴 내용 그대로면 성공하고 예약은 그대로다', () async {
+        final moved = await dataSource.getReservation(toStoreId, created.id);
+
+        await dataSource.moveReservation(
+          storeId,
+          moving,
+          // 원래 문서가 있을 때만 쓰는 판단이다
+          canOverwrite: (_) => false,
+        );
+
+        expect((await docRef(storeId, created.id).get()).exists, false);
+        // 생성 시각도 같아야 한다
+        expect(await dataSource.getReservation(toStoreId, created.id), moved);
+      });
+
+      // 수정해도 작성자는 그대로라 작성자만 보면 알 수 없다
+      test('그 사이 다른 멤버가 고쳤으면 덮어쓰지 않고 알린다', () async {
+        await dataSource.updateReservation(toStoreId, created.id, {
+          'memo': '다른 멤버가 고친 메모',
+        });
+
+        await expectLater(
+          dataSource.moveReservation(
+            storeId,
+            moving,
+            canOverwrite: (_) => false,
+          ),
+          throwsA(isA<ReservationUpdateConflictException>()),
+        );
+
+        final kept = await dataSource.getReservation(toStoreId, created.id);
+        expect(kept?.memo, '다른 멤버가 고친 메모');
+      });
+
+      // 원래 문서가 있을 때는 창을 열 때의 내용과 같으면 덮어쓴다. 옮긴 뒤에는 누가 되돌린 것이다
+      test('다른 멤버가 옮기기 전 내용으로 되돌렸어도 덮어쓰지 않고 알린다', () async {
+        await dataSource.updateReservation(toStoreId, created.id, {
+          'memo': created.memo,
+        });
+
+        await expectLater(
+          dataSource.moveReservation(
+            storeId,
+            moving,
+            canOverwrite: (_) => true,
+          ),
+          throwsA(isA<ReservationUpdateConflictException>()),
+        );
+
+        final kept = await dataSource.getReservation(toStoreId, created.id);
+        expect(kept?.memo, created.memo);
+      });
+
+      // 남이 고친 것과 구별할 수 없다. 같은 점포에서 고칠 때도 충돌로 알린다
+      test('내용을 더 고쳤으면 저장하지 않고 알린다', () async {
+        await expectLater(
+          dataSource.moveReservation(
+            storeId,
+            moving.copyWith(memo: '더 고친 메모'),
+            canOverwrite: (_) => false,
+          ),
+          throwsA(isA<ReservationUpdateConflictException>()),
+        );
+
+        final kept = await dataSource.getReservation(toStoreId, created.id);
+        expect(kept?.memo, moving.memo);
+      });
     });
 
     // Rules는 작성자를 바꾸는 저장을 거부한다. 권한 오류 대신 먼저 바뀐 것을 알린다
-    test('다른 멤버가 먼저 옮긴 예약이면 덮어쓰지 않고 알린다', () async {
+    test('다른 멤버가 먼저 옮긴 예약이면 내용이 같아도 덮어쓰지 않고 알린다', () async {
       final created = await dataSource.createReservation(
         _testReservation(storeId: storeId),
       );
       await dataSource.moveReservation(
         storeId,
-        created.copyWith(
-          storeId: toStoreId,
-          writerId: 'user-first',
-          memo: '먼저 옮긴 메모',
-        ),
+        created.copyWith(storeId: toStoreId, writerId: 'user-first'),
         canOverwrite: (_) => true,
       );
 
       await expectLater(
         dataSource.moveReservation(
           storeId,
-          created.copyWith(
-            storeId: toStoreId,
-            writerId: 'user-second',
-            memo: '나중에 옮긴 메모',
-          ),
+          created.copyWith(storeId: toStoreId, writerId: 'user-second'),
           canOverwrite: (_) => true,
         ),
         throwsA(isA<ReservationUpdateConflictException>()),
@@ -509,7 +562,6 @@ void main() {
 
       final kept = await dataSource.getReservation(toStoreId, created.id);
       expect(kept?.writerId, 'user-first');
-      expect(kept?.memo, '먼저 옮긴 메모');
     });
 
     test('덮어쓰면 안 되는 예약이면 옮기지 않고 알린다', () async {
@@ -565,12 +617,7 @@ void main() {
 
       await dataSource.deleteReservation(storeId, created.id);
 
-      final doc = await fakeFirestore
-          .collection('stores')
-          .doc(storeId)
-          .collection('reservations')
-          .doc(created.id)
-          .get();
+      final doc = await docRef(storeId, created.id).get();
       expect(doc.exists, false);
     });
 

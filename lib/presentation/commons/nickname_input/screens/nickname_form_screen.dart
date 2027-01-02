@@ -129,10 +129,12 @@ class _NicknameFormScreenState extends ConsumerState<NicknameFormScreen> {
                   placeholder: '닉네임',
                   onChanged: notifier.onNicknameChanged,
                   inputFormatters: [
-                    LengthLimitingTextInputFormatter(10),
+                    // 공백이나 특수문자가 섞인 글을 붙여넣어도 허용하는 글자가 잘리지 않게 먼저 거른다
                     FilteringTextInputFormatter.allow(
-                      RegExp(r'[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ]'),
+                      // 천지인 키보드가 조합 중에 쓰는 아래아와 첫가끝 자모를 지우면 글자가 만들어지지 않는다
+                      RegExp(r'[a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ\u1100-\u11FF\u318D]'),
                     ),
+                    LengthLimitingTextInputFormatter(10),
                   ],
                 ),
               ],

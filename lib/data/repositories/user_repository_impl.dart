@@ -10,13 +10,12 @@ import 'package:studio_chance/data/data_sources/auth_data_source.dart';
 import 'package:studio_chance/data/data_sources/non_fatal_error_recorder.dart';
 import 'package:studio_chance/data/data_sources/user_data_source.dart';
 import 'package:studio_chance/data/models/user_model.dart';
-import 'package:studio_chance/data/models/user_store_info_model.dart';
 import 'package:studio_chance/domain/entities/account_consent.dart';
 import 'package:studio_chance/domain/entities/auth_info.dart';
 import 'package:studio_chance/domain/entities/user.dart';
+import 'package:studio_chance/domain/entities/user_store_info.dart';
 import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/store_color.dart';
-import 'package:studio_chance/common/enums/user_role.dart';
 import 'package:studio_chance/domain/repository_interfaces/user_repository.dart';
 
 part 'user_repository_impl.g.dart';
@@ -35,9 +34,19 @@ class UserRepositoryImpl implements UserRepository {
   });
 
   @override
-  Future<Either<Exception, User>> fetchOrCreateUser(AuthInfo authInfo) async {
+  Future<Either<Exception, User>> fetchOrCreateUser(
+    AuthInfo authInfo, {
+    bool startOverIfDeleted = false,
+  }) async {
     try {
       var userModel = await _userDataSource.getUser(authInfo.uid);
+      if (userModel != null && userModel.isDeleted) {
+        if (!startOverIfDeleted) {
+          _logger.w('삭제된 계정이라 사용자 정보를 돌려주지 않음');
+          return left(UserAccountDeletedException());
+        }
+        userModel = null;
+      }
       if (userModel != null) {
         // 기다리지 않는다 — 오프라인에서는 연결될 때까지 끝나지 않아 앱이 스플래시에서 멈춘다.
         // 쓰기는 Firestore가 기기에 보관했다가 연결되면 보내고, 실패는 DataSource가 로그로 남긴다
@@ -87,7 +96,7 @@ class UserRepositoryImpl implements UserRepository {
       if (authModel == null) return right(null);
 
       final userModel = await _userDataSource.getUser(authModel.uid);
-      if (userModel == null) return right(null);
+      if (userModel == null || userModel.isDeleted) return right(null);
 
       return right(userModel.toEntity());
     } catch (e) {
@@ -158,6 +167,16 @@ class UserRepositoryImpl implements UserRepository {
       });
 
   @override
+  Stream<List<UserStoreInfo>> watchStoreInfos(String uid) => _userDataSource
+      .watchStoreInfos(uid)
+      .map(
+        (storeInfos) => [
+          for (final MapEntry(key: storeId, value: info) in storeInfos.entries)
+            info.toEntity(storeId: storeId),
+        ],
+      );
+
+  @override
   Future<Either<Exception, void>> updateStoreInfo({
     required String uid,
     required String storeId,
@@ -168,19 +187,7 @@ class UserRepositoryImpl implements UserRepository {
       final Map<String, dynamic> data = {};
 
       if (memo != null) data['memo'] = memo;
-      if (color != null) {
-        // color.name은 Dart 식별자('green')를 반환하므로 toJson()으로 JSON 값('GREEN') 직렬화
-        // (store_repository_impl.dart의 updateStore와 동일한 패턴)
-        final colorJson =
-            UserStoreInfoModel(
-                  name: '',
-                  role: UserRole.none,
-                  color: color,
-                  memo: '',
-                ).toJson()['color']
-                as String;
-        data['color'] = colorJson;
-      }
+      if (color != null) data['color'] = color.jsonValue;
 
       if (data.isEmpty) return right(null);
 

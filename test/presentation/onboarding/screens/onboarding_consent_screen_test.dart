@@ -43,7 +43,9 @@ void main() {
   late MockConsentUseCase consentUseCase;
   late MockUserUseCase userUseCase;
   late User currentUser;
-  Exception? userLoadingError;
+
+  /// 정하면 사용자 정보를 읽을 때 이 오류로 실패한다. 실제처럼 읽을 때마다 새로 만든다
+  Exception Function()? userLoadingError;
   Completer<void>? userLoading;
 
   setUpAll(() => registerFallbackValue(<ConsentType, bool>{}));
@@ -88,7 +90,7 @@ void main() {
         overrides: [
           currentUserProvider.overrideWith((ref) async {
             await userLoading?.future;
-            if (userLoadingError case final error?) throw error;
+            if (userLoadingError case final createError?) throw createError();
             return currentUser;
           }),
           authUseCaseProvider.overrideWith((ref) => authUseCase),
@@ -199,10 +201,16 @@ void main() {
     });
 
     // 서버에는 저장되고 응답만 끊겼을 수 있다. 그대로 넘어가면 풀어 둔 동의가 계정에 남는다
-    testWidgets('저장하지 못한 뒤 동의를 풀면 철회를 저장하고 넘어간다', (tester) async {
-      stubSave(left(UserNetworkException(message: '응답 끊김')));
+    testWidgets('바꾼 동의를 저장하지 못하면 마지막으로 저장한 값으로 되돌려도 다시 저장한다', (tester) async {
+      stubSave(right(null));
       await openApp(tester);
-      await tapText(tester, allRow);
+      await tapText(tester, termsRow);
+      await tapText(tester, '다음');
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      stubSave(left(UserNetworkException(message: '응답 끊김')));
+      await tapText(tester, usageDataRow);
       await tapText(tester, '다음');
       await tapText(tester, '확인');
 
@@ -210,9 +218,11 @@ void main() {
       await tapText(tester, usageDataRow);
       await tapText(tester, '다음');
 
-      verify(
+      verifyInOrder([
         () => save({ConsentType.terms: true, ConsentType.usageData: false}),
-      ).called(1);
+        () => save({ConsentType.terms: true, ConsentType.usageData: true}),
+        () => save({ConsentType.terms: true, ConsentType.usageData: false}),
+      ]);
       expect(find.text(nicknameGuide), findsOneWidget);
     });
 
@@ -503,7 +513,7 @@ void main() {
     testWidgets('저장한 뒤 사용자 정보를 읽지 못하면 알리고 다시 시도할 수 있다', (tester) async {
       final error = UserNetworkException(message: '오프라인');
       when(saveAny).thenAnswer((_) async {
-        userLoadingError = error;
+        userLoadingError = () => error;
         return right(null);
       });
       await openApp(tester, user: termsChanged);
@@ -525,7 +535,7 @@ void main() {
       Future<void> agreeAndFail(WidgetTester tester) async {
         error = UserNetworkException(message: '오프라인');
         when(saveAny).thenAnswer((_) async {
-          userLoadingError = UserNetworkException(message: '오프라인');
+          userLoadingError = () => UserNetworkException(message: '오프라인');
           return right(null);
         });
         await openApp(tester, user: termsChanged, retry: null);

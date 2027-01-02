@@ -31,9 +31,9 @@ abstract interface class ReservationRepository {
     required DateTime end,
   });
 
-  /// 날짜 범위 예약 실시간 구독
+  /// 이용 시간이 [start]~[end]와 겹치는 예약을 시작 시각 순서로 실시간 구독
   ///
-  /// 에러는 스트림 에러로 전파됩니다.
+  /// 겹치는 기준은 [getOverlappingReservations]와 같다. 에러는 스트림 에러로 전파됩니다.
   Stream<List<Reservation>> watchReservationsByDateRange({
     required String storeId,
     required String currentUid,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +29,11 @@ UserModel _testUser({String? id}) => UserModel(
 );
 
 class _MockFirestore extends Mock implements FirebaseFirestore {}
+
+class _MockSnapshot extends Mock
+    implements QuerySnapshot<Map<String, dynamic>> {}
+
+class _MockSnapshotMetadata extends Mock implements SnapshotMetadata {}
 
 // ignore: subtype_of_sealed_class
 class _MockCollection extends Mock
@@ -235,13 +242,16 @@ void main() {
       });
     });
 
-    test('계정 삭제 후 getUser는 null을 반환한다', () async {
+    test('계정 삭제 후 getUser는 삭제된 계정으로 구분해 반환한다', () async {
       final user = _testUser();
       await dataSource.createUser(user);
 
       await dataSource.markAccountDeleted(user.id, nickname: '닉네임');
 
-      expect(await dataSource.getUser(user.id), isNull);
+      expect(
+        await dataSource.getUser(user.id),
+        UserModel.deleted(id: user.id, nickname: '닉네임'),
+      );
     });
 
     // Auth 삭제만 실패해 같은 uid로 다시 로그인한 경우 (ADR-0005)
@@ -398,6 +408,30 @@ void main() {
 
       expect(await _readInstallationOwners(fakeFirestore), {'tablet': 'u1'});
     });
+
+    // 등록한 적이 없거나 다른 계정으로 넘어간 기기에서 로그아웃하면 Rules가 거부한다
+    test('권한이 없어 지우지 못한 것은 Crashlytics에 남기지 않는다', () async {
+      final firestore = _MockFirestore();
+      final installations = _MockCollection();
+      final installation = _MockDocument();
+      when(() => firestore.collection('fcmInstallations'))
+          .thenReturn(installations);
+      when(() => installations.doc('phone')).thenReturn(installation);
+      when(installation.delete).thenThrow(
+        FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
+      );
+      final recorded = <Object>[];
+
+      await expectLater(
+        UserFirestoreDataSource(
+          firestore,
+          recordNonFatalError: (error, _, _) async => recorded.add(error),
+        ).deleteFcmInstallation('phone'),
+        throwsA(isA<UserPermissionDeniedException>()),
+      );
+
+      expect(recorded, isEmpty);
+    });
   });
 
   // =========================================================================
@@ -458,6 +492,104 @@ void main() {
       await dataSource.markAccountDeleted(user.id, nickname: '닉네임');
 
       await expectation;
+    });
+  });
+
+  // =========================================================================
+  // watchStoreInfos
+  // =========================================================================
+
+  group('watchStoreInfos', () {
+    test('관리자가 바꾼 역할과 추방이 온다', () async {
+      final user = _testUser();
+      await dataSource.createUser(user);
+      await fakeFirestore.seedStoreInfo(user.id, 'store-1');
+      await fakeFirestore.seedStoreInfo(user.id, 'store-2');
+      final roles = dataSource
+          .watchStoreInfos(user.id)
+          .map((infos) => infos.map((id, info) => MapEntry(id, info.role)));
+
+      final expectation = expectLater(
+        roles,
+        emitsInOrder([
+          {'store-1': UserRole.staff, 'store-2': UserRole.staff},
+          emitsThrough({'store-1': UserRole.viewer, 'store-2': UserRole.staff}),
+          emitsThrough({'store-1': UserRole.viewer}),
+        ]),
+      );
+      await pumpEventQueue();
+      await fakeFirestore.storeInfoRef(user.id, 'store-1').update({
+        'role': 'VIEWER',
+      });
+      await pumpEventQueue();
+      await fakeFirestore.storeInfoRef(user.id, 'store-2').delete();
+
+      await expectation;
+    });
+
+    // fake는 늘 서버에서 확인한 것으로 보내므로 스냅샷을 직접 만든다
+    test('기기에만 있는 것은 거르고, 서버에서 확인되면 내용이 그대로여도 보낸다', () async {
+      final firestore = _MockFirestore();
+      final users = _MockCollection();
+      final user = _MockDocument();
+      final storeInfos = _MockCollection();
+      final snapshots = StreamController<QuerySnapshot<Map<String, dynamic>>>();
+      addTearDown(snapshots.close);
+      when(() => firestore.collection('users')).thenReturn(users);
+      when(() => users.doc('uid')).thenReturn(user);
+      when(() => user.collection(userStoreInfosCollection))
+          .thenReturn(storeInfos);
+      // 켜지 않으면 마지막 스냅샷이 오지 않는다
+      when(() => storeInfos.snapshots(includeMetadataChanges: true))
+          .thenAnswer((_) => snapshots.stream);
+      var receivedCount = 0;
+      final subscription = UserFirestoreDataSource(firestore)
+          .watchStoreInfos('uid')
+          .listen((_) => receivedCount++);
+      addTearDown(subscription.cancel);
+
+      Future<int> countAfter({
+        required bool isFromCache,
+        required bool hasPendingWrites,
+      }) async {
+        final metadata = _MockSnapshotMetadata();
+        when(() => metadata.isFromCache).thenReturn(isFromCache);
+        when(() => metadata.hasPendingWrites).thenReturn(hasPendingWrites);
+        final snapshot = _MockSnapshot();
+        when(() => snapshot.metadata).thenReturn(metadata);
+        when(() => snapshot.docs).thenReturn([]);
+        snapshots.add(snapshot);
+        await pumpEventQueue();
+        return receivedCount;
+      }
+
+      expect(await countAfter(isFromCache: true, hasPendingWrites: false), 0);
+      expect(await countAfter(isFromCache: false, hasPendingWrites: true), 0);
+      expect(await countAfter(isFromCache: false, hasPendingWrites: false), 1);
+    });
+
+    test('권한을 잃으면 사용자 예외로 바꿔 알린다', () async {
+      final firestore = _MockFirestore();
+      final users = _MockCollection();
+      final user = _MockDocument();
+      final storeInfos = _MockCollection();
+      when(() => firestore.collection('users')).thenReturn(users);
+      when(() => users.doc('uid')).thenReturn(user);
+      when(() => user.collection(userStoreInfosCollection))
+          .thenReturn(storeInfos);
+      when(() => storeInfos.snapshots(includeMetadataChanges: true)).thenAnswer(
+        (_) => Stream.error(
+          FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+          ),
+        ),
+      );
+
+      await expectLater(
+        UserFirestoreDataSource(firestore).watchStoreInfos('uid'),
+        emitsError(isA<UserPermissionDeniedException>()),
+      );
     });
   });
 

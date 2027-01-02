@@ -29,8 +29,12 @@ sealed class StoreException extends AppException {
     // 7. 중복 검증
     StoreNameDuplicateException() => '이미 사용 중인 점포명입니다',
     StoreAliasDuplicateException() => '이미 사용 중인 이름입니다',
+    StoreAliasRequiredException() => '점포 별명이 필요합니다',
     StoreAliasTooLongException() => '점포 별명이 너무 깁니다',
     SpaceNameDuplicateException() => '중복된 공간명이 있습니다',
+
+    // 10. 요금표 검증
+    StorePriceSettingInvalidException() => '요금 설정을 확인해 주세요',
 
     // 6. 유효성 검사 / 알 수 없는 에러
     StoreInviteCodeExpiredException() => '만료된 초대 코드입니다',
@@ -43,6 +47,10 @@ sealed class StoreException extends AppException {
 
     // 9. 기기 환경
     StoreDeviceClockMismatchException() => '기기의 날짜와 시간이 맞지 않습니다',
+
+    // 11. 가입 신청·점포 복구를 할 수 있는 시간이 지남
+    StoreJoinRequestDeniedException() => '가입 신청을 보낼 수 없습니다',
+    StoreRestoreDeadlinePassedException() => '점포를 복구할 수 없습니다',
   };
 
   @override
@@ -56,7 +64,7 @@ sealed class StoreException extends AppException {
     StoreAlreadyExistsException() => '이미 등록된 점포 정보입니다.',
 
     // 3. 네트워크 및 리소스 이슈
-    StoreNetworkException() => '인터넷 연결 상태를 확인해주세요.',
+    StoreNetworkException() => '인터넷 연결 상태를 확인해 주세요.',
     StoreResourceExhaustedException() =>
       '잠시 후 다시 시도해 주세요.\n문제가 지속되면 개발자에게 문의해 주세요.',
 
@@ -68,16 +76,22 @@ sealed class StoreException extends AppException {
 
     // 5. 파싱 에러
     StoreDataParsingException() =>
-      '스토어에서 최신 버전으로 업데이트해주세요.\n문제가 지속되면 개발자에게 문의해 주세요.',
+      '스토어에서 최신 버전으로 업데이트해 주세요.\n문제가 지속되면 개발자에게 문의해 주세요.',
 
     // 7. 중복 검증
     StoreNameDuplicateException() =>
       '이미 보유하신 다른 점포와 이름이 같습니다.\n다른 점포명으로 입력해 주세요.',
     StoreAliasDuplicateException() => '내 다른 점포와 이름이 같습니다.\n다른 별명으로 입력해 주세요.',
+    StoreAliasRequiredException() => '내 다른 점포와 이름이 같습니다.\n점포 별명을 입력해 주세요.',
     StoreAliasTooLongException() =>
       '점포 별명은 $maxStoreNameCharCount자까지 입력할 수 있습니다.',
     SpaceNameDuplicateException() =>
       '같은 점포 안에서는 공간명을 중복해서 사용할 수 없습니다.\n공간명을 다르게 입력해 주세요.',
+
+    // 10. 요금표 검증
+    StorePriceSettingInvalidException() =>
+      '요금이 입력되지 않았거나 시간이 잘못된 요일이 있습니다.\n'
+          '기준 시간에서 요금과 시간을 확인해 주세요.',
 
     // 6. 유효성 검사 / 알 수 없는 에러
     StoreInviteCodeExpiredException() =>
@@ -98,6 +112,12 @@ sealed class StoreException extends AppException {
     StoreDeviceClockMismatchException() =>
       '기기 시계가 실제 시각과 하루 넘게 달라 점포를 삭제할 수 없습니다.\n'
           '설정에서 날짜와 시간을 자동으로 맞춘 뒤 다시 시도해 주세요.',
+
+    // 11. 가입 신청·점포 복구를 할 수 있는 시간이 지남
+    StoreJoinRequestDeniedException() =>
+      '초대 코드가 만료됐거나 점포가 삭제됐을 수 있습니다.\n점포 관리자에게 새 코드를 요청해 주세요.',
+    StoreRestoreDeadlinePassedException() =>
+      '점포를 삭제한 지 $storeSoftDeleteDays일이 지나 복구 기한이 끝났습니다.',
   };
 
   @override
@@ -115,12 +135,16 @@ sealed class StoreException extends AppException {
     StoreInviteCodeExpiredException() ||
     StoreNameDuplicateException() ||
     StoreAliasDuplicateException() ||
+    StoreAliasRequiredException() ||
     StoreAliasTooLongException() ||
     SpaceNameDuplicateException() ||
+    StorePriceSettingInvalidException() ||
     StoreAdminRoleChangeException() ||
     StoreAdminHandoverRequiredException() ||
     StoreDelegationTargetInvalidException() ||
     StoreDeviceClockMismatchException() ||
+    StoreJoinRequestDeniedException() ||
+    StoreRestoreDeadlinePassedException() ||
     StoreUnknownException() => false,
   };
 }
@@ -243,6 +267,13 @@ class StoreAliasDuplicateException extends StoreException {
     : super(message, code: code);
 }
 
+/// 점포 별명을 비웠는데 점포 이름이 내 다른 점포의 화면 이름(점포 별명, 없으면 점포 이름)과
+/// 같을 때 발생하는 예외
+class StoreAliasRequiredException extends StoreException {
+  StoreAliasRequiredException({required String message, String? code})
+    : super(message, code: code);
+}
+
 /// 점포 별명이 [maxStoreNameCharCount]자를 넘을 때 발생하는 예외
 ///
 /// 입력 화면이 길이를 막으므로 화면을 거치지 않은 호출에서만 난다.
@@ -254,6 +285,14 @@ class StoreAliasTooLongException extends StoreException {
 /// 같은 점포 내에서 공간명이 중복될 때 발생하는 예외
 class SpaceNameDuplicateException extends StoreException {
   SpaceNameDuplicateException({required String message, String? code})
+    : super(message, code: code);
+}
+
+/// 점포의 요금표에 입력하지 않은 요금이나 잘못된 시간대가 있을 때 발생하는 예외
+///
+/// 그대로 저장하면 그 요일의 예약 요금을 계산할 수 없다 (규칙은 `DayGroup.isValid`).
+class StorePriceSettingInvalidException extends StoreException {
+  StorePriceSettingInvalidException({required String message, String? code})
     : super(message, code: code);
 }
 
@@ -300,5 +339,24 @@ class StoreDelegationTargetInvalidException extends StoreException {
 /// 없으므로, UseCase가 쓰기 전에 확인해 시계를 고치라고 안내한다 (ADR-0007)
 class StoreDeviceClockMismatchException extends StoreException {
   StoreDeviceClockMismatchException({required String message, String? code})
+    : super(message, code: code);
+}
+
+/// Rules가 가입 신청을 거부했을 때 발생하는 예외
+///
+/// 초대 코드를 조회한 뒤 신청하기 전에 코드가 만료되거나 점포가 삭제되면 난다. 멤버가 아니면
+/// 점포 문서를 읽을 수 없어 어느 쪽인지 알 수 없으므로 둘 다 안내한다.
+/// Firebase Code: `permission-denied`
+class StoreJoinRequestDeniedException extends StoreException {
+  StoreJoinRequestDeniedException({required String message, String? code})
+    : super(message, code: code);
+}
+
+/// 복구 기한(`storeSoftDeleteDays`)이 지난 삭제 예정 점포를 복구하려 할 때 발생하는 예외
+///
+/// TTL이 지우기 전이라도 Rules가 거부한다. 그대로 쓰면 권한 오류로만 보이므로 UseCase가
+/// 쓰기 전에 확인한다 (ADR-0007)
+class StoreRestoreDeadlinePassedException extends StoreException {
+  StoreRestoreDeadlinePassedException({required String message, String? code})
     : super(message, code: code);
 }

@@ -38,7 +38,7 @@ final class ReservationOcrControllerProvider
 }
 
 String _$reservationOcrControllerHash() =>
-    r'49738b989191e43677d82763fdfd25acebc42508';
+    r'e3d25435fee31ac02c484e5b3be17edeeee7d60b';
 
 abstract class _$ReservationOcrController
     extends $AsyncNotifier<ReservationOcrResult?> {

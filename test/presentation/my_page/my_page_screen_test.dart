@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
+import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/constants/app_constants.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
@@ -146,14 +147,13 @@ void main() {
       await tester.pump();
     }
 
-    // 본문은 showCustomAlertDialog가 글자 사이에 ZWJ를 넣어 정확히 매칭되지 않으므로
-    // title만 검증한다.
     testWidgets('화면에 남아 있으면 한 번만 알리고 닫지 않는다', (tester) async {
       await openAndSave(tester);
       saving.complete(left(Exception('네트워크 오류')));
       await tester.pumpAndSettle();
 
       expect(find.text('오류'), findsOneWidget);
+      expect(find.text('잠시 후 다시 시도해 주세요.'), findsOneWidget);
       await tester.tap(find.text('확인'));
       await tester.pumpAndSettle();
       expect(find.text('오류'), findsNothing);
@@ -170,6 +170,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('오류'), findsOneWidget);
+      expect(find.text('잠시 후 다시 시도해 주세요.'), findsOneWidget);
     });
   });
 
@@ -189,7 +190,12 @@ void main() {
     verifyNever(() => harness.storeUseCase.getStore(any()));
   });
 
-  testWidgets('점포 상세에서 연 승인 대기 모달의 승인이 실패하면 오류 다이얼로그로 알린다', (tester) async {
+  /// 점포 상세에서 승인 대기 모달을 열어 한 명뿐인 신청을 승인한다. 승인은 [result]가 나올 때
+  /// 끝난다. 그때까지 로딩 인디케이터가 돌아 pumpAndSettle은 부르지 않는다
+  Future<void> openModalAndApprove(
+    WidgetTester tester, {
+    required Future<Either<Exception, void>> result,
+  }) async {
     final harness = MyPageHarness(user: fakeUser);
     final store = fakeStore.copyWith(
       waitingMemberInfos: [
@@ -207,19 +213,26 @@ void main() {
         targetUid: any(named: 'targetUid'),
         role: any(named: 'role'),
       ),
-    ).thenAnswer((_) async => left(Exception('네트워크 오류')));
+    ).thenAnswer((_) => result);
 
     await tester.pumpWidget(harness.build());
     await tester.pumpAndSettle();
-
     await tester.tap(find.text('테스트 점포'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('승인 대기'));
     await tester.pumpAndSettle();
-
     await tester.tap(find.text('승인'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('확인'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('점포 상세에서 연 승인 대기 모달의 승인이 실패하면 오류 다이얼로그로 알린다', (tester) async {
+    await openModalAndApprove(
+      tester,
+      result: Future.value(left(Exception('네트워크 오류'))),
+    );
     await tester.pumpAndSettle();
 
     // 실패는 뒤에 깔린 마이페이지가 한 번만 알린다
@@ -228,38 +241,8 @@ void main() {
   });
 
   testWidgets('승인이 끝나기 전에 모달을 닫아도 실패를 알린다', (tester) async {
-    final harness = MyPageHarness(user: fakeUser);
-    final store = fakeStore.copyWith(
-      waitingMemberInfos: [
-        StoreMemberInfo(
-          user: fakeUser.copyWith(id: 'applicant-1', nickname: '홍길동'),
-          role: UserRole.staff,
-        ),
-      ],
-    );
     final result = Completer<Either<Exception, void>>();
-    when(() => harness.storeUseCase.getStore(any()))
-        .thenAnswer((_) async => right(store));
-    when(
-      () => harness.storeUseCase.approveMember(
-        storeId: any(named: 'storeId'),
-        targetUid: any(named: 'targetUid'),
-        role: any(named: 'role'),
-      ),
-    ).thenAnswer((_) => result.future);
-
-    await tester.pumpWidget(harness.build());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('테스트 점포'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('승인 대기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('승인'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('확인'));
-    // 로딩 인디케이터가 도는 동안은 pumpAndSettle이 끝나지 않는다
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    await openModalAndApprove(tester, result: result.future);
 
     Navigator.of(tester.element(find.byType(PendingMemberModal))).pop();
     await tester.pumpAndSettle();
@@ -272,37 +255,8 @@ void main() {
   });
 
   testWidgets('승인이 끝나기 전에 다른 탭으로 옮겨도 그 탭 위에 실패를 한 번 알린다', (tester) async {
-    final harness = MyPageHarness(user: fakeUser);
-    final store = fakeStore.copyWith(
-      waitingMemberInfos: [
-        StoreMemberInfo(
-          user: fakeUser.copyWith(id: 'applicant-1', nickname: '홍길동'),
-          role: UserRole.staff,
-        ),
-      ],
-    );
     final result = Completer<Either<Exception, void>>();
-    when(() => harness.storeUseCase.getStore(any()))
-        .thenAnswer((_) async => right(store));
-    when(
-      () => harness.storeUseCase.approveMember(
-        storeId: any(named: 'storeId'),
-        targetUid: any(named: 'targetUid'),
-        role: any(named: 'role'),
-      ),
-    ).thenAnswer((_) => result.future);
-
-    await tester.pumpWidget(harness.build());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('테스트 점포'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('승인 대기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('승인'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('확인'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    await openModalAndApprove(tester, result: result.future);
 
     // 모달을 닫고 점포 상세에서 뒤로 간 다음 홈 탭으로 옮긴다
     Navigator.of(tester.element(find.byType(PendingMemberModal))).pop();
@@ -390,6 +344,23 @@ void main() {
       reload.complete(right(storeWith(waiting: 2)));
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel(RegExp('승인 대기 2명')), findsOneWidget);
+    });
+
+    testWidgets('새로 조회하지 못해도 배지는 이전 인원을 보여준다', (tester) async {
+      store = storeWith(waiting: 1);
+      await pumpMyPage(tester);
+      await tester.tap(find.text('홈'));
+      await tester.pumpAndSettle();
+
+      when(
+        () => harness.storeUseCase.getStore(any()),
+      ).thenAnswer((_) async => left(StoreNetworkException(message: '오프라인')));
+      await tester.tap(find.text('마이페이지'));
+      // 자동 재시도가 모두 끝난 뒤까지 본다
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.bySemanticsLabel(RegExp('승인 대기 1명')), findsOneWidget);
     });
 
     testWidgets('숨은 마이페이지가 홈의 안내문에 예전 점포 정보를 남기지 않는다', (tester) async {

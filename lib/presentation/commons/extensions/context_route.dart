@@ -2,8 +2,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:studio_chance/presentation/commons/widgets/tab_stack.dart';
+import 'package:studio_chance/router/router_path.dart';
 
 extension ContextRoute on BuildContext {
+  /// 마이페이지에서 들어온 화면인지. 역할 선택부터 점포 생성·가입 신청까지는 온보딩과 함께 쓰는
+  /// 화면이라, 마친 뒤 갈 곳을 이 값으로 정한다
+  bool get isInMyPageFlow =>
+      GoRouterState.of(this).uri.path.startsWith(SCRoute.myPage.fullPath);
+
   /// 이 화면이 맨 위에 열려 있는지. 처리를 마친 뒤 화면을 닫거나 다음 화면을 열기 전에 본다.
   ///
   /// `mounted`만으로는 부족하다. 처리하는 동안 사용자가 뒤로 가면 닫히는 애니메이션이 끝날 때까지

@@ -5,10 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/store.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_creation_controller.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_controllerable.dart';
-import 'package:studio_chance/presentation/commons/store_input/controllers/store_update_controller.dart';
+import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_providers.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/app_bar_action_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
@@ -50,12 +48,7 @@ class _PaymentInfoInputScreenState
     if (!_isInitialized) {
       final storeToEdit = GoRouterState.of(context).extra as Store?;
 
-      StoreFormState formState;
-      if (storeToEdit != null) {
-        formState = ref.read(storeUpdateControllerProvider(storeToEdit));
-      } else {
-        formState = ref.read(storeCreationControllerProvider);
-      }
+      final formState = ref.read(storeFormProviderOf(storeToEdit));
 
       _bankNameController.text = formState.bankName;
       _bankAccountNumberController.text = formState.bankAccountNumber;
@@ -81,16 +74,30 @@ class _PaymentInfoInputScreenState
     notifier.setPaymentNotes(_notesController.text);
   }
 
+  /// 미리보기에 넘길 점포. 미리보기가 읽는 입금 정보만 채운다
+  ///
+  /// 폼 컨트롤러에 반영해 보여 주면 '완료'를 누르지 않고 나가도 입력이 폼에 남는다.
+  /// 그래서 입력값을 담은 점포를 따로 넘긴다. ID가 비어 있어 수정 중인 점포의 폼과 섞이지 않는다
+  Store _previewStore() => Store(
+    id: '',
+    name: '',
+    address: '',
+    addressDetail: '',
+    addressGuide: '',
+    memberInfos: const [],
+    waitingMemberInfos: const [],
+    spaceOptions: const [],
+    inviteInfo: null,
+    bankName: _bankNameController.text,
+    bankAccountNumber: _bankAccountNumberController.text,
+    bankAccountHolder: _bankAccountHolderController.text,
+    paymentNotes: _notesController.text,
+  );
+
   @override
   Widget build(BuildContext context) {
     final storeToEdit = GoRouterState.of(context).extra as Store?;
-
-    final StoreFormControllerable notifier;
-    if (storeToEdit != null) {
-      notifier = ref.read(storeUpdateControllerProvider(storeToEdit).notifier);
-    } else {
-      notifier = ref.read(storeCreationControllerProvider.notifier);
-    }
+    final notifier = ref.read(storeFormNotifierOf(storeToEdit));
 
     return Scaffold(
       appBar: CustomAppBar(
@@ -145,15 +152,10 @@ class _PaymentInfoInputScreenState
                 children: [
                   TextActionButton(
                     title: '입금 안내문',
-                    onPressed: () {
-                      // 현재 입력값을 폼 컨트롤러에 임시 반영 (pop 없이)
-                      _applyInput(notifier);
-                      // storeToEdit을 전달해 어느 폼 컨트롤러를 읽을지 결정
-                      SCRoute.paymentInstruction.pushChild(
-                        context,
-                        extra: storeToEdit,
-                      );
-                    },
+                    onPressed: () => SCRoute.paymentInstruction.pushChild(
+                      context,
+                      extra: _previewStore(),
+                    ),
                   ),
                 ],
               ),
