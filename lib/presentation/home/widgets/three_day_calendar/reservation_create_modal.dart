@@ -219,6 +219,17 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
         });
   }
 
+  /// 점포를 바꾸고 이전 점포의 공간과 요금을 지운다. 새 점포의 공간 목록은 부른 쪽이 받는다
+  void _switchStore(StoreSummary store) {
+    setState(() {
+      _storeSummary = store;
+      _spaceOptions = const [];
+      _isLoadingSpaceOptions = true;
+      _spaceOptionId = null;
+      _calculatedPrice = 0;
+    });
+  }
+
   /// 공간 목록을 받지 못하면 저장할 수 없다. 창을 닫으면 입력한 내용이 사라지므로 여기서 다시 받는다
   void _reloadSpaceOptions() {
     setState(() => _isLoadingSpaceOptions = true);
@@ -431,12 +442,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
         unmatched.add('점포');
       } else if (matchedStore.id != _storeSummary.id) {
         changedStore = matchedStore;
-        setState(() {
-          _storeSummary = matchedStore;
-          _spaceOptions = const [];
-          _isLoadingSpaceOptions = true;
-          _spaceOptionId = null;
-        });
+        _switchStore(matchedStore);
       }
     }
 
@@ -622,12 +628,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
           onSelected: (s) {
             // 이미 고른 점포를 눌러도 불린다. 고른 공간과 받아 둔 공간 목록을 지우지 않는다
             if (s.id == _storeSummary.id) return;
-            setState(() {
-              _storeSummary = s;
-              _spaceOptions = const [];
-              _isLoadingSpaceOptions = true;
-              _spaceOptionId = null;
-            });
+            _switchStore(s);
             // 이전 점포의 공간 이름이다
             _pendingSpaceNameFromOcr = null;
             _loadSpaceOptions(s.id);

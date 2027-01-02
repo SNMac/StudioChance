@@ -352,12 +352,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       confirmText: '변경',
       onConfirmAfterPop: () {
         if (!mounted) return;
-        setState(() {
-          _storeSummary = store;
-          _spaceOptions = null;
-          _spaceOptionsLoadFailed = false;
-          _spaceOptionId = null;
-        });
+        _switchStore(store);
         // 이전 점포의 공간 이름이다
         _pendingSpaceNameFromOcr = null;
         _loadSpaceOptions(store.id);
@@ -438,6 +433,17 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     }
     _recalculatePrice();
     showOcrUnmatchedAlert(unmatched);
+  }
+
+  /// 점포를 바꾸고 이전 점포의 공간과 요금을 지운다. 새 점포의 공간 목록은 부른 쪽이 받는다
+  void _switchStore(StoreSummary store) {
+    setState(() {
+      _storeSummary = store;
+      _spaceOptions = null;
+      _spaceOptionsLoadFailed = false;
+      _spaceOptionId = null;
+      _calculatedPrice = 0;
+    });
   }
 
   /// 공간 목록을 받지 못하면 저장할 수 없다. 창을 닫으면 입력한 내용이 사라지므로 여기서 다시 받는다
@@ -697,12 +703,7 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
         // 저장하면 예약이 새 점포로 옮겨지는데 직접 고를 때처럼 묻지 않으므로 확인하라고 알린다
         unmatched.add('점포');
         changedStore = matchedStore;
-        setState(() {
-          _storeSummary = matchedStore;
-          _spaceOptions = null;
-          _spaceOptionsLoadFailed = false;
-          _spaceOptionId = null;
-        });
+        _switchStore(matchedStore);
       }
     }
 

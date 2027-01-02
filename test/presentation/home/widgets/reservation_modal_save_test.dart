@@ -218,6 +218,35 @@ void main() {
     priceSetting: fakeStore.spaceOptions.first.priceSetting,
   );
 
+  /// 금요일 요금이 시간당 [price]원인 공간. fakeReservation은 금요일 2시간, 할인 5,000원이다
+  SpaceOption hourlySpace(int price) => SpaceOption(
+    id: '1홀',
+    name: '1홀',
+    priceSetting: PriceSetting(
+      dayGroups: [
+        DayGroup(
+          days: [Weekday.friday],
+          headcountRule: const HeadcountRule(
+            headcountBase: 10,
+            headcountExtraPrice: 0,
+            isHeadcountHourly: false,
+            isHeadcountPerPerson: false,
+          ),
+          timeSlots: [
+            TimeSlot(
+              isAllDay: false,
+              startTime: 0,
+              endTime: 1440,
+              price: price,
+              isHourly: true,
+              isPerPerson: false,
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
   _FakeOcrController ocrController(WidgetTester tester) =>
       ProviderScope.containerOf(
         tester.element(find.text('열기', skipOffstage: false)),
@@ -914,35 +943,6 @@ void main() {
     });
 
     group('요금', () {
-      /// 금요일 요금이 시간당 [price]원인 공간. fakeReservation은 금요일 2시간, 할인 5,000원이다
-      SpaceOption hourlySpace(int price) => SpaceOption(
-        id: '1홀',
-        name: '1홀',
-        priceSetting: PriceSetting(
-          dayGroups: [
-            DayGroup(
-              days: [Weekday.friday],
-              headcountRule: const HeadcountRule(
-                headcountBase: 10,
-                headcountExtraPrice: 0,
-                isHeadcountHourly: false,
-                isHeadcountPerPerson: false,
-              ),
-              timeSlots: [
-                TimeSlot(
-                  isAllDay: false,
-                  startTime: 0,
-                  endTime: 1440,
-                  price: price,
-                  isHourly: true,
-                  isPerPerson: false,
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-
       // 입금 안내문과 통계는 저장된 금액을 쓴다
       testWidgets('볼 때는 다시 계산하지 않고 저장된 금액을 보여주고, 편집하면 다시 계산한다', (tester) async {
         // 요금표가 저장되지 않은 예약이라 편집하면 현재 요금으로 계산한다
@@ -1257,12 +1257,17 @@ void main() {
     (
       '예약 등록',
       '저장',
-      (WidgetTester tester, Reservation reservation) => openModal(
+      (
+        WidgetTester tester,
+        Reservation reservation, {
+        List<SpaceOption>? spaces,
+      }) => openModal(
         tester,
         (context, actions) => showReservationCreateModal(
           context,
           reservation,
-          initialSpaceOptions: fakeStore.spaceOptions,
+          availableStores: [fakeStoreSummary, otherStore],
+          initialSpaceOptions: spaces ?? fakeStore.spaceOptions,
           onSaved: actions.createReservation,
         ),
       ),
@@ -1270,13 +1275,18 @@ void main() {
     (
       '예약 수정',
       '완료',
-      (WidgetTester tester, Reservation reservation) async {
+      (
+        WidgetTester tester,
+        Reservation reservation, {
+        List<SpaceOption>? spaces,
+      }) async {
         await openModal(
           tester,
           (context, actions) => showReservationDetailModal(
             context,
             reservation,
-            initialSpaceOptions: fakeStore.spaceOptions,
+            availableStores: [fakeStoreSummary, otherStore],
+            initialSpaceOptions: spaces ?? fakeStore.spaceOptions,
             onSaved:
                 (
                   updated, {
@@ -1501,6 +1511,51 @@ void main() {
 
         expect(find.text('다음 항목을 직접 확인해 주세요:\n예약자명, 인원, 연락처'), findsOneWidget);
       });
+    }
+
+    for (final (way, changeStore)
+        in <(String, Future<void> Function(WidgetTester))>[
+          (
+            '직접 바꾸면',
+            (tester) async {
+              await tester.tap(find.text(fakeStoreSummary.name));
+              await tester.pumpAndSettle();
+              await tester.tap(find.text(otherStore.name));
+              await tester.pumpAndSettle();
+              // 수정 창은 점포를 바꿀지 묻는다
+              if (name == '예약 수정') await tapInDialog(tester, '변경');
+            },
+          ),
+          (
+            '자동 입력으로 바꾸면',
+            (tester) => readScreenshot(
+              tester,
+              storeName: otherStore.name,
+              startTime: fakeReservation.startTime,
+              endTime: fakeReservation.endTime,
+            ),
+          ),
+        ]) {
+      testWidgets(
+        '$name 창에서 점포를 $way 새 점포의 공간 목록을 받을 때까지 이전 점포의 요금을 보여주지 않는다',
+        (tester) async {
+          await open(tester, fakeReservation, spaces: [hourlySpace(10000)]);
+          expect(find.text('20,000원'), findsOneWidget);
+
+          await changeStore(tester);
+          expect(find.text('20,000원'), findsNothing);
+          spaceRequests[otherStore.id]!.single.complete(null);
+          await tester.pumpAndSettle();
+          expect(find.text('20,000원'), findsNothing);
+          if (name == '예약 등록') await tapInDialog(tester, '확인');
+
+          await tester.tap(find.text('다시 불러오기'));
+          await tester.pump();
+          spaceRequests[otherStore.id]!.last.complete([hourlySpace(30000)]);
+          await tester.pumpAndSettle();
+          expect(find.text('60,000원'), findsOneWidget);
+        },
+      );
     }
   }
 }
