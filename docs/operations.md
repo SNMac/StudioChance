@@ -327,10 +327,10 @@ dev에서 토큰이 없어도 로그인·Firestore가 동작하는 것은 이 �
 
 ## Sign in with Apple 설정 (dev·prod)
 
-Apple 로그인은 Apple이 준 idToken만 검증하므로 아래 설정이 틀려도 성공한다. 틀린 설정은 계정 삭제의 Apple revoke에서야 드러나고,
-revoke가 실패해도 삭제는 계속되므로(#31) 화면에는 아무것도 보이지 않는다.
+Apple 로그인은 Apple이 준 idToken만 검증하므로 아래 설정이 틀려도 성공한다. 틀린 설정은 계정 삭제와 Apple 연동 해제의 Apple revoke에서야 드러난다.
+계정 삭제는 revoke가 실패해도 계속되므로(#31) 화면에는 아무것도 보이지 않는다. 연동 해제는 '서버 에러가 발생했습니다'라고 알리고 멈추므로, 설정을 고칠 때까지 Apple 연동을 해제할 수 없다.
 
-- **증상**: 계정 삭제 로그에 `Apple revoke 실패`가 찍히고 예외가 `invalid-credential`, 메시지가 `HttpMetadata{status=400, ...}`다.
+- **증상**: 계정 삭제나 Apple 연동 해제 로그에 `Apple revoke 실패`가 찍히고 예외가 `invalid-credential`, 메시지가 `HttpMetadata{status=400, ...}`다.
   Apple ID 이메일로 연결 해제 메일이 오지 않는다
 - **Apple Developer > Identifiers**: primary App ID `com.snmac.studio-chance`의 Sign in with Apple 그룹에 아래가 모두 있어야 한다
   - dev App ID `com.snmac.studio-chance.dev`

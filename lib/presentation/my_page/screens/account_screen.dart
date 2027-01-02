@@ -179,12 +179,17 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         .where((p) => p != provider)
         .map((p) => p.displayName)
         .join(', ');
+    // Apple 토큰을 revoke하려면 Apple로도 인증해야 한다 (AuthUseCase.unlinkProvider)
+    final appleNotice = provider == SocialProvider.apple
+        ? '이어서 Apple 연결을 끊기 위해 Apple 인증이 필요합니다.\n'
+        : '';
 
     showCustomAlertDialog(
       context: context,
       title: '$name 연결을 해제할까요?',
       content:
           '해제한 뒤에도 로그인할 수 있는지 확인하기 위해 $remaining 인증이 필요합니다.\n'
+          '$appleNotice'
           '앞으로는 $remaining 계정으로 로그인해주세요.',
       confirmText: '해제',
       isDestructive: true,

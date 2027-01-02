@@ -705,6 +705,8 @@ void main() {
     setUp(() {
       when(() => mockAuthRepo.unlinkProvider(any()))
           .thenAnswer((_) async => right(null));
+      when(() => mockAuthRepo.reauthenticateAndRevokeApple())
+          .thenAnswer((_) async => right(null));
       when(() => mockUserRepo.getCurrentUser())
           .thenAnswer((_) async => right(fakeUser));
     });
@@ -720,6 +722,49 @@ void main() {
         () => mockAuthRepo.reauthenticate(provider: SocialProvider.apple),
         () => mockAuthRepo.unlinkProvider(SocialProvider.google),
       ]);
+      verifyNever(() => mockAuthRepo.reauthenticateAndRevokeApple());
+    });
+
+    test('Apple은 남는 계정으로 인증하고 Apple 토큰을 revoke한 뒤 해제한다', () async {
+      stubLinked([SocialProvider.google, SocialProvider.apple]);
+      stubReauthenticate(right(null));
+
+      expectRight(await useCase.unlinkProvider(SocialProvider.apple));
+
+      verifyInOrder([
+        () => mockAuthRepo.reauthenticate(provider: SocialProvider.google),
+        () => mockAuthRepo.reauthenticateAndRevokeApple(),
+        () => mockAuthRepo.unlinkProvider(SocialProvider.apple),
+      ]);
+    });
+
+    test('남는 계정으로 인증하지 못하면 Apple 토큰을 revoke하지 않는다', () async {
+      stubLinked([SocialProvider.google, SocialProvider.apple]);
+      stubReauthenticate(left(AuthCancelledException()));
+
+      final result = await useCase.unlinkProvider(SocialProvider.apple);
+
+      expect(expectLeft(result), isA<AuthCancelledException>());
+      verifyNever(() => mockAuthRepo.reauthenticateAndRevokeApple());
+      verifyNever(() => mockAuthRepo.unlinkProvider(any()));
+    });
+
+    test('Apple 인증을 취소하거나 revoke가 실패하면 해제하지 않는다', () async {
+      stubLinked([SocialProvider.google, SocialProvider.apple]);
+      stubReauthenticate(right(null));
+
+      for (final error in [
+        AuthCancelledException(),
+        AuthUnknownException(message: 'invalid_client'),
+      ]) {
+        when(() => mockAuthRepo.reauthenticateAndRevokeApple())
+            .thenAnswer((_) async => left(error));
+
+        final result = await useCase.unlinkProvider(SocialProvider.apple);
+
+        expect(expectLeft(result), same(error));
+      }
+      verifyNever(() => mockAuthRepo.unlinkProvider(any()));
     });
 
     test('남는 계정으로 인증하지 못하면 해제하지 않는다', () async {

@@ -81,6 +81,11 @@ abstract interface class AuthUseCase {
   /// - 하나만 남았으면 `AuthLastProviderException`. 다른 기기에서 먼저 해제했을 수 있어
   ///   서버의 최신 상태로 판단한다
   /// - 가입할 때 쓴 소셜 계정이면 `AuthSignUpProviderException`
+  /// - Apple이면 남는 계정으로 인증한 다음 Apple로도 인증해 Apple 토큰을 revoke한 뒤 해제한다.
+  ///   해제한 뒤에는 revoke에 쓸 값을 얻을 수 없어, 나중에 계정을 삭제해도 Apple 쪽 연결이 남는다
+  ///   - Apple 인증이나 revoke가 실패하면 해제하지 않는다
+  ///   - revoke한 뒤 해제가 실패하면 연동은 남고 토큰만 revoke된 상태가 된다. 다음 Apple 로그인에서
+  ///     동의 화면이 다시 뜰 뿐이고 다시 해제할 수 있으므로 되돌리지 않는다
   Future<Either<Exception, void>> unlinkProvider(SocialProvider provider);
 }
 
@@ -341,6 +346,13 @@ class AuthUseCaseImpl implements AuthUseCase {
                 (_) => TaskEither(
                   () => _authRepository.reauthenticate(provider: remaining),
                 ),
+              )
+              .flatMap<void>(
+                (_) => provider == SocialProvider.apple
+                    ? TaskEither(
+                        () => _authRepository.reauthenticateAndRevokeApple(),
+                      )
+                    : TaskEither.right(null),
               )
               .flatMap(
                 (_) =>

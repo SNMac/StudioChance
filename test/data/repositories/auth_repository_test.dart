@@ -177,6 +177,68 @@ void main() {
     });
   });
 
+  group('reauthenticateAndRevokeApple', () {
+    void stubReauthenticate() {
+      when(() => mockAuthDs.reauthenticate(provider: SocialProvider.apple))
+          .thenAnswer((_) async => appleToken);
+    }
+
+    test('Apple로 재인증해 받은 값으로 revoke한다', () async {
+      stubReauthenticate();
+      when(() => mockAuthDs.revokeAppleToken(any())).thenAnswer((_) async {});
+
+      expectRight(await repository.reauthenticateAndRevokeApple());
+
+      verifyInOrder([
+        () => mockAuthDs.reauthenticate(provider: SocialProvider.apple),
+        () => mockAuthDs.revokeAppleToken(appleToken),
+      ]);
+      expect(recordedReasons, isEmpty);
+    });
+
+    test('재인증을 취소하면 revoke하지 않는다', () async {
+      when(() => mockAuthDs.reauthenticate(provider: SocialProvider.apple))
+          .thenThrow(AuthCancelledException());
+
+      final result = await repository.reauthenticateAndRevokeApple();
+
+      expect(expectLeft(result), isA<AuthCancelledException>());
+      verifyNever(() => mockAuthDs.revokeAppleToken(any()));
+    });
+
+    test('네트워크 오류로 revoke하지 못하면 기록하지 않고 실패한다', () async {
+      stubReauthenticate();
+      when(() => mockAuthDs.revokeAppleToken(any()))
+          .thenThrow(AuthNetworkException(message: '네트워크 오류'));
+
+      final result = await repository.reauthenticateAndRevokeApple();
+
+      expect(expectLeft(result), isA<AuthNetworkException>());
+      expect(recordedReasons, isEmpty);
+    });
+
+    // 계정 삭제와 달리 넘어가지 않는다. 원래 예외로 돌려주면 화면이 다시 로그인하라고 안내한다
+    test('설정 오류로 revoke하지 못하면 원래 예외를 기록하고 서버 오류로 실패한다', () async {
+      final recordedErrors = <Object>[];
+      repository = AuthRepositoryImpl(
+        authDataSource: mockAuthDs,
+        recordNonFatalError: (error, stackTrace, reason) async =>
+            recordedErrors.add(error),
+      );
+      stubReauthenticate();
+      final error = AuthInvalidCredentialException(
+        message: 'HttpMetadata{status=400}',
+        code: 'invalid-credential',
+      );
+      when(() => mockAuthDs.revokeAppleToken(any())).thenThrow(error);
+
+      final result = await repository.reauthenticateAndRevokeApple();
+
+      expect(expectLeft(result), isA<AuthOperationNotAllowedException>());
+      expect(recordedErrors, [same(error)]);
+    });
+  });
+
   group('refreshLinkedProviders', () {
     test('서버에서 새로 받은 뒤의 상태를 돌려주고, 지원하지 않는 제공자는 뺀다', () async {
       var authProviders = ['google.com', 'apple.com'];
