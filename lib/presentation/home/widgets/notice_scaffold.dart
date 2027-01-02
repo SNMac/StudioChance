@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'package:studio_chance/presentation/commons/extensions/context_icons.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/custom_app_bar.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_toast.dart';
 
@@ -33,7 +34,7 @@ class NoticeScaffold extends StatelessWidget {
         title: title,
         actions: [
           IconButton(
-            icon: Icon(CupertinoIcons.share, color: accentColor),
+            icon: Icon(context.shareIcon, color: accentColor),
             onPressed: () => SharePlus.instance.share(ShareParams(text: text)),
           ),
           IconButton(

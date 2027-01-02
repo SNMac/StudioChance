@@ -12,6 +12,7 @@ import 'package:studio_chance/domain/entities/invite_info.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_icons.dart';
 import 'package:studio_chance/presentation/commons/extensions/text_style_extension.dart';
 import 'package:studio_chance/presentation/commons/widgets/custom_alert_dialog.dart';
 import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar.dart';
@@ -494,7 +495,7 @@ class _InviteCodeSectionState extends ConsumerState<_InviteCodeSection> {
                     onPressed: () => _onCopy(code),
                   ),
                   _actionIcon(
-                    icon: CupertinoIcons.share,
+                    icon: context.shareIcon,
                     color: colorScheme.primary,
                     tooltip: '공유',
                     onPressed: () => SharePlus.instance.share(

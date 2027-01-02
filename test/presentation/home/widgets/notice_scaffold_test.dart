@@ -44,7 +44,7 @@ void main() {
     await pumpNotice(tester, null);
 
     expect(find.text('입금 안내문'), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.share), findsNothing);
+    expect(find.byIcon(Icons.share), findsNothing);
     expect(find.byIcon(CupertinoIcons.doc_on_doc), findsNothing);
   });
 }
