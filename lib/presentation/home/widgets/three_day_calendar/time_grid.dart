@@ -244,14 +244,10 @@ class _TimeGridState extends ConsumerState<TimeGrid> {
     final topGap = event.isContinuation ? 0.0 : 0.5;
     final bottomGap = event.continuesNextDay ? 0.0 : 1.5;
     final start = event.summary.startTime;
-    final end = event.summary.endTime;
     var top = hourHeight * (start.hour + start.minute / 60) + topGap;
     // 격자가 시계 시각이라 길이도 지난 시간이 아니라 시계 시각으로 잰다. 서머타임 전환일에는 둘이
     // 한 시간 다르다
-    final minutes =
-        (start.calendarDaysUntil(end) * 24 + end.hour - start.hour) * 60 +
-        end.minute -
-        start.minute;
+    final minutes = start.clockMinutesUntil(event.summary.endTime);
     var height = (hourHeight * minutes / 60 - topGap - bottomGap).clamp(
       1.0,
       double.infinity,

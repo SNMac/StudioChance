@@ -1,4 +1,4 @@
-/// 달력의 날짜 단위 계산
+/// 달력의 날짜와 시계에 보이는 시각으로 하는 계산
 ///
 /// 서머타임이 있는 시간대에서는 하루가 23시간이나 25시간인 날이 있어, `Duration(days: 1)`을 더하거나
 /// 지난 시간으로 날짜 수를 세면 하루가 어긋난다
@@ -13,4 +13,11 @@ extension DateTimeCalendarDays on DateTime {
     other.month,
     other.day,
   ).difference(DateTime.utc(year, month, day)).inDays;
+
+  /// 이 시각부터 [other]까지 시계에 보이는 시각의 차이(분). 초 이하는 보지 않으며, [other]가 이르면
+  /// 음수다. 서머타임 전환 시각을 걸치면 실제로 지난 시간과 한 시간 다르다
+  int clockMinutesUntil(DateTime other) =>
+      (calendarDaysUntil(other) * 24 + other.hour - hour) * 60 +
+      other.minute -
+      minute;
 }

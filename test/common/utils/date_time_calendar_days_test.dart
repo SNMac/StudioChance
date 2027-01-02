@@ -44,4 +44,27 @@ void main() {
     expect(lateNight.calendarDaysUntil(DateTime(2026, 5, 2)), 1);
     expect(DateTime(2026, 5, 2).calendarDaysUntil(lateNight), -1);
   });
+
+  for (final (name, from, to, minutes) in [
+    ('같은 날', DateTime(2026, 5, 1, 14, 30), DateTime(2026, 5, 1, 16), 90),
+    ('자정을 넘는 경우', DateTime(2026, 5, 1, 22, 30), DateTime(2026, 5, 2, 1), 150),
+    ('초가 붙은 경우', DateTime(2026, 5, 1, 13, 0, 45), DateTime(2026, 5, 1, 14), 60),
+    (
+      '서머타임이 시작하는 시각을 걸친 경우',
+      DateTime(2027, 3, 14, 1),
+      DateTime(2027, 3, 14, 4),
+      180,
+    ),
+    (
+      '서머타임이 끝나는 시각을 걸친 경우',
+      DateTime(2027, 11, 7),
+      DateTime(2027, 11, 7, 4),
+      240,
+    ),
+  ]) {
+    test('시계 시각의 차이를 분으로 센다: $name', () {
+      expect(from.clockMinutesUntil(to), minutes);
+      expect(to.clockMinutesUntil(from), -minutes);
+    });
+  }
 }

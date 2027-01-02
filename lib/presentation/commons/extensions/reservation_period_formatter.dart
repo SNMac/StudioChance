@@ -17,7 +17,8 @@ extension ReservationPeriodFormatter on Reservation {
     final end = DateUtils.isSameDay(startTime, endTime)
         ? _time(endTime)
         : '${_date(endTime)} ${_time(endTime)}';
-    final duration = endTime.difference(startTime).inMinutes.formattedDuration;
+    // 요금과 같이 시계 시각으로 잰다. 서머타임 전환일에는 지난 시간과 한 시간 다르다
+    final duration = startTime.clockMinutesUntil(endTime).formattedDuration;
     return '${_date(startTime)} ${_time(startTime)} ~ $end ($duration)';
   }
 }
