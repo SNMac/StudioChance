@@ -113,6 +113,50 @@ void main() {
         expect(result.first.summary.startTime, midnight);
       });
 
+      test('사흘에 걸치면 가운데 날은 그날 00:00~24:00으로 잘리고 양쪽으로 이어진다', () {
+        final event = _makeEvent(
+          id: 'e1',
+          start: DateTime(2026, 5, 17, 14),
+          end: DateTime(2026, 5, 19, 10),
+        );
+
+        final [first] = eventsForDate([event], yesterday, allDay: false);
+        final [middle] = eventsForDate([event], today, allDay: false);
+        final [last] = eventsForDate([event], tomorrow, allDay: false);
+
+        expect(
+          [
+            for (final e in [first, middle, last])
+              (
+                e.summary.startTime,
+                e.summary.endTime,
+                e.isContinuation,
+                e.continuesNextDay,
+              ),
+          ],
+          [
+            (DateTime(2026, 5, 17, 14), DateTime(2026, 5, 18), false, true),
+            (DateTime(2026, 5, 18), DateTime(2026, 5, 19), true, true),
+            (DateTime(2026, 5, 19), DateTime(2026, 5, 19, 10), true, false),
+          ],
+        );
+      });
+
+      test('이어진 날의 자정에 끝나면 다음 날로 이어지지 않는다', () {
+        final event = _makeEvent(
+          id: 'e1',
+          start: DateTime(2026, 5, 17, 14),
+          end: DateTime(2026, 5, 19),
+        );
+
+        final [last] = eventsForDate([event], today, allDay: false);
+
+        expect(last.summary.endTime, DateTime(2026, 5, 19));
+        expect(last.isContinuation, true);
+        expect(last.continuesNextDay, false);
+        expect(eventsForDate([event], tomorrow, allDay: false), isEmpty);
+      });
+
       test('자정에 정확히 끝나는 이벤트는 continuesNextDay=false이다', () {
         final midnight = DateTime(today.year, today.month, today.day + 1);
         final event = _makeEvent(

@@ -73,4 +73,31 @@ void main() {
       });
     }
   }
+
+  for (final endHour in [25, 34, 58]) {
+    testWidgets('사흘 이상 걸친 예약의 가운데 날 블록은 위아래 모두 이어지는 모양이다 (끝: $endHour시)', (
+      tester,
+    ) async {
+      final fromPreviousDay = await blockRect(
+        tester,
+        ordinaryDay,
+        startHour: -2,
+        endHour: 4,
+      );
+      final toNextDay = await blockRect(
+        tester,
+        ordinaryDay,
+        startHour: 1,
+        endHour: 30,
+      );
+      final middleDay = await blockRect(
+        tester,
+        ordinaryDay,
+        startHour: -2,
+        endHour: endHour,
+      );
+      expect(middleDay.top, fromPreviousDay.top);
+      expect(middleDay.bottom, toNextDay.bottom);
+    });
+  }
 }

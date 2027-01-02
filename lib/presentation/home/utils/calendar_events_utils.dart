@@ -131,12 +131,13 @@ List<ReservationDisplayData> eventsForDate(
 
     final start = e.summary.startTime;
     final end = e.summary.endTime;
+    final continuesNextDay = end.isAfter(dateMidnight);
 
     // 이 날짜에 시작하는 이벤트
     if (start.year == date.year &&
         start.month == date.month &&
         start.day == date.day) {
-      if (end.isAfter(dateMidnight)) {
+      if (continuesNextDay) {
         result.add(
           ReservationDisplayData(
             summary: e.summary.copyWith(endTime: dateMidnight),
@@ -149,12 +150,17 @@ List<ReservationDisplayData> eventsForDate(
       continue;
     }
 
-    // 이전 날에 시작해서 이 날짜까지 이어지는 이벤트 → 연속 셀
+    // 이전 날에 시작해서 이 날짜까지 이어지는 이벤트 → 연속 셀. 다음 날로도 이어지면 그날 끝에서
+    // 자른다
     if (start.isBefore(dateStart) && end.isAfter(dateStart)) {
       result.add(
         ReservationDisplayData(
-          summary: e.summary.copyWith(startTime: dateStart),
+          summary: e.summary.copyWith(
+            startTime: dateStart,
+            endTime: continuesNextDay ? dateMidnight : end,
+          ),
           isContinuation: true,
+          continuesNextDay: continuesNextDay,
         ),
       );
     }
