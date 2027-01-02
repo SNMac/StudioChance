@@ -60,6 +60,20 @@ void main() {
     expect(text, contains('$account\n\n예약자와'));
   });
 
+  testWidgets('입금 정보를 등록하지 않은 점포의 안내문에 null이 찍히지 않는다', (tester) async {
+    final text = await openInstruction(
+      tester,
+      fakeStore.copyWith(
+        bankName: null,
+        bankAccountNumber: null,
+        bankAccountHolder: null,
+        paymentNotes: null,
+      ),
+    );
+
+    expect(text, isNot(contains('null')));
+  });
+
   Future<void> pumpScreen(WidgetTester tester) => tester.pumpWidget(
     ProviderScope(
       overrides: [storeUseCaseProvider.overrideWith((ref) => mockStoreUseCase)],
@@ -100,17 +114,17 @@ void main() {
     expect(find.text('점포 정보를 불러오지 못했습니다'), findsOneWidget);
   });
 
-  testWidgets('점포가 없거나 읽을 권한이 없으면 예약 정보만으로 보여준다', (tester) async {
+  testWidgets('점포가 없거나 읽을 권한이 없으면 안내문을 복사·공유할 수 없고, 다시 시도도 없다', (tester) async {
     when(() => mockStoreUseCase.getStore(any())).thenAnswer(
       (_) async => left(StorePermissionDeniedException(message: '거부')),
     );
     await pumpScreen(tester);
     await tester.pumpAndSettle();
 
-    final text = tester
-        .widget<SelectableText>(find.byType(SelectableText))
-        .data!;
-    expect(text, contains(fakeReservation.customerName));
+    expect(find.text('이 점포를 볼 수 없습니다'), findsOneWidget);
+    expect(find.byType(SelectableText), findsNothing);
+    expect(find.byIcon(CupertinoIcons.doc_on_doc), findsNothing);
+    expect(find.byIcon(Icons.share), findsNothing);
     expect(find.text('다시 시도'), findsNothing);
   });
 

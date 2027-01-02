@@ -13,27 +13,25 @@ class NoticeScaffold extends StatelessWidget {
     super.key,
     required this.title,
     required this.text,
-    this.loadFailure,
+    this.placeholder,
   });
 
   final String title;
 
-  /// null이면 불러오는 중으로 표시한다
+  /// 안내문. null이면 대신 [placeholder]를 보여주고 공유·복사 버튼을 두지 않는다
   final String? text;
 
-  /// 점포를 불러오지 못했을 때의 안내. 있으면 안내문 대신 보여주고 공유·복사 버튼을 두지 않는다.
-  /// 계좌나 장소가 빠진 안내문을 고객에게 보내지 않게 한다
-  final Widget? loadFailure;
+  /// [text]가 null일 때 보여줄 안내. 생략하면 불러오는 중으로 표시한다
+  final Widget? placeholder;
 
   @override
   Widget build(BuildContext context) {
     final text = this.text;
-    final loadFailure = this.loadFailure;
-    if (text == null || loadFailure != null) {
+    if (text == null) {
       return Scaffold(
         appBar: CustomAppBar(title: title),
         body: Center(
-          child: loadFailure ?? const CircularProgressIndicator.adaptive(),
+          child: placeholder ?? const CircularProgressIndicator.adaptive(),
         ),
       );
     }

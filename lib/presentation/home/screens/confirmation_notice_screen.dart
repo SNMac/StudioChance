@@ -33,14 +33,21 @@ class ConfirmationNoticeScreen extends ConsumerWidget {
 
     final storeId = reservation!.storeSummary.id;
     final storeAsync = ref.watch(storeDetailProvider(storeId));
+    final store = storeAsync.value;
 
-    // 점포가 없거나 읽을 권한이 없어졌으면 다시 시도해도 같으므로 예약 정보만으로 안내문을 보여 준다
+    // 장소가 빠진 안내문을 고객에게 보내지 않도록 점포를 읽었을 때만 안내문을 보여 준다
     return NoticeScaffold(
       title: _title,
-      text: storeAsync.hasValue ? _buildText(storeAsync.value) : null,
-      loadFailure: storeAsync.value == null && storeAsync.hasError
-          ? StoreLoadFailure(storeId: storeId, title: '점포 정보를 불러오지 못했습니다')
-          : null,
+      text: store == null ? null : _buildText(store),
+      placeholder: switch (storeAsync) {
+        AsyncValue(hasError: true) => StoreLoadFailure(
+          storeId: storeId,
+          title: '점포 정보를 불러오지 못했습니다',
+        ),
+        // 점포가 없거나 읽을 권한이 없어졌다. 다시 시도해도 같으므로 알리기만 한다
+        AsyncValue(hasValue: true) => const Text('이 점포를 볼 수 없습니다'),
+        _ => null,
+      },
     );
   }
 
@@ -65,15 +72,13 @@ class ConfirmationNoticeScreen extends ConsumerWidget {
     );
   }
 
-  String _buildText(Store? store) {
+  String _buildText(Store store) {
     final r = reservation!;
-    final addressParts = store != null
-        ? [
-            store.address,
-            store.addressDetail,
-            store.addressGuide,
-          ].where((s) => s.isNotEmpty).join(' ')
-        : '';
+    final addressParts = [
+      store.address,
+      store.addressDetail,
+      store.addressGuide,
+    ].where((s) => s.isNotEmpty).join(' ');
 
     return _buildTemplate(
       storeName: r.storeSummary.name,
@@ -82,7 +87,7 @@ class ConfirmationNoticeScreen extends ConsumerWidget {
       period: r.noticePeriod,
       headCount: '${r.headCount}',
       place: addressParts,
-      notes: store?.confirmationNotes ?? '',
+      notes: store.confirmationNotes ?? '',
     );
   }
 
