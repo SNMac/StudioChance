@@ -98,7 +98,9 @@ class _BodyTextFieldState extends State<BodyTextField> {
               inputFormatters: widget.inputFormatters,
               keyboardType: widget.keyboardType,
               autocorrect: widget.autocorrect,
-              enableSuggestions: widget.autocorrect,
+              // 추천 단어는 끄지 않는다. 끄면 Flutter가 Android에 비밀번호를 보이게 입력하는 칸으로
+              // 알리고, 삼성 키보드의 천지인은 그런 칸에서 자모를 합치지 않는다 (거 → ㄱㅓ)
+              enableSuggestions: true,
               style: textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.normal,
               ),

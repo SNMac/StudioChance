@@ -77,7 +77,8 @@ class TitleTextField extends StatelessWidget {
                 inputFormatters: inputFormatters,
                 keyboardType: keyboardType,
                 autocorrect: autocorrect,
-                enableSuggestions: autocorrect,
+                // 끄면 안 되는 이유는 BodyTextField 주석
+                enableSuggestions: true,
                 style: useTabularFigures
                     ? valueStyle?.tabularFigures
                     : valueStyle,

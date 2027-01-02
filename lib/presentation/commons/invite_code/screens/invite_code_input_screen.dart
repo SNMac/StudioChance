@@ -132,6 +132,8 @@ class _InviteCodeInputScreenState extends ConsumerState<InviteCodeInputScreen> {
                         autofocus: true,
                         showClearButton: true,
                         placeholder: '초대 코드',
+                        // 영문·숫자만 받으므로 한글 자판으로 열리지 않게 한다
+                        keyboardType: TextInputType.visiblePassword,
                         onChanged: (value) {
                           final upper = value.toUpperCase();
                           if (value != upper) {
