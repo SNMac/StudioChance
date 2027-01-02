@@ -12,12 +12,13 @@ final _timeZoneSuffix = RegExp(
 );
 
 /// 스크린샷에 적힌 시각을 그대로 기기 현지 시각으로 읽는다. 프롬프트는 시간대 없이 요구하지만
-/// 모델이 붙여 돌려주기도 하고, 그대로 파싱하면 UTC로 바뀌어 예약 시각이 어긋난다
+/// 모델이 붙여 돌려주기도 하고, 그대로 파싱하면 UTC로 바뀌어 예약 시각이 어긋난다.
+/// 직접 고르는 시각과 같이 분 단위로 맞추려고 초 이하는 버린다
 DateTime? _parseDateTimeNullable(Object? value) {
   if (value == null) return null;
   return DateTime.tryParse(
     value.toString().replaceFirstMapped(_timeZoneSuffix, (match) => match[1]!),
-  );
+  )?.copyWith(second: 0, millisecond: 0, microsecond: 0);
 }
 
 ReservationPlatform? _parsePlatform(Object? raw) {
