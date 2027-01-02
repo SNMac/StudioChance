@@ -2,6 +2,7 @@ import 'dart:math' show max;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:studio_chance/common/utils/date_time_calendar_days.dart';
 import 'package:studio_chance/constants/ui_constants.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
 import 'package:studio_chance/domain/entities/reservation_summary.dart';
@@ -245,9 +246,16 @@ class _TimeGridState extends ConsumerState<TimeGrid> {
     final start = event.summary.startTime;
     final end = event.summary.endTime;
     var top = hourHeight * (start.hour + start.minute / 60) + topGap;
-    var height =
-        (hourHeight * end.difference(start).inMinutes / 60 - topGap - bottomGap)
-            .clamp(1.0, double.infinity);
+    // 격자가 시계 시각이라 길이도 지난 시간이 아니라 시계 시각으로 잰다. 서머타임 전환일에는 둘이
+    // 한 시간 다르다
+    final minutes =
+        (start.calendarDaysUntil(end) * 24 + end.hour - start.hour) * 60 +
+        end.minute -
+        start.minute;
+    var height = (hourHeight * minutes / 60 - topGap - bottomGap).clamp(
+      1.0,
+      double.infinity,
+    );
 
     if (event.isContinuation) {
       top -= _bounceExtension;
