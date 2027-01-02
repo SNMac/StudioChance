@@ -27,11 +27,10 @@ abstract class StoreFormState with _$StoreFormState {
     @Default(AsyncData(null)) AsyncValue<void> status,
   }) = _StoreFormState;
 
-  /// 필수 입력값만 체크
+  /// 필수 입력값만 체크. 공백만 입력한 값은 비어 있는 것으로 본다
   bool get isValid =>
-      // 저장 시 이름을 trim하므로(getFormData) 공백만 입력된 값도 걸러야 한다
       name.trim().isNotEmpty &&
-      (address.isNotEmpty || addressDetail.isNotEmpty) &&
+      (address.trim().isNotEmpty || addressDetail.trim().isNotEmpty) &&
       spaceOptions.isNotEmpty &&
-      spaceOptions.every((s) => s.name.isNotEmpty);
+      spaceOptions.every((s) => s.name.trim().isNotEmpty);
 }

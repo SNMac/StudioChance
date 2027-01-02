@@ -38,4 +38,33 @@ void main() {
       expect(notifier.getFormData(), isNull);
     });
   });
+
+  group('필수 입력값이 공백뿐이면 저장할 수 없다', () {
+    late StoreCreationController notifier;
+
+    setUp(() {
+      notifier = container.read(storeCreationControllerProvider.notifier)
+        ..setName('스튜디오찬스 1호점')
+        ..setAddress('서울시 강남구');
+      expect(notifier.getFormData(), isNotNull);
+    });
+
+    test('주소와 상세 주소', () {
+      notifier
+        ..setAddress(' ')
+        ..setAddressDetail(' ');
+
+      expect(notifier.getFormData(), isNull);
+
+      // 둘 중 하나만 있으면 된다
+      notifier.setAddressDetail('2층');
+      expect(notifier.getFormData(), isNotNull);
+    });
+
+    test('공간명', () {
+      notifier.setSpaceOptionName(0, ' ');
+
+      expect(notifier.getFormData(), isNull);
+    });
+  });
 }
