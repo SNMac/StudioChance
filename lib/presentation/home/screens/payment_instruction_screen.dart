@@ -7,6 +7,7 @@ import 'package:studio_chance/presentation/commons/extensions/price_formatter.da
 import 'package:studio_chance/presentation/commons/extensions/reservation_period_formatter.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/states/store_form_state.dart';
 import 'package:studio_chance/presentation/commons/store_input/controllers/store_form_providers.dart';
+import 'package:studio_chance/presentation/commons/widgets/store_load_failure.dart';
 import 'package:studio_chance/presentation/home/widgets/notice_scaffold.dart';
 import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
 
@@ -31,18 +32,18 @@ class PaymentInstructionScreen extends ConsumerWidget {
       return NoticeScaffold(title: _title, text: _buildPreviewText(formState));
     }
 
-    final storeAsync = ref.watch(
-      storeDetailProvider(reservation!.storeSummary.id),
-    );
+    final storeId = reservation!.storeSummary.id;
+    final storeAsync = ref.watch(storeDetailProvider(storeId));
 
-    // 점포를 읽지 못해도 예약 정보만으로 안내문을 보여 준다
+    // 점포가 없거나 읽을 권한이 없어졌으면 다시 시도해도 같으므로 예약 정보만으로 안내문을 보여 준다
     return NoticeScaffold(
       title: _title,
-      text: storeAsync.when(
-        loading: () => null,
-        error: (_, _) => _buildText(reservation!, null),
-        data: (store) => _buildText(reservation!, store),
-      ),
+      text: storeAsync.hasValue
+          ? _buildText(reservation!, storeAsync.value)
+          : null,
+      loadFailure: storeAsync.value == null && storeAsync.hasError
+          ? StoreLoadFailure(storeId: storeId, title: '점포 정보를 불러오지 못했습니다')
+          : null,
     );
   }
 

@@ -19,6 +19,7 @@ import 'package:studio_chance/presentation/commons/widgets/app_bar/modal_app_bar
 import 'package:studio_chance/presentation/commons/widgets/input_form/grouped_form_container.dart';
 import 'package:studio_chance/presentation/commons/widgets/modal_grabber.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
+import 'package:studio_chance/presentation/commons/widgets/store_load_failure.dart';
 import 'package:studio_chance/presentation/providers/invite_code_controller.dart';
 import 'package:studio_chance/presentation/providers/pending_member_controller.dart';
 import 'package:studio_chance/presentation/providers/server_clock_offset_provider.dart';
@@ -56,6 +57,8 @@ class _PendingMemberModalState extends ConsumerState<PendingMemberModal>
   late final AnimationController _sheetController;
   double _grabberDragStartSize = _kModalInitialSize;
   double _grabberDragStartY = 0;
+
+  static const _loadFailureTitle = '가입 신청 정보를 불러오지 못했습니다';
 
   @override
   void initState() {
@@ -148,10 +151,11 @@ class _PendingMemberModalState extends ConsumerState<PendingMemberModal>
     // value로 직전 값을 유지해 첫 조회에서만 스피너를 보여준다.
     final store = storeAsync.value;
     final waitingInfos = store?.waitingMemberInfos ?? [];
-    final isLoadingStore = store == null && storeAsync.isLoading;
-    // storeDetailProvider는 조회 실패도 null로 흡수하므로(store_detail_provider.dart),
-    // value == null && !isLoading은 "정말 대기자가 없음"과 구분되는 조회 실패/미존재 상태다.
-    final hasLoadFailed = store == null && !storeAsync.isLoading;
+    // 자동으로 다시 시도하는 동안에도 isLoading이라 오류를 먼저 본다
+    final hasError = storeAsync.hasError;
+    final isLoadingStore = store == null && storeAsync.isLoading && !hasError;
+    // 점포가 없거나 읽을 권한이 없어졌다 (storeDetailProvider 주석)
+    final isStoreMissing = store == null && !storeAsync.isLoading && !hasError;
 
     return AnimatedBuilder(
       animation: _sheetController,
@@ -230,27 +234,38 @@ class _PendingMemberModalState extends ConsumerState<PendingMemberModal>
                             child: CircularProgressIndicator.adaptive(),
                           ),
                         )
-                      else if (hasLoadFailed || waitingInfos.isEmpty)
+                      else if (hasError)
+                        StoreLoadFailure(
+                          storeId: widget.storeId,
+                          title: _loadFailureTitle,
+                        )
+                      else if (waitingInfos.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 32),
                           child: Text(
-                            hasLoadFailed
-                                ? '가입 신청 정보를 불러오지 못했습니다'
+                            isStoreMissing
+                                ? _loadFailureTitle
                                 : '대기 중인 가입 신청이 없습니다',
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyLarge
                                 ?.copyWith(color: context.secondaryLabel),
                           ),
-                        )
-                      else
+                        ),
+                      if (waitingInfos.isNotEmpty)
                         GroupedFormContainer(
                           children: [
                             for (final info in waitingInfos)
                               _PendingMemberRow(
                                 storeId: widget.storeId,
                                 info: info,
-                                onApprove: () => _onApprove(info),
-                                onReject: () => _onReject(info),
+                                // 명단을 다시 읽지 못했으면 이미 승인한 신청이 남아 있을 수 있다.
+                                // 그 신청을 거절하면 멤버를 추방하게 되므로 막는다
+                                onApprove: hasError
+                                    ? null
+                                    : () => _onApprove(info),
+                                onReject: hasError
+                                    ? null
+                                    : () => _onReject(info),
                               ),
                           ],
                         ),
@@ -416,15 +431,20 @@ class _InviteCodeSectionState extends ConsumerState<_InviteCodeSection> {
     final store = storeAsync.value;
 
     // 발급이 끝나도 재조회가 끝나기 전까지는 코드가 화면에 없다. 그 창에서
-    // 버튼이 다시 활성화되면 중복 발급이 되므로 둘 다 걸어 잠근다.
+    // 버튼이 다시 활성화되면 중복 발급이 되므로 둘 다 걸어 잠근다. 다만 조회에 실패해
+    // 자동으로 다시 시도하는 동안(수십 초)까지 잠그지는 않는다.
     // 발급 실패(AsyncError)는 MyPageScreen의 ref.listen이 다이얼로그로 알린다.
     final isBusy =
         ref.watch(inviteCodeControllerProvider.select((s) => s.isLoading)) ||
-        storeAsync.isLoading;
+        (storeAsync.isLoading && !storeAsync.hasError);
 
     // 한 프레임 안에서 시계를 두 번 읽으면 만료 순간에 두 판단이 엇갈린다.
     final now = serverCorrectedNow(ref);
-    final invite = _visibleInvite(store?.inviteInfo, now);
+    // 재발급한 뒤 다시 읽지 못했으면 직전 값은 이미 쓸 수 없는 코드다
+    final invite = _visibleInvite(
+      storeAsync.hasError ? null : store?.inviteInfo,
+      now,
+    );
     _syncTicker(needed: invite != null);
     final code = invite?.inviteCode;
 
@@ -533,8 +553,10 @@ class _PendingMemberRow extends ConsumerWidget {
 
   final String storeId;
   final StoreMemberInfo info;
-  final VoidCallback onApprove;
-  final VoidCallback onReject;
+
+  /// null이면 누를 수 없다
+  final VoidCallback? onApprove;
+  final VoidCallback? onReject;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

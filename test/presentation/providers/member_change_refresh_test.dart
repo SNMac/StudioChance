@@ -91,6 +91,24 @@ void main() {
     expect(await Future.wait([first, second]), [isTrue, isTrue]);
   });
 
+  test('승인한 뒤 명단을 다시 읽지 못해도 자동 재시도를 기다리지 않고 성공으로 끝난다', () async {
+    when(
+      () => storeUseCase.approveMember(
+        storeId: any(named: 'storeId'),
+        targetUid: any(named: 'targetUid'),
+        role: any(named: 'role'),
+      ),
+    ).thenAnswer((_) async => right(null));
+    when(() => storeUseCase.getStore(any()))
+        .thenAnswer((_) async => left(StoreNetworkException(message: '오프라인')));
+
+    final result = container
+        .read(pendingMemberControllerProvider(storeId, 'applicant-1').notifier)
+        .approve(role: UserRole.staff);
+
+    expect(await result.timeout(const Duration(seconds: 1)), isTrue);
+  });
+
   test('명단을 다시 읽는 동안 화면이 모두 닫혀도 오류 없이 끝난다', () async {
     when(
       () => storeUseCase.removeMember(

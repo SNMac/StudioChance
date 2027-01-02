@@ -8,6 +8,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/invite_info.dart';
 import 'package:studio_chance/domain/entities/store.dart';
@@ -595,5 +596,137 @@ void main() {
     );
 
     expect(fetchCount, 2, reason: '모달을 열 때마다 최신 명단을 다시 조회해야 한다');
+  });
+
+  // =========================================================================
+  // 점포를 불러오지 못했을 때
+  // =========================================================================
+
+  group('점포를 불러오지 못하면', () {
+    const failure = '가입 신청 정보를 불러오지 못했습니다';
+    final store = storeWithWaiting([
+      StoreMemberInfo(
+        user: fakeUser.copyWith(id: 'applicant-1', nickname: '홍길동'),
+        role: UserRole.staff,
+      ),
+    ]);
+
+    late MockStoreUseCase storeUseCase;
+    late Either<Exception, Store?> Function() read;
+
+    Either<Exception, Store?> offline() =>
+        left(StoreNetworkException(message: '오프라인'));
+
+    setUp(() {
+      storeUseCase = MockStoreUseCase();
+      when(() => storeUseCase.getStore(any())).thenAnswer((_) async => read());
+      when(
+        () => storeUseCase.issueInviteCode(
+          any(),
+          forceRegenerate: any(named: 'forceRegenerate'),
+        ),
+      ).thenAnswer((_) async => right(const InviteInfo(inviteCode: 'Z5ESBX')));
+    });
+
+    Future<void> pump(WidgetTester tester) async {
+      await pumpModal(
+        tester,
+        storeId: store.id,
+        settles: false,
+        overrides: [
+          storeUseCaseProvider.overrideWith((ref) => storeUseCase),
+          serverClockOffsetProvider.overrideWith((ref) async => Duration.zero),
+        ],
+      );
+      // 자동 재시도(200ms 뒤)를 시작하기 전이다
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+    }
+
+    testWidgets('신청이 없는 것처럼 보이지 않고, 다시 시도할 수 있다', (tester) async {
+      read = () => left(StoreUnknownException(message: '서버 오류'));
+      await pump(tester);
+      expect(find.text(failure), findsOneWidget);
+      expect(find.text('대기 중인 가입 신청이 없습니다'), findsNothing);
+
+      read = () => right(store);
+      await tester.tap(find.text('다시 시도'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(failure), findsNothing);
+      expect(find.text('홍길동'), findsOneWidget);
+    });
+
+    testWidgets('자동 재시도를 기다리지 않고 알리고, 초대 코드를 발급할 수 있다', (tester) async {
+      read = offline;
+      await pump(tester);
+      expect(find.text(failure), findsOneWidget);
+
+      await tester.tap(find.text('발급'));
+      await tester.pump();
+
+      verify(
+        () => storeUseCase.issueInviteCode(store.id, forceRegenerate: false),
+      ).called(1);
+    });
+
+    testWidgets('읽을 권한이 없어졌으면 다시 시도하지 않는다', (tester) async {
+      read = () => left(StorePermissionDeniedException(message: '거부'));
+      await pump(tester);
+      await tester.pump(const Duration(seconds: 10));
+
+      expect(find.text(failure), findsOneWidget);
+      expect(find.text('다시 시도'), findsNothing);
+      // 처음 읽은 것과 모달을 열 때 새로 읽은 것
+      verify(() => storeUseCase.getStore(any())).called(2);
+    });
+
+    // 승인한 신청을 거절하면 멤버를 추방하게 된다
+    testWidgets('승인한 뒤 명단을 다시 읽지 못하면 남은 행을 누를 수 없다', (tester) async {
+      read = () => right(store);
+      when(
+        () => storeUseCase.approveMember(
+          storeId: any(named: 'storeId'),
+          targetUid: any(named: 'targetUid'),
+          role: any(named: 'role'),
+        ),
+      ).thenAnswer((_) async => right(null));
+      await pump(tester);
+
+      read = offline;
+      await tapAndConfirm(tester, '승인', index: 0);
+      expect(find.text('홍길동'), findsOneWidget);
+      expect(find.text(failure), findsOneWidget);
+      // 자동 재시도가 끝날 때까지 처리 중으로 남지 않는다
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      for (final label in ['승인', '거절']) {
+        await tester.tap(find.text(label), warnIfMissed: false);
+        await pumpDialog(tester);
+        expect(find.text('취소'), findsNothing, reason: '$label 확인 창이 떴다');
+      }
+    });
+
+    testWidgets('재발급한 뒤 점포를 다시 읽지 못하면 이전 코드를 보여주지 않는다', (tester) async {
+      read = () => right(
+        store.copyWith(
+          inviteInfo: InviteInfo(
+            inviteCode: 'A7K2P9',
+            createdAt: DateTime.now(),
+          ),
+        ),
+      );
+      await pump(tester);
+      expect(find.text('A7K2P9'), findsOneWidget);
+
+      read = offline;
+      await tester.tap(find.byTooltip('재발급'));
+      await pumpDialog(tester);
+      await tester.tap(find.text('재발급'));
+      await pumpDialog(tester);
+
+      expect(find.text('A7K2P9'), findsNothing);
+    });
   });
 }

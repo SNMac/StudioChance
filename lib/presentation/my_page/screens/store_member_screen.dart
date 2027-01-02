@@ -15,6 +15,7 @@ import 'package:studio_chance/presentation/commons/widgets/input_form/text_actio
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_selection_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/loading_overlay.dart';
 import 'package:studio_chance/presentation/commons/widgets/safe_area_with_padding.dart';
+import 'package:studio_chance/presentation/commons/widgets/store_load_failure.dart';
 import 'package:studio_chance/presentation/providers/app_auth_controller.dart';
 import 'package:studio_chance/presentation/providers/store_detail_provider.dart';
 import 'package:studio_chance/presentation/providers/store_membership_controller.dart';
@@ -40,16 +41,29 @@ class StoreMemberScreen extends ConsumerWidget {
         (user) => user.value?.storeInfoOf(storeId)?.canManageStore ?? false,
       ),
     );
-    final member = ref.watch(
+    final (member, hasLoadFailed) = ref.watch(
       storeDetailProvider(storeId).select(
-        (store) => store.value?.memberInfos
-            .where((member) => member.user.id == memberUid)
-            .firstOrNull,
+        (store) => (
+          store.value?.memberInfos
+              .where((member) => member.user.id == memberUid)
+              .firstOrNull,
+          store.value == null && store.hasError,
+        ),
       ),
     );
     final isWorking = ref.watch(
       storeMembershipControllerProvider.select((s) => s.isLoading),
     );
+
+    if (canManageStore && hasLoadFailed) {
+      return Scaffold(
+        backgroundColor: context.systemGroupedBackground,
+        appBar: const CustomAppBar(title: '멤버'),
+        body: Center(
+          child: StoreLoadFailure(storeId: storeId, title: '멤버를 불러오지 못했습니다'),
+        ),
+      );
+    }
 
     // 그 사이 멤버가 나갔거나, 다른 기기에서 위임·점포 삭제를 해 더는 관리할 수 없다
     if (!canManageStore || member == null || member.role == UserRole.admin) {

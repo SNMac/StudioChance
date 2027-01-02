@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:studio_chance/common/enums/consent_type.dart';
 import 'package:studio_chance/common/enums/user_role.dart';
+import 'package:studio_chance/common/exceptions/store_exceptions.dart';
 import 'package:studio_chance/constants/app_constants.dart';
 import 'package:studio_chance/domain/entities/store.dart';
 import 'package:studio_chance/domain/entities/store_member_info.dart';
@@ -343,6 +344,23 @@ void main() {
       reload.complete(right(storeWith(waiting: 2)));
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel(RegExp('승인 대기 2명')), findsOneWidget);
+    });
+
+    testWidgets('새로 조회하지 못해도 배지는 이전 인원을 보여준다', (tester) async {
+      store = storeWith(waiting: 1);
+      await pumpMyPage(tester);
+      await tester.tap(find.text('홈'));
+      await tester.pumpAndSettle();
+
+      when(
+        () => harness.storeUseCase.getStore(any()),
+      ).thenAnswer((_) async => left(StoreNetworkException(message: '오프라인')));
+      await tester.tap(find.text('마이페이지'));
+      // 자동 재시도가 모두 끝난 뒤까지 본다
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.bySemanticsLabel(RegExp('승인 대기 1명')), findsOneWidget);
     });
 
     testWidgets('숨은 마이페이지가 홈의 안내문에 예전 점포 정보를 남기지 않는다', (tester) async {

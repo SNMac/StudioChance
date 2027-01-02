@@ -50,4 +50,6 @@ Pretendard의 숫자는 기본으로 글자마다 폭이 다르다(`1`이 `4`보
 
 - 보여줄 것이 하나도 없으면 `LoadFailure`(`commons/widgets/load_failure.dart`)로 알리고 다시 시도하게 한다
 - Provider가 예외를 던지면 Riverpod이 자동으로 다시 시도한다(기본 10번, 약 38초). 그동안 `isLoading`은 계속 true이고 `.future`는 완료되지 않으므로, 오류를 바로 알리려면 `isLoading`과 관계없이 `hasError`를 본다
+  - 이때의 상태는 `AsyncLoading`이라 `asData`는 이전 값이 있어도 null이고 `when`은 `error`가 아니라 `loading`을 부른다. 이전 값은 `value`로 읽는다
 - 로그인한 사용자의 정보(`currentUserProvider`)는 화면에서 `value`로, Provider에서 `watchLatestUser`로 읽는다. `asData`는 다시 읽지 못하면 null이 되어 예약과 점포가 모두 사라지고, 추방된 것처럼 보인다
+- 점포 정보(`storeDetailProvider`)는 점포가 없거나 읽을 권한이 없을 때만 null이고, 그 밖의 실패는 오류다. 네트워크 오류만 자동으로 다시 시도한다. 화면에서는 `StoreLoadFailure`(`commons/widgets/store_load_failure.dart`)로 알린다
