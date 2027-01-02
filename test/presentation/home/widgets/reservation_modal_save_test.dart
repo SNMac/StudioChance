@@ -288,6 +288,24 @@ void main() {
     matching: find.byType(TextField),
   );
 
+  final confirmDialog = find.bySubtype<AlertDialog>();
+
+  /// 예약 창을 닫으려는 동작. 취소 버튼은 창마다 하는 일이 달라 넣지 않는다
+  final dismissals = <String, Future<void> Function(WidgetTester)>{
+    '뒤로 가기': (tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    },
+    '바깥을 눌러 닫기': (tester) async {
+      await tester.tapAt(const Offset(200, 10));
+      await tester.pumpAndSettle();
+    },
+  };
+
+  /// 예약 창 위로 누를 수 있는 바깥을 남긴다. 창을 열기 전에 부른다
+  void leaveSpaceAboveModal(WidgetTester tester) =>
+      tester.view.padding = const FakeViewPadding(top: 50);
+
   group('예약 등록', () {
     Future<void> openAndSave(WidgetTester tester) async {
       await openModal(
@@ -313,6 +331,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('예약 등록'), findsNothing);
+      expect(confirmDialog, findsNothing);
     });
 
     testWidgets('저장에 실패하면 입력한 내용을 그대로 두고 다시 저장할 수 있다', (tester) async {
@@ -677,11 +696,116 @@ void main() {
       ).called(1);
     });
 
+    group('닫으려 할 때', () {
+      Future<void> open(WidgetTester tester) async {
+        leaveSpaceAboveModal(tester);
+        await openModal(
+          tester,
+          (context, actions) => showReservationCreateModal(
+            context,
+            fakeReservation,
+            initialSpaceOptions: [space('1홀'), space('2홀')],
+            onSaved: actions.createReservation,
+          ),
+        );
+      }
+
+      Future<void> cancel(WidgetTester tester) async {
+        await tester.tap(find.text('취소'));
+        await tester.pumpAndSettle();
+      }
+
+      for (final MapEntry(key: way, value: close) in {
+        '취소 버튼': cancel,
+        ...dismissals,
+      }.entries) {
+        testWidgets('$way — 바꾼 것이 없으면 묻지 않고 닫는다', (tester) async {
+          await open(tester);
+
+          await close(tester);
+
+          expect(confirmDialog, findsNothing);
+          expect(find.text('예약 등록'), findsNothing);
+        });
+
+        testWidgets('$way — 입력했으면 묻고, 계속하면 입력이 남고 확인하면 닫는다', (tester) async {
+          await open(tester);
+          await tester.enterText(find.text('홍길동'), '김철수');
+          await tester.pump();
+
+          await close(tester);
+          expect(find.text('예약 등록을 취소할까요?'), findsOneWidget);
+          await tapInDialog(tester, '취소');
+          expect(confirmDialog, findsNothing);
+          expect(find.text('김철수'), findsOneWidget);
+
+          await close(tester);
+          await tapInDialog(tester, '확인');
+          expect(confirmDialog, findsNothing);
+          expect(find.text('예약 등록'), findsNothing);
+          expect(find.text('열기'), findsOneWidget);
+        });
+      }
+
+      for (final (what, change)
+          in <(String, Future<void> Function(WidgetTester))>[
+            ('메모를 쓰면', (tester) => tester.enterText(find.text('주차 필요'), '')),
+            (
+              '자동 입력하면',
+              (tester) => readScreenshot(
+                tester,
+                startTime: DateTime(2026, 5, 24, 9),
+                endTime: DateTime(2026, 5, 24, 22),
+              ),
+            ),
+            (
+              '공간을 바꾸면',
+              (tester) async {
+                await tester.tap(find.text('1홀'));
+                await tester.pumpAndSettle();
+                await tester.tap(find.text('2홀'));
+              },
+            ),
+          ]) {
+        testWidgets('$what 바꾼 것으로 본다', (tester) async {
+          await open(tester);
+          await change(tester);
+          await tester.pumpAndSettle();
+
+          await cancel(tester);
+
+          expect(find.text('예약 등록을 취소할까요?'), findsOneWidget);
+        });
+      }
+
+      testWidgets('공간 목록을 받아 첫 번째 공간이 저절로 골라진 것은 바꾼 것으로 보지 않는다', (
+        tester,
+      ) async {
+        await openModal(
+          tester,
+          (context, actions) => showReservationCreateModal(
+            context,
+            fakeReservation,
+            onSaved: actions.createReservation,
+          ),
+        );
+        spaceRequests[fakeStoreSummary.id]!.single.complete([space('1홀')]);
+        await tester.pumpAndSettle();
+        expect(find.text('1홀'), findsOneWidget);
+
+        await cancel(tester);
+
+        expect(confirmDialog, findsNothing);
+        expect(find.text('예약 등록'), findsNothing);
+      });
+    });
+
     testWidgets('저장하는 동안에는 뒤로 가기로 닫히지 않는다', (tester) async {
       await openAndSave(tester);
       await tester.binding.handlePopRoute();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('예약 등록'), findsOneWidget);
+      expect(confirmDialog, findsNothing);
 
       result.complete(true);
       await tester.pumpAndSettle();
@@ -743,6 +867,7 @@ void main() {
 
       expect(find.text('예약 정보'), findsOneWidget);
       expect(find.text('김철수'), findsWidgets);
+      expect(confirmDialog, findsNothing);
     });
 
     // 마지막으로 저장한 값이 아니면 내가 고친 것을 다른 멤버가 고친 것으로 잘못 안다
@@ -779,6 +904,7 @@ void main() {
 
       await tester.tap(find.text('취소'));
       await tester.pumpAndSettle();
+      await tapInDialog(tester, '확인');
 
       expect(find.text('예약 정보'), findsOneWidget);
       expect(find.text('홍길동'), findsWidgets);
@@ -1134,6 +1260,148 @@ void main() {
       expect(find.text('김철수'), findsNothing);
     });
 
+    testWidgets('분석하는 동안 고친 것이 있으면 취소를 확인한 뒤에야 분석을 중단한다', (tester) async {
+      await openForEdit(tester);
+      await tester.enterText(find.widgetWithText(TextField, '홍길동'), '박민수');
+      ocrController(tester).startAnalyzing();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+      await tapInDialog(tester, '취소');
+      expect(find.text('분석 중...'), findsOneWidget);
+
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+      await tapInDialog(tester, '확인');
+      expect(
+        ProviderScope.containerOf(tester.element(find.text('예약 정보')))
+            .read(reservationOcrControllerProvider)
+            .isLoading,
+        isFalse,
+      );
+    });
+
+    group('편집 중 닫으려 할 때', () {
+      Future<void> open(WidgetTester tester) async {
+        leaveSpaceAboveModal(tester);
+        await openForEdit(tester);
+      }
+
+      Future<void> cancel(WidgetTester tester) async {
+        await tester.tap(find.text('취소'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('취소 버튼 — 바꾼 것이 없으면 묻지 않고 예약 정보로 돌아간다', (tester) async {
+        await open(tester);
+
+        await cancel(tester);
+
+        expect(confirmDialog, findsNothing);
+        expect(find.text('예약 정보'), findsOneWidget);
+      });
+
+      testWidgets('취소 버튼 — 고쳤으면 묻고, 계속하면 입력이 남고 확인하면 저장된 값으로 돌아간다', (
+        tester,
+      ) async {
+        await open(tester);
+        await tester.enterText(find.widgetWithText(TextField, '홍길동'), '김철수');
+        await tester.pump();
+
+        await cancel(tester);
+        expect(find.text('예약 수정을 취소할까요?'), findsOneWidget);
+        await tapInDialog(tester, '취소');
+        expect(find.text('예약 수정'), findsOneWidget);
+        expect(find.widgetWithText(TextField, '김철수'), findsOneWidget);
+
+        await cancel(tester);
+        await tapInDialog(tester, '확인');
+        expect(confirmDialog, findsNothing);
+        expect(find.text('예약 정보'), findsOneWidget);
+        expect(find.text('홍길동'), findsOneWidget);
+        expect(tester.testTextInput.isVisible, isFalse);
+        expect(find.text('김철수'), findsNothing);
+      });
+
+      for (final MapEntry(key: way, value: close) in dismissals.entries) {
+        testWidgets('$way — 바꾼 것이 없으면 묻지 않고 창을 닫는다', (tester) async {
+          await open(tester);
+
+          await close(tester);
+
+          expect(confirmDialog, findsNothing);
+          expect(find.text('예약 수정'), findsNothing);
+        });
+
+        testWidgets('$way — 고쳤으면 묻고, 계속하면 입력이 남고 확인하면 창을 닫는다', (tester) async {
+          await open(tester);
+          await tester.enterText(find.widgetWithText(TextField, '홍길동'), '김철수');
+          await tester.pump();
+
+          await close(tester);
+          expect(find.text('예약 수정을 취소할까요?'), findsOneWidget);
+          await tapInDialog(tester, '취소');
+          expect(find.widgetWithText(TextField, '김철수'), findsOneWidget);
+
+          await close(tester);
+          await tapInDialog(tester, '확인');
+          expect(confirmDialog, findsNothing);
+          expect(find.text('예약 수정'), findsNothing);
+          expect(find.text('예약 정보'), findsNothing);
+          expect(find.text('열기'), findsOneWidget);
+        });
+      }
+
+      testWidgets('고친 채로 삭제하면 묻지 않고 닫는다', (tester) async {
+        await open(tester);
+        await tester.enterText(find.widgetWithText(TextField, '홍길동'), '김철수');
+        await tester.ensureVisible(find.text('예약 삭제'));
+        await tester.tap(find.text('예약 삭제'));
+        await tester.pumpAndSettle();
+        result.complete(true);
+        await tapInDialog(tester, '삭제');
+
+        expect(confirmDialog, findsNothing);
+        expect(find.text('예약 수정'), findsNothing);
+      });
+
+      // 저장할 때 다듬는 값을 그대로 비교하면 고치지 않아도 바뀐 것으로 본다
+      testWidgets('저장한 뒤 다시 편집해 고치지 않고 취소하면 묻지 않는다', (tester) async {
+        await open(tester);
+        await tester.enterText(find.widgetWithText(TextField, '홍길동'), '김철수 ');
+        await tester.pump();
+        result.complete(true);
+        await tester.tap(find.text('완료'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('편집'));
+        await tester.pumpAndSettle();
+
+        await cancel(tester);
+
+        expect(confirmDialog, findsNothing);
+        expect(find.text('예약 정보'), findsOneWidget);
+      });
+
+      testWidgets('현재 요금 적용을 누른 것도 바꾼 것으로 본다', (tester) async {
+        await openWithSpaces(
+          tester,
+          reservation: fakeReservation.copyWith(
+            spaceOptionId: '1홀',
+            priceSetting: hourlySpace(25000).priceSetting,
+          ),
+          initialSpaceOptions: [hourlySpace(10000)],
+        );
+        await edit(tester);
+        await tester.tap(find.text('현재 요금 적용 (20,000원)'));
+        await tester.pumpAndSettle();
+
+        await cancel(tester);
+
+        expect(find.text('예약 수정을 취소할까요?'), findsOneWidget);
+      });
+    });
+
     testWidgets('추가 요금/할인의 부호는 맨 앞에만 들어간다', (tester) async {
       await openForEdit(tester);
       await tester.enterText(
@@ -1171,6 +1439,7 @@ void main() {
       await readScreenshot(tester, storeName: otherStore.name, spaceName: '2홀');
       await tester.tap(find.text('취소'));
       await tester.pumpAndSettle();
+      await tapInDialog(tester, '확인');
       spaceRequests[otherStore.id]!.single.complete([space('2홀')]);
       spaceRequests[fakeStoreSummary.id]!.single.complete(spaces);
       result.complete(true);

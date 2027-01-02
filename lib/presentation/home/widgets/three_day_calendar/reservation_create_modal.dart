@@ -12,6 +12,7 @@ import 'package:studio_chance/common/enums/reservation_status.dart';
 import 'package:studio_chance/common/utils/date_time_calendar_days.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/extensions/phone_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
 import 'package:studio_chance/presentation/commons/store_input/store_edit_launcher.dart';
@@ -461,14 +462,33 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
 
   // ── 액션 ─────────────────────────────────────────────────────────────────
 
-  void _onCancelPressed() => Navigator.pop(context);
+  /// 취소 버튼·뒤로 가기·바깥 탭으로 닫으려 할 때. 입력한 내용이 있으면 버려도 되는지 묻는다
+  void _onCloseRequested() {
+    final isSaving = ref
+        .read(homeReservationActionsControllerProvider)
+        .isLoading;
+    if (isSaving || !context.isCurrentScreen) return;
+    // 확인 창이 닫힐 때 입력칸이 다시 포커스를 받아 키보드가 올라오지 않게 한다
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_edited.hasSameInputAs(widget.initialReservation, _spaceOptions)) {
+      Navigator.pop(context);
+      return;
+    }
+    showCustomAlertDialog(
+      context: context,
+      title: '예약 등록을 취소할까요?',
+      content: '입력한 내용은 저장되지 않습니다.',
+      onConfirmAfterPop: () {
+        if (mounted && context.isCurrentScreen) Navigator.pop(context);
+      },
+    );
+  }
 
-  Future<void> _onSavePressed() async {
-    FocusScope.of(context).unfocus();
+  /// 지금 입력한 값으로 만든 예약
+  Reservation get _edited {
     final calculatedPrice = _calculatedPrice;
     final priceAdjustment = _adjustment;
-
-    final newReservation = widget.initialReservation.copyWith(
+    return widget.initialReservation.copyWith(
       storeSummary: _storeSummary,
       status: _status,
       customerName: _nameController.text.trim(),
@@ -485,6 +505,11 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
       totalPrice: calculatedPrice + priceAdjustment,
       spaceOptionId: _spaceOptionId,
     );
+  }
+
+  Future<void> _onSavePressed() async {
+    FocusScope.of(context).unfocus();
+    final newReservation = _edited;
     final succeeded = await saveConfirmingOverlap(
       context,
       ref,
@@ -533,7 +558,11 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
     final textTheme = Theme.of(context).textTheme;
 
     return PopScope(
-      canPop: !isSaving,
+      // 입력한 내용이 있는지는 닫으려 할 때 본다. 메모처럼 화면을 다시 그리지 않는 입력도 있다
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onCloseRequested();
+      },
       child: SizedBox(
         height: widget.maxAvailableHeight,
         child: Material(
@@ -554,7 +583,7 @@ class _ReservationCreateModalState extends ConsumerState<ReservationCreateModal>
                     leading: AppBarActionButton(
                       label: '취소',
                       isRegularWeight: true,
-                      onPressed: _onCancelPressed,
+                      onPressed: _onCloseRequested,
                     ),
                     actions: [
                       AppBarActionButton(

@@ -616,6 +616,7 @@ void main() {
     router.go(SCRoute.myPage.path);
     await tester.pumpAndSettle();
     expect(find.byType(ReservationCreateModal), findsNothing);
+    expect(find.bySubtype<AlertDialog>(), findsNothing);
     await openTab(tester, '홈');
 
     expect(find.byType(ReservationCreateModal), findsOneWidget);

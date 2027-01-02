@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:studio_chance/common/utils/date_time_calendar_days.dart';
 import 'package:studio_chance/constants/data_constants.dart';
 import 'package:studio_chance/domain/entities/reservation.dart';
+import 'package:studio_chance/domain/entities/space_option.dart';
 import 'package:studio_chance/presentation/commons/extensions/phone_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/time_formatter.dart';
@@ -12,6 +13,29 @@ import 'package:studio_chance/presentation/commons/widgets/input_form/memo_text_
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_date_time_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_switch_button.dart';
 import 'package:studio_chance/presentation/commons/widgets/input_form/title_text_field.dart';
+
+/// 예약 창을 닫기 전에 버려도 되는지 물을지 정하는 규칙 — 예약 등록 창과 예약 수정 창이 공유한다.
+extension ReservationInputComparison on Reservation {
+  /// 예약 창에서 입력하는 값이 [other]와 같은지. 요금은 입력한 값으로 다시 계산하므로 비교하지 않는다.
+  ///
+  /// 저장할 때 다듬는 이름과 연락처는 다듬은 값으로 비교한다. 공간을 고르지 않은 예약은 화면에
+  /// 보이는 대로 [spaceOptions]의 첫 번째 공간으로 본다.
+  bool hasSameInputAs(Reservation other, List<SpaceOption> spaceOptions) =>
+      storeSummary.id == other.storeSummary.id &&
+      spaceOptions.spaceFor(spaceOptionId)?.id ==
+          spaceOptions.spaceFor(other.spaceOptionId)?.id &&
+      status == other.status &&
+      customerName.trim() == other.customerName.trim() &&
+      headCount == other.headCount &&
+      customerPhone.formattedPhone == other.customerPhone.formattedPhone &&
+      memo == other.memo &&
+      isAllDay == other.isAllDay &&
+      startTime.isAtSameMomentAs(other.startTime) &&
+      endTime.isAtSameMomentAs(other.endTime) &&
+      platform == other.platform &&
+      paymentMethod == other.paymentMethod &&
+      priceAdjustment == other.priceAdjustment;
+}
 
 /// 예약자 정보 입력 — 예약 등록 창과 예약 수정 창이 공유한다.
 class ReservationCustomerSection extends StatelessWidget {

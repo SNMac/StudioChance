@@ -22,6 +22,7 @@ import 'package:studio_chance/presentation/providers/consent_controller.dart';
 import 'package:studio_chance/presentation/providers/server_clock_offset_provider.dart';
 import 'package:studio_chance/presentation/colors.dart';
 import 'package:studio_chance/presentation/commons/extensions/context_colors.dart';
+import 'package:studio_chance/presentation/commons/extensions/context_route.dart';
 import 'package:studio_chance/presentation/commons/extensions/phone_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/price_formatter.dart';
 import 'package:studio_chance/presentation/commons/extensions/time_formatter.dart';
@@ -716,27 +717,55 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
 
   void _onCancelPressed() {
     if (_isEditing) {
-      // 편집 중 취소 → 변경 내용 폐기 + 읽기 전용 복귀
-      ref.read(reservationOcrControllerProvider.notifier).cancel();
-      _resetFields();
-      _syncScrollPosition(toEdit: false);
-      setState(() {
-        _isEditing = false;
-        _isStartPickerOpen = false;
-        _isEndPickerOpen = false;
-      });
+      _discardEdits(_returnToReadOnly);
     } else {
       // 읽기 전용 중 취소 → 모달 닫기
       _dismissModal();
     }
   }
 
-  Future<void> _onComplete() async {
-    FocusScope.of(context).unfocus();
+  /// 편집 중 취소 → 변경 내용 폐기 + 읽기 전용 복귀
+  void _returnToReadOnly() {
+    ref.read(reservationOcrControllerProvider.notifier).cancel();
+    _resetFields();
+    _syncScrollPosition(toEdit: false);
+    setState(() {
+      _isEditing = false;
+      _isStartPickerOpen = false;
+      _isEndPickerOpen = false;
+    });
+  }
+
+  /// 편집을 그만두고 [onDiscard]를 한다. 고친 내용이 있으면 버려도 되는지 먼저 묻는다
+  void _discardEdits(VoidCallback onDiscard) {
+    final isSaving = ref
+        .read(homeReservationActionsControllerProvider)
+        .isLoading;
+    if (isSaving || !context.isCurrentScreen) return;
+    // 확인 창이 닫힐 때 입력칸이 다시 포커스를 받아 키보드가 올라오지 않게 한다
+    FocusManager.instance.primaryFocus?.unfocus();
+    final hasEdits =
+        _applyCurrentPrice ||
+        !_edited.hasSameInputAs(_saved, _spaceOptions ?? const []);
+    if (!hasEdits) {
+      onDiscard();
+      return;
+    }
+    showCustomAlertDialog(
+      context: context,
+      title: '예약 수정을 취소할까요?',
+      content: '수정한 내용은 저장되지 않습니다.',
+      onConfirmAfterPop: () {
+        if (mounted && context.isCurrentScreen) onDiscard();
+      },
+    );
+  }
+
+  /// 지금 입력한 값으로 만든 예약
+  Reservation get _edited {
     final calculatedPrice = _calculatedPrice;
     final priceAdjustment = _adjustment;
-
-    final updated = _saved.copyWith(
+    return _saved.copyWith(
       storeSummary: _storeSummary,
       status: _status,
       customerName: _nameController.text.trim(),
@@ -754,6 +783,11 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       spaceOptionId: _spaceOptionId,
       priceSetting: _effectivePriceSetting ?? _saved.priceSetting,
     );
+  }
+
+  Future<void> _onComplete() async {
+    FocusScope.of(context).unfocus();
+    final updated = _edited;
     final usedCurrentPrice = !_usesSavedPriceSetting;
     Reservation? result;
     await saveConfirmingOverlap(context, ref, ({required allowOverlap}) async {
@@ -844,7 +878,11 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
     listenOcrResult();
 
     return PopScope(
-      canPop: !isSaving,
+      // 고친 내용이 있는지는 닫으려 할 때 본다. 메모처럼 화면을 다시 그리지 않는 입력도 있다
+      canPop: !isSaving && !_isEditing,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _discardEdits(_dismissModal);
+      },
       child: AnimatedBuilder(
         animation: _sheetController,
         builder: (ctx, child) => SizedBox(
