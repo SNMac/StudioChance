@@ -226,6 +226,9 @@ void main() {
   /// 자동 입력 결과를 예약 창에 넣는다. 따로 넘기지 않으면 일시·점포·공간은 읽지 못한 것이다
   Future<void> readScreenshot(
     WidgetTester tester, {
+    String? customerName = '김철수',
+    String? customerPhone = '01012345678',
+    int? headCount = 2,
     String? storeName,
     String? spaceName,
     DateTime? startTime,
@@ -235,9 +238,9 @@ void main() {
   }) async {
     ocrController(tester).emit(
       ReservationOcrResult(
-        customerName: '김철수',
-        customerPhone: '01012345678',
-        headCount: 2,
+        customerName: customerName,
+        customerPhone: customerPhone,
+        headCount: headCount,
         storeName: storeName,
         spaceName: spaceName,
         startTime: startTime,
@@ -1481,5 +1484,23 @@ void main() {
       final memo = tester.widget<MemoTextField>(find.byType(MemoTextField));
       expect(memo.controller.text, '😀' * maxMemoCharCount);
     });
+
+    for (final headCount in [null, 0]) {
+      testWidgets('$name 창의 자동 입력이 인원을 $headCount(으)로 읽으면 확인하라고 알린다', (
+        tester,
+      ) async {
+        await open(tester, fakeReservation);
+        await readScreenshot(
+          tester,
+          customerName: null,
+          customerPhone: null,
+          headCount: headCount,
+          startTime: DateTime(2026, 5, 24, 9),
+          endTime: DateTime(2026, 5, 24, 22),
+        );
+
+        expect(find.text('다음 항목을 직접 확인해 주세요:\n예약자명, 인원, 연락처'), findsOneWidget);
+      });
+    }
   }
 }

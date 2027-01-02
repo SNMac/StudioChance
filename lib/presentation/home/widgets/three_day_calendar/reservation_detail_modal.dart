@@ -633,13 +633,16 @@ class _ReservationDetailModalState extends ConsumerState<ReservationDetailModal>
       } else {
         unmatched.add('예약자명');
       }
+      // 0명으로는 저장할 수 없으므로 읽지 못한 것으로 본다
+      if (result.headCount case final headCount? when headCount > 0) {
+        _headCountController.text = headCount.toString();
+      } else {
+        unmatched.add('인원');
+      }
       if (result.customerPhone != null) {
         _phoneController.text = result.customerPhone!.formattedPhone;
       } else {
         unmatched.add('연락처');
-      }
-      if (result.headCount != null) {
-        _headCountController.text = result.headCount.toString();
       }
       if (startTime != null) {
         _startTime = startTime;
